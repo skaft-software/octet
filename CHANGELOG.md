@@ -5,6 +5,7 @@
 ### Fixed
 
 - Start the Pi adapter on Windows instead of failing with "EISDIR: illegal operation on a directory, lstat 'C:'".
+- Show inline tool images in Rex on Windows, where only `REX_BLOCK` identifies the pane.
 
 ## [0.10.10] - 2026-12-17
 
