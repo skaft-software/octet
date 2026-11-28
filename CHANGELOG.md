@@ -13,6 +13,7 @@
 
 ### Fixed
 
+- Show inline tool images in Rex on Windows, where only `REX_BLOCK` identifies the pane.
 - Start the Pi adapter on Windows instead of failing with "EISDIR: illegal operation on a directory, lstat 'C:'".
 - Say why an extension provider turn failed (process closed, timed out, refused, or request too large) instead of a bare "stream request failed".
 - Send Claude thinking with no text back with its signature, so Fable 5.2, Opus 5.6 and Sonnet 5.6 don't reject later turns.
