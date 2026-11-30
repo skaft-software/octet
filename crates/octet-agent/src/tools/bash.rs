@@ -20,8 +20,9 @@ use std::path::PathBuf;
 use std::process::Stdio;
 #[cfg(any(unix, windows))]
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 #[cfg(any(unix, windows))]
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 #[cfg(any(unix, windows))]
 const POST_KILL_DRAIN_TIMEOUT: Duration = Duration::from_millis(500);
@@ -108,8 +109,9 @@ impl Tool for BashTool {
             constrained_sampling: None,
             name: "bash".to_string(),
             description: "Run a command through the configured Bash-compatible shell. \
-                          Omit cwd to run at the workspace root. Optional timeout is in seconds; \
-                          no default timeout is imposed. Output reports the exit status and \
+                          Omit cwd to run at the workspace root. Optional timeout is in seconds, \
+                          or timeout_ms in milliseconds; send one or the other. \
+                          No default timeout is imposed. Output reports the exit status and \
                           bounded stdout/stderr. Complete streams end with \
                           complete_<stream>=true; truncated_<stream>=... means bytes \
                           were omitted. Truncated output may include a private full_output_path, \
@@ -131,13 +133,13 @@ impl Tool for BashTool {
                     "timeout_ms": {
                         "type": "integer",
                         "minimum": 1,
-                        "description": "Optional octet timeout in milliseconds."
+                        "description": "Optional octet timeout in milliseconds. Use either this or `timeout`, not both."
                     },
                     "timeout": {
                         "type": "number",
                         "minimum": 0,
                         "maximum": 2147483,
-                        "description": "Optional timeout in seconds. No default timeout."
+                        "description": "Optional timeout in seconds. No default timeout. Use either this or `timeout_ms`, not both."
                     }
                 },
                 "required": ["command"],
@@ -221,31 +223,41 @@ impl Tool for BashTool {
                 .ok_or_else(|| ToolError::new("invalid arguments: `cwd` must be a string"))?;
             validate_effect_path(cwd, ctx.sandbox.allow_external_paths)?;
         }
-        if object.contains_key("timeout_ms") && object.contains_key("timeout") {
-            return Err(ToolError::new(
-                "invalid arguments: provide only one of `timeout` or `timeout_ms`",
-            ));
-        }
-        if let Some(value) = object.get("timeout") {
-            let seconds = value.as_f64();
-            if seconds.is_none_or(|seconds| !seconds.is_finite() || seconds <= 0.0) {
-                return Err(ToolError::new(
-                    "Invalid timeout: must be a finite number of seconds",
-                ));
-            }
-            if seconds.is_some_and(|seconds| seconds > 2_147_483.0) {
-                return Err(ToolError::new(
-                    "Invalid timeout: must be less than or equal to 2147483 seconds",
-                ));
-            }
-        }
-        if object
+        let timeout_seconds = object
+            .get("timeout")
+            .map(|value| {
+                let seconds = value.as_f64();
+                if seconds.is_none_or(|seconds| !seconds.is_finite() || seconds <= 0.0) {
+                    return Err(ToolError::new(
+                        "Invalid timeout: must be a finite number of seconds",
+                    ));
+                }
+                if seconds.is_some_and(|seconds| seconds > 2_147_483.0) {
+                    return Err(ToolError::new(
+                        "Invalid timeout: must be less than or equal to 2147483 seconds",
+                    ));
+                }
+                Ok(seconds.expect("validated finite timeout"))
+            })
+            .transpose()?;
+        let timeout_millis = object
             .get("timeout_ms")
-            .is_some_and(|value| value.as_u64().is_none_or(|timeout| timeout == 0))
-        {
-            return Err(ToolError::new(
-                "invalid arguments: `timeout_ms` must be a positive integer",
-            ));
+            .map(|value| {
+                value
+                    .as_u64()
+                    .filter(|timeout| *timeout > 0)
+                    .ok_or_else(|| {
+                        ToolError::new("invalid arguments: `timeout_ms` must be a positive integer")
+                    })
+            })
+            .transpose()?;
+        if let (Some(seconds), Some(millis)) = (timeout_seconds, timeout_millis) {
+            if Duration::from_secs_f64(seconds) != Duration::from_millis(millis) {
+                return Err(ToolError::new(format!(
+                    "invalid arguments: `timeout` ({seconds}s) and `timeout_ms` ({millis}ms) \
+                     must describe the same duration; provide only one"
+                )));
+            }
         }
         Ok(ToolEffect::HostProcess)
     }
@@ -1647,6 +1659,9 @@ async fn rebalance_captures(stdout: &mut Capture, stderr: &mut Capture, budget: 
         // capture may discard provisional bytes until this settles.
     }
 }
+
+#[cfg(test)]
+mod argument_tests;
 
 #[cfg(all(test, unix))]
 mod tests;

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Accept matching `timeout` and `timeout_ms` values on bash and powershell calls instead of rejecting the call.
+
 ## [0.10.7] - 2026-11-26
 
 ### Added

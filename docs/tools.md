@@ -156,8 +156,9 @@ process or effect gate. Diagnostics report only `configured`, `system_bash`,
 Commands have **no timeout by default**. Set `bash_timeout_secs` in
 [settings](configuration.md#settings), `OCTET_BASH_TIMEOUT_SECS`, or
 `--bash-timeout-secs` to impose a ceiling. A `bash` tool call can set a shorter
-`timeout` in seconds or `timeout_ms` in milliseconds, but not both; without a
-configured ceiling, either still imposes its own deadline. Cancellation and
+`timeout` in seconds or `timeout_ms` in milliseconds; if it sends both, they
+must describe the same duration. Without a configured ceiling, either still
+imposes its own deadline. Cancellation and
 process cleanup remain active when no deadline is set.
 
 On Unix, background descendants with redirected output stay supervised after
