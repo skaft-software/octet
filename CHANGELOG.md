@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Use `pin-project-lite` 0.2.19 instead of the yanked 0.2.17 in locked Rust workspace builds.
+
 ## [0.10.8] - 2026-12-03
 
 ### Fixed

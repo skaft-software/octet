@@ -113,6 +113,11 @@ narrower trigger.
 | `msrv` | Full / ubuntu-24.04 | the workspace still checks on Rust 1.89 (`rust-version` in `Cargo.toml`) |
 | `smoke-install` | Full / ubuntu-24.04 | a real `cargo install`, version/help/host hello, then a loopback coding/cancellation/recovery journey against those installed executables |
 
+The `dependencies` lane checks the root workspace lockfile. A locked build can
+still compile after a crate version is yanked, but `cargo deny check` rejects it.
+Run `cargo audit` and `cargo deny check` from the repository root after updating
+the affected dependency. The full local gate runs neither command.
+
 `ci-required` aggregates all jobs and is intended to be the single required CI
 status check. It permits only event-appropriate skips: full-tier jobs on a plain
 PR, `dependency-review` outside PRs, and `release-candidate` outside dispatch.
