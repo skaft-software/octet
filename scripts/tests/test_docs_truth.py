@@ -347,6 +347,11 @@ class DocsTruthTests(unittest.TestCase):
             + _failures(mismatches.items()),
         )
 
+    def test_pre_adapter_release_discloses_pi_did_not_ship(self):
+        # This disclosure belongs to 0.9.0, not to unrelated future fixes.
+        section = _release_section(_shipped_markdown()["CHANGELOG.md"], "0.9.0")
+        self.assertRegex(section, r"Pi adapter does not ship in this\s+release")
+
     def test_changelog_and_release_notes_are_user_facing(self):
         version = _workspace_version()
         shipped = _shipped_markdown()
@@ -354,7 +359,6 @@ class DocsTruthTests(unittest.TestCase):
         # Release text renders inside the agent: it states what is new or fixed.
         # Open issues live in the tracker, not in a known-limitations list.
         self.assertNotRegex(section, r"\bU\d{1,2}\b|Unit:", "unit ids are internal, not user-facing")
-        self.assertRegex(section, r"Pi")
         self.assertRegex(
             shipped[f"docs/releases/v{version}.md"],
             r"(?m)^### (Changed|Fixed|Added)$",
