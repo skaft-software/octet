@@ -65,7 +65,7 @@ use terminal_colors::{
 };
 // `modes::interactive` reaches this through the theme module, so the re-export
 // is the public path; the type itself moved to `terminal_colors`.
-pub(crate) use terminal_colors::background_from_terminal_rgb;
+pub(crate) use terminal_colors::{background_from_terminal_rgb, explicit_terminal_background};
 
 #[allow(unused_imports)]
 pub use crate::tui::theme_schema::{
@@ -394,6 +394,8 @@ pub struct OctetTheme {
     inner: SexyTheme,
     capabilities: TerminalCapabilities,
     background: TerminalBackground,
+    // Selector policy is independent of the currently painted contrast.
+    auto_background: bool,
     shimmer: ShimmerMode,
     semantic_styles: BTreeMap<String, TextStyle>,
     transcript_specs: BTreeMap<String, RoleStyleSpec>,
@@ -658,6 +660,7 @@ impl OctetTheme {
             inner,
             capabilities,
             background,
+            auto_background: false,
             shimmer: ShimmerMode::from_environment(),
             semantic_styles: BTreeMap::new(),
             transcript_specs: BTreeMap::new(),
@@ -694,28 +697,54 @@ impl OctetTheme {
         self.source == other.source
             && self.metadata == other.metadata
             && self.native_source == other.native_source
+            && self.auto_background == other.auto_background
             && self.background == other.background
             && self.capabilities == other.capabilities
             && self.shimmer == other.shimmer
             && self.terminal_colors == other.terminal_colors
     }
 
-    /// Carry terminal observations through previews, selection and reload. Only
-    /// Pi's generated theme consumes them; other themes retain their own colors.
-    pub(crate) fn with_terminal_colors(mut self, colors: TerminalThemeColors) -> Self {
-        if matches!(self.source, ThemeSource::CompiledPi) && colors != self.terminal_colors {
-            let duration_preference = self.duration_preference;
-            self = pi_theme_with_colors(
-                self.capabilities,
-                self.background,
-                colors.foreground,
-                colors.background,
-                colors.palette,
-            )
-            .expect("compiled Pi recipe must remain valid");
-            self.duration_preference = duration_preference;
+    pub(crate) fn follows_terminal_background(&self) -> bool {
+        self.auto_background && self.capabilities.color != ColorDepth::None
+    }
+
+    /// Keep observations even while a fixed selector is active. Only a change
+    /// in Auto contrast or in Pi's generated palette needs a new frame.
+    pub(crate) fn observe_terminal_colors(&mut self, colors: TerminalThemeColors) -> bool {
+        let mut replacement = None;
+        if self.follows_terminal_background() {
+            if let Some((r, g, b)) = colors.background {
+                let background = background_from_terminal_rgb(r, g, b);
+                if background != self.background {
+                    replacement = Some(default_theme_for(background, self.capabilities));
+                }
+            }
+        } else if matches!(self.source, ThemeSource::CompiledPi)
+            && colors != self.terminal_colors
+            && self.capabilities.color != ColorDepth::None
+        {
+            replacement = Some(
+                pi_theme_with_colors(
+                    self.capabilities,
+                    self.background,
+                    colors.foreground,
+                    colors.background,
+                    colors.palette,
+                )
+                .expect("compiled Pi recipe must remain valid"),
+            );
+        }
+        let changed = replacement.is_some();
+        if let Some(mut theme) = replacement {
+            theme.duration_preference = self.duration_preference;
+            *self = theme;
         }
         self.terminal_colors = colors;
+        changed
+    }
+
+    pub(crate) fn with_terminal_colors(mut self, colors: TerminalThemeColors) -> Self {
+        self.observe_terminal_colors(colors);
         self
     }
 
@@ -1002,7 +1031,9 @@ impl OctetTheme {
     pub fn reload(&self) -> anyhow::Result<Self> {
         match &self.source {
             ThemeSource::CompiledDefault => {
-                Ok(default_theme_for(self.background, self.capabilities))
+                let mut theme = default_theme_for(self.background, self.capabilities);
+                theme.auto_background = self.auto_background;
+                Ok(theme.with_terminal_colors(self.terminal_colors))
             }
             ThemeSource::CompiledCards => cards_theme_for(self.capabilities, self.background),
             ThemeSource::CompiledStill => still_theme_for(self.capabilities, self.background),
@@ -1506,6 +1537,7 @@ pub(crate) fn default_theme_for(
         capabilities,
         background,
     );
+    theme.auto_background = explicit_terminal_background().is_none();
     // Semantic UI signals get luminance-balanced; everything else is verbatim.
     for &(token, source) in BALANCED_FOREGROUNDS {
         theme.override_token(token, &balance_foreground(source, background));
@@ -1998,10 +2030,15 @@ pub(crate) fn compiled_theme_for_selector(
     }
     let choice = TerminalThemeChoice::parse(name);
     if choice.is_some() || name.eq_ignore_ascii_case(DEFAULT_THEME_NAME) {
-        let background = choice
-            .and_then(TerminalThemeChoice::explicit_background)
-            .unwrap_or(background);
-        return Some(Ok(default_theme_for(background, capabilities)));
+        let fixed = choice.and_then(TerminalThemeChoice::explicit_background);
+        let mut theme = default_theme_for(
+            fixed
+                .or_else(explicit_terminal_background)
+                .unwrap_or(background),
+            capabilities,
+        );
+        theme.auto_background &= fixed.is_none();
+        return Some(Ok(theme));
     }
     None
 }
@@ -2017,8 +2054,8 @@ pub(crate) fn load_named_theme_for_background(
     // A built-in selector always wins over a discovered file of the same stem,
     // and each built-in file theme's stem is reserved so a local copy can never
     // shadow it.
-    if let Some(compile) = compiled_file_theme_for(selector) {
-        return compile(capabilities, background);
+    if let Some(theme) = compiled_theme_for_selector(selector, capabilities, background) {
+        return theme;
     }
     if is_reserved_theme_name(selector)
         || selector

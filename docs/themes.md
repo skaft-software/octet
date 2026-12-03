@@ -10,8 +10,10 @@ scrollbar use neutral grey; model-family and logo colours remain unchanged. Pick
 At first run, the appearance picker offers:
 
 - **Auto (recommended)** detects the terminal background from reliable
-  environment or terminal-capability signals, and uses a readable neutral
-  fallback when detection isn't possible.
+  environment or terminal-capability signals. On interactive Unix terminals that
+  answer background-color queries, Auto follows light and dark changes without
+  restarting or reopening `/theme`. If detection isn't possible, it uses a
+  readable neutral fallback.
 - **Light terminal** and **Dark terminal** pick the matching contrast profile
   and override detection.
 
@@ -252,11 +254,13 @@ contrast profile.
 <details>
 <summary>How the OSC 11 background query behaves</summary>
 
-Auto can issue one OSC 11 background query without waiting before model/session
+Auto can issue an OSC 11 background query without waiting before model/session
 initialization. An already-arrived reply is applied before the first branded
 frame; readiness never waits for the probe. If no reply has arrived, that frame
 uses the neutral fallback and the existing short post-ready detection wait can
-update it. Explicit Light/Dark choices and no-color output skip the probe.
+update it. A later change in the terminal's reported background updates the
+visible theme, not the saved `auto` selection. Explicit Light/Dark choices,
+`OCTET_COLOR_SCHEME` overrides and no-color output skip the probe.
 The shared input owner keeps recognizing a late reply
 after that deadline, including slowly fragmented bodies once the OSC 11 header
 is recognized. Genuine typing and bracketed paste are kept. Escape and Alt+]

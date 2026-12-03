@@ -2877,7 +2877,7 @@ fn apply_active_theme(
                 }
                 let mut preview_config = config.clone();
                 preview_config.theme = Some(choice.key().to_owned());
-                load_theme_for_background(&preview_config, background)
+                load_theme(&preview_config)
             })
             .collect();
         for (_, _, key, theme) in compiled_file_theme_picker_entries(&config, background) {
@@ -11734,17 +11734,6 @@ async fn shutdown_extensions_for_exit(
     }
 }
 
-fn explicit_terminal_background_override() -> bool {
-    std::env::var("OCTET_COLOR_SCHEME")
-        .map(|value| {
-            matches!(
-                value.trim().to_ascii_lowercase().as_str(),
-                "dark" | "light" | "unknown" | "universal"
-            )
-        })
-        .unwrap_or(false)
-}
-
 async fn apply_detected_terminal_background<S, E: Into<crate::tui::terminal::InputPacket>>(
     shell: &mut InteractiveShell,
     input: &mut EventStream<S>,
@@ -11774,30 +11763,25 @@ async fn apply_detected_terminal_background_with_timeout<
 where
     S: Stream<Item = std::io::Result<E>> + Unpin,
 {
-    if matches!(
-        shell.theme().source(),
-        crate::tui::theme::ThemeSource::CompiledPi
-    ) {
-        if shell.theme().capabilities().color != crate::tui::terminal::ColorDepth::None
-            && !explicit_terminal_background_override()
-        {
-            // The ordinary input owner consumes these replies and repaints via
-            // its handler, including replies arriving after readiness.
-            let _ = crate::tui::terminal::query_terminal_theme_colors(input, false);
-        }
-        return false;
-    }
-    if explicit_terminal_background_override()
-        || TerminalThemeChoice::from_config(config)
-            .and_then(TerminalThemeChoice::explicit_background)
-            .is_some()
-        || shell.theme().background() != TerminalBackground::Unknown
+    let theme = shell.theme();
+    if theme.capabilities().color == crate::tui::terminal::ColorDepth::None
+        || crate::tui::theme::explicit_terminal_background().is_some()
     {
         return false;
     }
-    if shell.theme().capabilities().color == crate::tui::terminal::ColorDepth::None {
-        // NO_COLOR still gets the deterministic Auto fallback, but should not
-        // receive a background query or any other colour-oriented control.
+    if matches!(theme.source(), crate::tui::theme::ThemeSource::CompiledPi) {
+        // The ordinary input owner consumes these replies and repaints via
+        // its handler, including replies arriving after readiness.
+        let _ = crate::tui::terminal::query_terminal_theme_colors(input, false);
+        return false;
+    }
+    if TerminalThemeChoice::from_config(config)
+        .and_then(TerminalThemeChoice::explicit_background)
+        .is_some()
+        || (theme.background() != TerminalBackground::Unknown
+            && (!theme.follows_terminal_background()
+                || theme.terminal_colors().background.is_some()))
+    {
         return false;
     }
     let Some((red, green, blue)) =
@@ -11902,14 +11886,15 @@ where
     let mut preview_config = config.clone();
     preview_config.theme = Some(TerminalThemeChoice::Auto.key().to_owned());
     // Preserve an already-resolved Auto background (including OSC 11). For
-    // other active themes, preview the compiled Auto palette against the same
-    // resolved background; never query while the picker owns terminal input.
+    // other active themes, resolve Auto from the environmental fallback rather
+    // than mistaking a fixed choice for an observation. set_theme carries
+    // any real terminal report into the preview.
     let auto = if TerminalThemeChoice::from_config(config) == Some(TerminalThemeChoice::Auto)
         && original.is_compiled_default()
     {
         original.clone()
     } else {
-        load_theme_for_background(&preview_config, original.background())
+        load_theme(&preview_config)
     };
     let mut previews: Vec<_> = TerminalThemeChoice::all()
         .into_iter()
@@ -11976,7 +11961,7 @@ where
         action,
         |shell, index| {
             let theme = index.map_or(&original, |index| &previews[index]);
-            shell.set_theme(theme.clone());
+            shell.preview_theme(theme.clone());
         },
     )
     .await;
@@ -12063,10 +12048,9 @@ where
     if let Some(theme) = requested_theme {
         shell.set_theme(theme);
     } else if !used_picker || dismissed {
-        shell.set_theme(load_theme_for_background(
-            config,
-            shell.theme().background(),
-        ));
+        shell.set_theme(load_theme(config));
+    } else {
+        shell.commit_theme_preview();
     }
     if matches!(&choice, ThemeSelection::Builtin(TerminalThemeChoice::Auto))
         || matches!(
@@ -13407,6 +13391,7 @@ async fn run_interactive_once(
             return Ok(InteractiveExit::Finished);
         }
     }
+    input.enable_auto_background_refresh(shell.auto_background_probe());
     // Start Auto detection without waiting. The existing input owner filters
     // and retains the reply while catalogs, extensions and sessions initialize.
     // Explicit appearances and no-color terminals never issue the query.

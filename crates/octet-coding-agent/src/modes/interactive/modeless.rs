@@ -277,7 +277,7 @@ impl ModelessExtensions {
             Some(lease.clone()),
         );
         self.config = loaded.config;
-        shell.set_theme(loaded.selected_theme);
+        shell.publish_theme(loaded.selected_theme);
         shell.set_runtime_config(self.config.clone());
         shell.set_session_keybindings(&loaded.keybindings);
         self.extensions.refresh_frontend_keybindings(shell);

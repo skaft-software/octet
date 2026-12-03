@@ -586,11 +586,15 @@ pub(crate) fn background_from_terminal_rgb(red: u8, green: u8, blue: u8) -> Term
     }
 }
 
-pub(super) fn terminal_background() -> TerminalBackground {
+pub(crate) fn explicit_terminal_background() -> Option<TerminalBackground> {
     std::env::var("OCTET_COLOR_SCHEME")
         .ok()
         .as_deref()
         .and_then(background_from_override)
+}
+
+pub(super) fn terminal_background() -> TerminalBackground {
+    explicit_terminal_background()
         .or_else(|| {
             std::env::var("COLORFGBG")
                 .ok()

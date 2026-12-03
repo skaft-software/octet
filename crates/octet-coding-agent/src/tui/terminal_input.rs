@@ -48,6 +48,9 @@ use tokio::time::Sleep;
 // Only an ambiguous, unconfirmed header is subject to an input-latency bound.
 const PREFIX_AMBIGUITY_TIMEOUT: Duration = Duration::from_millis(250);
 const MAX_REPLY_BYTES: usize = 128;
+// No per-frame polling I/O: terminals without notifications answer at most
+// once per interval; one unanswered request remains armed indefinitely.
+const AUTO_BACKGROUND_INTERVAL: Duration = Duration::from_secs(2);
 // Held original events: every reply byte plus, on Windows, its key-up.
 const MAX_HELD_EVENTS: usize = MAX_REPLY_BYTES * 2;
 #[path = "terminal_input/codec.rs"]
@@ -71,6 +74,7 @@ const OSC11_PREFIX: &str = "\x1b]11;";
 #[derive(Default)]
 struct BackgroundReplies {
     pending: bool,
+    auto_probe: Option<Arc<super::AutoBackgroundProbe>>,
     pending_slots: u32,
     theme_queried: bool,
     received_palette: [Option<(u8, u8, u8)>; 16],
@@ -88,9 +92,18 @@ struct BackgroundReplies {
 }
 
 impl BackgroundReplies {
+    fn expects_background(&self) -> bool {
+        self.pending || self.auto_probe.as_ref().is_some_and(|probe| probe.sent())
+    }
+
     fn begin_query(&mut self, now: Instant) -> bool {
         self.expire(now);
-        if self.pending {
+        if let Some(probe) = &self.auto_probe {
+            // A synchronous startup/Pi request may replace a queued intent,
+            // but must never overlap a renderer write already in flight.
+            probe.cancel_queued();
+        }
+        if self.expects_background() {
             // There is no safe timeout after which an outstanding terminal
             // reply becomes user input. Keep one request, however late it is.
             return false;
@@ -137,7 +150,9 @@ impl BackgroundReplies {
     fn expire(&mut self, now: Instant) {
         let released = self.apc.expire(now);
         self.ready.extend(released);
-        if self.deadline().is_some_and(|deadline| now >= deadline) {
+        if self.deadline().is_some_and(|deadline| now >= deadline)
+            || (!self.text.is_empty() && !self.expects_background() && self.pending_slots == 0)
+        {
             self.replay();
         }
     }
@@ -154,7 +169,7 @@ impl BackgroundReplies {
                 return;
             }
         }
-        if !self.pending && self.pending_slots == 0 {
+        if !self.expects_background() && self.pending_slots == 0 {
             self.ready.push_back(event);
             return;
         }
@@ -196,9 +211,15 @@ impl BackgroundReplies {
             }
             Candidate::Color(color) => {
                 self.color = Some(color);
-                self.theme_colors.background = Some((color.r, color.g, color.b));
-                self.publish_theme_colors();
+                let background = Some((color.r, color.g, color.b));
+                if self.theme_colors.background != background {
+                    self.theme_colors.background = background;
+                    self.publish_theme_colors();
+                }
                 self.pending = false;
+                if let Some(probe) = &self.auto_probe {
+                    probe.answered();
+                }
                 self.clear_fragment();
                 if let Event::Key(key) = &event.event {
                     self.trailing_release = Some((key.code, key.modifiers));
@@ -660,6 +681,7 @@ pub struct TerminalInput<S = ForegroundEvents> {
     replies: BackgroundReplies,
     timer: Option<Pin<Box<Sleep>>>,
     timer_deadline: Option<Instant>,
+    next_background_probe: Instant,
     ended: bool,
     input_error: Option<io::Error>,
     intercept: intercept::PendingInput,
@@ -716,6 +738,7 @@ impl<S> TerminalInput<S> {
             replies: BackgroundReplies::default(),
             timer: None,
             timer_deadline: None,
+            next_background_probe: Instant::now() + AUTO_BACKGROUND_INTERVAL,
             ended: false,
             input_error: None,
             intercept: intercept::PendingInput::default(),
@@ -737,6 +760,23 @@ impl<S> TerminalInput<S> {
         self
     }
 
+    pub(crate) fn enable_auto_background_refresh(
+        &mut self,
+        probe: Arc<super::AutoBackgroundProbe>,
+    ) {
+        self.replies.auto_probe = Some(probe);
+        self.next_background_probe = Instant::now() + AUTO_BACKGROUND_INTERVAL;
+    }
+
+    fn refresh_auto_background(&mut self, now: Instant) {
+        self.next_background_probe = now + AUTO_BACKGROUND_INTERVAL;
+        if !self.replies.pending {
+            if let Some(probe) = &self.replies.auto_probe {
+                probe.request();
+            }
+        }
+    }
+
     /// Park this stream on a shared cede flag owned by the shell.
     ///
     /// The flag is the one piece of terminal authority a granted extension can
@@ -756,16 +796,20 @@ impl<E: Into<Packet>, S: Stream<Item = io::Result<E>> + Unpin> TerminalInput<S> 
         &mut self,
         timeout: Duration,
     ) -> io::Result<Option<RgbColor>> {
-        use std::io::Write;
-
         // Consume a late result once. Otherwise a new explicit Auto selection
         // may probe again, but never overlap an unanswered request.
         if let Some(color) = self.replies.color.take() {
             return Ok(Some(color));
         }
+        // One-shot startup/explicit detection. Recurring requests from
+        // poll_next only offer an atomic intent to the renderer.
         if self.replies.begin_query(Instant::now()) {
-            let mut out = std::io::stdout();
-            out.write_all(b"\x1b]11;?\x1b\\")?;
+            use std::io::Write;
+            let mut out = io::stdout().lock();
+            if let Err(error) = out.write_all(super::background_probe::QUERY) {
+                self.replies.pending = false;
+                return Err(error);
+            }
             out.flush()?;
         }
         Ok(self.read_background_color(timeout).await)
@@ -813,6 +857,12 @@ impl<E: Into<Packet>, S: Stream<Item = io::Result<E>> + Unpin> Stream for Termin
         if this.ceded.load(Ordering::SeqCst) {
             return Poll::Pending;
         }
+        // ForegroundEvents already wakes for tty/resize polling even without
+        // keystrokes. Reuse that clock, including inside panels and active runs.
+        let now = Instant::now();
+        if now >= this.next_background_probe {
+            this.refresh_auto_background(now);
+        }
         // The state and timer belong to the stream, not next()'s future. A
         // select! cancellation or an input-owner change cannot lose a prefix.
         for _ in 0..256 {
@@ -841,14 +891,34 @@ impl<E: Into<Packet>, S: Stream<Item = io::Result<E>> + Unpin> Stream for Termin
             match Pin::new(&mut this.source).poll_next(cx) {
                 Poll::Ready(Some(Ok(event))) => {
                     let event = event.into();
-                    if matches!(event.event, Event::FocusGained)
-                        && this
-                            .replies
-                            .theme_handler
-                            .as_ref()
-                            .is_some_and(|handler| handler(this.replies.theme_colors))
-                    {
-                        let _ = crate::tui::terminal::query_terminal_theme_colors(this, true);
+                    match event.event {
+                        Event::FocusGained => {
+                            if let Some(probe) = &this.replies.auto_probe {
+                                probe.set_focused(true);
+                            }
+                            if this
+                                .replies
+                                .auto_probe
+                                .as_ref()
+                                .is_some_and(|probe| probe.enabled())
+                            {
+                                this.refresh_auto_background(Instant::now());
+                            } else if this
+                                .replies
+                                .theme_handler
+                                .as_ref()
+                                .is_some_and(|handler| handler(this.replies.theme_colors))
+                            {
+                                let _ =
+                                    crate::tui::terminal::query_terminal_theme_colors(this, true);
+                            }
+                        }
+                        Event::FocusLost => {
+                            if let Some(probe) = &this.replies.auto_probe {
+                                probe.set_focused(false);
+                            }
+                        }
+                        _ => {}
                     }
                     this.replies.push_filtered(event, Instant::now());
                 }

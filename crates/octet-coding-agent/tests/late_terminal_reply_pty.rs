@@ -33,6 +33,10 @@ struct PtyOctet {
 
 impl PtyOctet {
     fn spawn(theme: Option<&str>, model: bool) -> Self {
+        Self::spawn_with_scheme(theme, model, None)
+    }
+
+    fn spawn_with_scheme(theme: Option<&str>, model: bool, scheme: Option<&str>) -> Self {
         let root = tempfile::tempdir().unwrap();
         let home = root.path().join("home");
         let workspace = root.path().join("workspace");
@@ -113,6 +117,9 @@ impl PtyOctet {
         if let Some(theme) = theme {
             command.args(["--theme", theme]);
         }
+        if let Some(scheme) = scheme {
+            command.env("OCTET_COLOR_SCHEME", scheme);
+        }
         if model {
             command.args(["--model", "custom/probe"]);
         }
@@ -167,7 +174,11 @@ impl PtyOctet {
     }
 
     fn wait_until(&mut self, predicate: impl Fn(&Self) -> bool) {
-        let deadline = Instant::now() + TIMEOUT;
+        self.wait_until_with_timeout(TIMEOUT, predicate);
+    }
+
+    fn wait_until_with_timeout(&mut self, timeout: Duration, predicate: impl Fn(&Self) -> bool) {
+        let deadline = Instant::now() + timeout;
         loop {
             self.read_available();
             if predicate(self) {
@@ -183,8 +194,23 @@ impl PtyOctet {
         }
     }
 
+    fn has_query_since(&self, offset: usize) -> bool {
+        self.output[offset..]
+            .windows(QUERY.len())
+            .any(|bytes| bytes == QUERY)
+    }
+
     fn wait_for_query(&mut self) {
-        self.wait_until(|pty| pty.output.windows(QUERY.len()).any(|bytes| bytes == QUERY));
+        self.wait_until(|pty| pty.has_query_since(0));
+    }
+
+    fn composer_rule_color(&self) -> Option<vt100::Color> {
+        let screen = self.parser.screen();
+        let (rows, _) = screen.size();
+        (0..rows).find_map(|row| {
+            let cell = screen.cell(row, 0)?;
+            (cell.contents() == "─").then(|| cell.fgcolor())
+        })
     }
 
     fn wait_for_screen(&mut self, text: &str) {
@@ -330,7 +356,7 @@ fn late_terminal_reply_slow_fragments_keep_paste_without_payload_expiry() {
 }
 
 #[test]
-fn late_terminal_reply_immediate_response_and_explicit_appearance_preserve_input() {
+fn late_terminal_reply_immediate_response_preserves_input() {
     let mut immediate = PtyOctet::spawn(Some("auto"), true);
     immediate.wait_for_query();
     send_reply(&mut immediate, b"\x07", false);
@@ -339,18 +365,73 @@ fn late_terminal_reply_immediate_response_and_explicit_appearance_preserve_input
     immediate.wait_for_screen("immediate-kept");
     immediate.assert_no_reply_in_frames();
     immediate.close();
+}
 
-    for theme in ["dark", "light"] {
-        let mut explicit = PtyOctet::spawn(Some(theme), true);
-        explicit.wait_for_screen("probe");
-        explicit.drain_for(Duration::from_millis(400));
-        assert!(!explicit
-            .output
-            .windows(QUERY.len())
-            .any(|bytes| bytes == QUERY));
-        explicit.send(b"explicit-kept");
-        explicit.wait_for_screen("explicit-kept");
-        explicit.close();
+// Sample the actual compiled appearance rather than pinning its RGB values.
+fn fixed_appearance(theme: &str, scheme: Option<&str>) -> (PtyOctet, vt100::Color) {
+    let mut pty = PtyOctet::spawn_with_scheme(Some(theme), true, scheme);
+    pty.wait_for_screen("probe");
+    pty.send(b"\x1b[O\x1b[Iexplicit-kept"); // focus loss/return then genuine draft
+    pty.wait_for_screen("explicit-kept");
+    let color = pty.composer_rule_color().expect("visible composer rule");
+    (pty, color)
+}
+
+#[test]
+fn late_terminal_reply_live_auto_repaints_both_ways_with_the_editor_idle() {
+    const LIGHT: &[u8] = b"\x1b]11;rgb:ffff/ffff/ffff\x1b\\";
+    const DARK: &[u8] = b"\x1b]11;rgb:1e1e/1e1e/1e1e\x07";
+    const DRAFT: &str = "unsubmitted draft";
+
+    let (fixed_light, light) = fixed_appearance("light", None);
+    let (fixed_dark, dark) = fixed_appearance("dark", None);
+    let (fixed_override, overridden) = fixed_appearance("auto", Some("dark"));
+    assert_ne!(
+        light, dark,
+        "composer rules must distinguish the two profiles"
+    );
+    assert_eq!(overridden, dark);
+
+    let mut pty = PtyOctet::spawn(Some("auto"), true);
+    pty.wait_for_query();
+    let mut since = pty.output.len();
+    pty.send(LIGHT);
+    pty.wait_for_screen("probe");
+    pty.send(DRAFT.as_bytes());
+    pty.wait_until(|pty| {
+        pty.composer_rule_color() == Some(light) && pty.parser.screen().contents().contains(DRAFT)
+    });
+    let screen = pty.parser.screen().contents();
+    let draft_row = screen.lines().find(|line| line.contains(DRAFT)).unwrap();
+
+    // Act like a terminal: only reply after a fresh request. No key, paste,
+    // focus or resize wakes the editor between replies and the observed paints.
+    for (reply, color) in [(DARK, dark), (LIGHT, light)] {
+        pty.wait_until_with_timeout(Duration::from_secs(30), |pty| pty.has_query_since(since));
+        since = pty.output.len();
+        pty.send(reply);
+        pty.wait_until(|pty| {
+            pty.composer_rule_color() == Some(color)
+                && pty
+                    .parser
+                    .screen()
+                    .contents()
+                    .lines()
+                    .any(|line| line == draft_row)
+        });
+    }
+    pty.assert_no_reply_in_frames();
+    pty.close();
+
+    // The controls were alive for the same observation window as Auto, so
+    // this covers both focus and idle refresh without guessing a timer period.
+    for mut fixed in [fixed_light, fixed_dark, fixed_override] {
+        fixed.read_available();
+        assert!(
+            !fixed.has_query_since(0),
+            "fixed appearance emitted an OSC 11 probe"
+        );
+        fixed.close();
     }
 }
 

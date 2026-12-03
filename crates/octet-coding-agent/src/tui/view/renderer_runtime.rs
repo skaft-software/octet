@@ -89,6 +89,7 @@ pub(super) struct SharedState(
     Arc<AtomicBool>,
     Arc<Mutex<super::program_status::Publisher>>,
     Arc<AtomicU64>,
+    Arc<crate::tui::terminal::AutoBackgroundProbe>,
 );
 
 impl SharedState {
@@ -104,6 +105,9 @@ impl SharedState {
         let mut state = state;
         let file_index_ready = Arc::new(AtomicBool::new(false));
         state.file_index_ready = file_index_ready.clone();
+        let probe = Arc::new(crate::tui::terminal::AutoBackgroundProbe::new(
+            state.theme.follows_terminal_background(),
+        ));
         Self(
             Arc::new(Mutex::new(state)),
             Arc::new(Mutex::new(None)),
@@ -112,7 +116,12 @@ impl SharedState {
             Arc::new(AtomicBool::new(initial_fullscreen_mode())),
             Arc::new(Mutex::new(super::program_status::Publisher::default())),
             Arc::new(AtomicU64::new(0)),
+            probe,
         )
+    }
+
+    pub(super) fn auto_probe(&self) -> &Arc<crate::tui::terminal::AutoBackgroundProbe> {
+        &self.7
     }
 
     pub(super) fn publish_input(&self) {
@@ -896,6 +905,7 @@ pub(super) fn render_loop_with_terminal(
     // final frame and the terminal handback belong.
     let mut suspended: Option<mpsc::Sender<()>> = None;
     loop {
+        state.auto_probe().service();
         // A finished workspace walk changes what the mention popup offers, so
         // admit it as semantic work: the scan indicator has to clear on its own
         // frame while the composer is otherwise idle. The atomic is tested
@@ -1123,6 +1133,7 @@ fn render_native_loop_with_surface(
     let mut last_title = None;
     let mut last_resize = Instant::now();
     loop {
+        state.auto_probe().service();
         let notifications = std::mem::take(&mut state.borrow_mut().desktop_notifications);
         for (title, body) in notifications {
             terminal.desktop_notification(&title, &body);

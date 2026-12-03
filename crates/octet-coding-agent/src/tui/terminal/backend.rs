@@ -483,10 +483,9 @@ impl OctetTerminal<Stdout> {
             #[cfg(not(windows))]
             execute!(out, event::DisableMouseCapture)?;
         }
-        // Native Tern can change pane/OS focus without changing visibility.
-        // Request the standard notifications consumed by the shared frontend;
-        // native rendering bypasses sexy-tui's terminal startup entirely.
-        if native_tern {
+        // Focus return refreshes Auto contrast even in native-history mode,
+        // where mouse reporting stays off. Tern also uses these transitions.
+        if cfg!(unix) || native_tern {
             execute!(out, event::EnableFocusChange)?;
             lifecycle::mark_focus_reporting_active();
         }

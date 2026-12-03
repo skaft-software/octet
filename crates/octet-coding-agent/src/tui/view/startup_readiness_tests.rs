@@ -409,38 +409,58 @@ fn silent_startup_keeps_an_unframed_editable_composer_in_both_viewport_modes() {
 
 #[test]
 fn late_auto_background_reply_resolves_without_waiting_or_changing_the_draft() {
+    use crate::tui::theme::compiled_theme_for_selector;
+    use TerminalBackground::{Dark, Light, Unknown};
+
     let mut shell = pending_shell();
     let capabilities = shell.theme().capabilities();
-    shell.set_theme(test_theme_for(TerminalBackground::Unknown, capabilities));
-    shell.extension_set_editor_at("retained 雪 draft".into(), Some(4));
-    let draft = shell.extension_editor_snapshot();
+    let select = |name| {
+        compiled_theme_for_selector(name, capabilities, Unknown)
+            .unwrap()
+            .unwrap()
+    };
+    shell.set_theme(select("auto"));
+    let reply = shell.terminal_theme_handler();
+    let draft = shell.extension_set_editor_at("retained 雪 draft".into(), Some(4));
     shell.finish_startup();
-    let before = plain(&ShellComponent::new(shell.state.clone(), false).render(96));
-    let colors = crate::tui::terminal::TerminalThemeColors {
-        background: Some((255, 255, 255)),
+    let component = ShellComponent::new(shell.state.clone(), false);
+    let before = plain(&component.render(96));
+    assert!(before.contains("octet"), "readiness must not wait for Auto");
+
+    let gray = |v| crate::tui::terminal::TerminalThemeColors {
+        background: Some((v, v, v)),
         ..Default::default()
     };
-    assert!(
-        !shell.terminal_theme_handler()(colors),
-        "only Pi selects full-palette refresh"
-    );
-    assert_eq!(shell.theme().background(), TerminalBackground::Light);
-    let after = plain(&ShellComponent::new(shell.state.clone(), false).render(96));
-    assert_eq!(
-        before, after,
-        "appearance replies cannot shift geometry or text"
-    );
-    let retained = shell.extension_editor_snapshot();
-    assert_eq!(
-        (retained.text, retained.cursor, retained.revision),
-        (draft.text, draft.cursor, draft.revision)
-    );
-
-    // An already selected contrast is authoritative, even if an old Auto reply
-    // arrives after the user chose Dark or Light.
-    for background in [TerminalBackground::Dark, TerminalBackground::Light] {
-        shell.set_theme(test_theme_for(background, capabilities));
-        shell.terminal_theme_handler()(colors);
+    let (light, dark) = (gray(255), gray(0));
+    for (colors, background) in [(light, Light), (dark, Dark), (light, Light)] {
+        let epoch = shell.state.borrow().theme_epoch;
+        assert!(!reply(colors), "only Pi selects full-palette refresh");
         assert_eq!(shell.theme().background(), background);
+        assert_eq!(shell.state.borrow().theme_epoch, epoch + 1);
+        assert_eq!(
+            plain(&component.render(96)),
+            before,
+            "appearance replies cannot shift geometry or text"
+        );
+        reply(colors);
+        assert_eq!(
+            shell.state.borrow().theme_epoch,
+            epoch + 1,
+            "duplicate report repainted"
+        );
+        assert_eq!(shell.extension_editor_snapshot(), draft);
+    }
+
+    // Switch from observed Auto to the matching fixed contrast. The original
+    // callback may still receive a contrasting reply after the switch.
+    for (name, background, stale) in [("light", Light, dark), ("dark", Dark, light)] {
+        shell.set_theme(select("auto"));
+        assert_eq!(shell.theme().background(), background);
+        shell.publish_theme(select(name));
+        let epoch = shell.state.borrow().theme_epoch;
+        reply(stale);
+        assert_eq!(shell.theme().background(), background);
+        assert_eq!(shell.state.borrow().theme_epoch, epoch);
+        assert_eq!(shell.extension_editor_snapshot(), draft);
     }
 }

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Keep Auto in sync when a supported terminal switches between light and dark, without restarting Octet or reselecting the theme.
+
 ## [0.10.7] - 2026-11-26
 
 ### Added

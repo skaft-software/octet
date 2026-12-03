@@ -12,6 +12,7 @@ use std::time::Duration;
 use crossterm::terminal;
 
 mod backend;
+mod background_probe;
 mod capabilities;
 #[path = "terminal_input.rs"]
 mod input;
@@ -24,6 +25,7 @@ mod windows_console;
 pub(crate) use backend::graphics_tests;
 pub use backend::OctetTerminal;
 pub(crate) use backend::TerminalImageStore;
+pub(crate) use background_probe::AutoBackgroundProbe;
 pub use capabilities::{ColorDepth, ColorMode, TerminalCapabilities};
 pub(crate) use input::{InputInterceptors, TerminalThemeColors, ThemeColorHandler};
 pub use input::{Packet as InputPacket, TerminalInput};
@@ -39,23 +41,18 @@ pub(crate) fn query_terminal_theme_colors<S>(
     input: &mut TerminalInput<S>,
     refresh: bool,
 ) -> std::io::Result<()> {
-    let overridden = std::env::var("OCTET_COLOR_SCHEME")
-        .ok()
-        .is_some_and(|value| {
-            matches!(
-                value.trim().to_ascii_lowercase().as_str(),
-                "dark" | "light" | "unknown" | "universal"
-            )
-        });
-    if cfg!(windows)
-        || overridden
-        || !std::io::stdin().is_terminal()
-        || !std::io::stdout().is_terminal()
-        || !terminal::is_raw_mode_enabled().ok().unwrap_or(false)
-    {
+    if !terminal_color_queries_allowed() {
         return Ok(());
     }
     input.query_theme_colors(refresh)
+}
+
+fn terminal_color_queries_allowed() -> bool {
+    !cfg!(windows)
+        && crate::tui::theme::explicit_terminal_background().is_none()
+        && std::io::stdin().is_terminal()
+        && std::io::stdout().is_terminal()
+        && terminal::is_raw_mode_enabled().unwrap_or(false)
 }
 
 /// Shared dimensions reachable by both the boxed terminal and the shell.
@@ -78,13 +75,7 @@ pub(crate) async fn query_terminal_background_color<S, E: Into<InputPacket>>(
 where
     S: futures_util::Stream<Item = std::io::Result<E>> + Unpin,
 {
-    if cfg!(windows) {
-        return None;
-    }
-    if !std::io::stdin().is_terminal() || !std::io::stdout().is_terminal() {
-        return None;
-    }
-    if !terminal::is_raw_mode_enabled().ok()? {
+    if !terminal_color_queries_allowed() {
         return None;
     }
     let color = input.query_background_color(timeout).await.ok()??;

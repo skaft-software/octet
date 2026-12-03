@@ -4773,11 +4773,13 @@ impl InteractiveShell {
     /// `/dev/tty`; [`Self::release_terminal_input`] returns ownership.
     pub fn cede_terminal_input(&self) {
         self.terminal_ceded.store(true, Ordering::SeqCst);
+        self.state.auto_probe().set_focused(false);
     }
 
     /// Return input ownership to the host after a released or revoked grant.
     pub fn release_terminal_input(&self) {
         self.terminal_ceded.store(false, Ordering::SeqCst);
+        self.state.auto_probe().set_focused(true);
     }
 
     /// The process terminal dimensions the host currently renders at.
@@ -4787,6 +4789,7 @@ impl InteractiveShell {
 
     /// Suspend the renderer with an explicit final-frame acknowledgement.
     fn suspend_renderer(&mut self) {
+        self.state.auto_probe().set_focused(false);
         let render_tx = self
             .render_tx
             .lock()
@@ -4809,6 +4812,7 @@ impl InteractiveShell {
     }
 
     fn stop_renderer(&mut self) {
+        self.state.auto_probe().set_focused(false);
         let render_tx = self
             .render_tx
             .lock()
@@ -4852,6 +4856,10 @@ impl InteractiveShell {
         }
         let current_size = *self.size.lock().expect("terminal size mutex poisoned");
         self.set_size(current_size.0, current_size.1);
+        // A suspended input owner may have missed a focus transition. Drop
+        // only unsent work before starting this new output generation.
+        self.state.auto_probe().cancel_queued();
+        self.state.auto_probe().set_focused(true);
         let (render_tx, render_rx) = mpsc::sync_channel(1);
         let render_state = self.state.clone();
         let render_size = self.size.clone();
@@ -8530,7 +8538,7 @@ impl InteractiveShell {
             }
         };
         if let Some(theme) = theme {
-            self.set_theme(theme);
+            self.preview_theme(theme);
         }
     }
 
@@ -9718,6 +9726,10 @@ impl InteractiveShell {
         state.invalidate_rich_text();
     }
 
+    pub(crate) fn auto_background_probe(&self) -> Arc<crate::tui::terminal::AutoBackgroundProbe> {
+        self.state.auto_probe().clone()
+    }
+
     /// Terminal protocol colors cannot touch the draft or modal input owner.
     /// Resolve pending Auto contrast and the generated Pi palette from the
     /// ordinary input stream, keeping every transcript source.
@@ -9731,27 +9743,11 @@ impl InteractiveShell {
                 crate::tui::theme::ThemeSource::CompiledPi
             ) && state.theme.capabilities().color
                 != crate::tui::terminal::ColorDepth::None;
-            let auto_background = (state.theme.is_compiled_default()
-                && state.theme.background() == crate::tui::theme::TerminalBackground::Unknown
-                && state.theme.capabilities().color != crate::tui::terminal::ColorDepth::None)
-                .then_some(colors.background)
-                .flatten();
-            if colors == state.theme.terminal_colors() && auto_background.is_none() {
-                return generated;
-            }
-            if let Some((red, green, blue)) = auto_background {
-                let background = crate::tui::theme::background_from_terminal_rgb(red, green, blue);
-                let duration_preference = state.theme.duration_preference();
-                state.theme =
-                    crate::tui::theme::default_theme_for(background, state.theme.capabilities());
-                state.theme.set_duration_preference(duration_preference);
+            let repaint = state.theme.observe_terminal_colors(colors);
+            if repaint {
                 if let Some(lab) = state.model_lab {
                     crate::tui::theme::apply_model_lab(&mut state.theme, lab);
                 }
-            }
-            state.theme = state.theme.clone().with_terminal_colors(colors);
-            let repaint = generated || auto_background.is_some();
-            if repaint {
                 state.theme_epoch = state.theme_epoch.wrapping_add(1);
                 state.invalidate_rich_text();
             }
@@ -9765,7 +9761,24 @@ impl InteractiveShell {
         })
     }
 
-    pub fn set_theme(&mut self, mut theme: OctetTheme) {
+    pub fn set_theme(&mut self, theme: OctetTheme) {
+        self.install_theme(theme, false);
+    }
+
+    pub(crate) fn preview_theme(&mut self, theme: OctetTheme) {
+        self.install_theme(theme, true);
+    }
+
+    pub(crate) fn commit_theme_preview(&self) {
+        self.state
+            .auto_probe()
+            .set_enabled(self.state.borrow().theme.follows_terminal_background());
+    }
+
+    fn install_theme(&mut self, mut theme: OctetTheme, preview: bool) {
+        self.state
+            .auto_probe()
+            .set_enabled(!preview && theme.follows_terminal_background());
         theme = theme.with_terminal_colors(self.state.borrow().theme.terminal_colors());
         // Native terminal history cannot be recoloured in place. Materialize a
         // deferred resume before the swap so the replay below includes every
@@ -9821,6 +9834,11 @@ impl InteractiveShell {
             state.theme.paints_like(&theme)
         };
         if unchanged {
+            // Publication is a commit, even if it matches a picker preview
+            // byte for byte. Restore its query policy without a frame replay.
+            self.state
+                .auto_probe()
+                .set_enabled(theme.follows_terminal_background());
             return false;
         }
         self.set_theme(theme);

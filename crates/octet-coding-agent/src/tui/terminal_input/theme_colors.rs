@@ -75,7 +75,7 @@ impl BackgroundReplies {
 
     pub(super) fn candidate_status(&self, text: &str) -> Candidate {
         let background = candidate_status(text);
-        if !matches!(background, Candidate::NotReply) && self.pending {
+        if !matches!(background, Candidate::NotReply) && self.expects_background() {
             return background;
         }
         if text.len() > MAX_REPLY_BYTES {
