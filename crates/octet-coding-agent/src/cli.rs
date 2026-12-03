@@ -244,6 +244,9 @@ pub enum SetupPreset {
     /// A user-supplied OpenAI-compatible endpoint.
     #[value(name = "openai-compatible")]
     OpenAiCompatible,
+    /// A user-supplied LiteLLM proxy whose `/model/info` reports limits and prices.
+    #[value(name = "litellm")]
+    LiteLlm,
 }
 
 #[derive(Clone, Debug, Subcommand)]

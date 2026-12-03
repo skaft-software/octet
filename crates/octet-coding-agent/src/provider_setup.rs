@@ -453,6 +453,7 @@ impl Drop for SecretInput {
 pub(crate) enum DiscoveryProfile {
     OpenAiCompatible,
     LmStudioNative,
+    LiteLlm,
 }
 
 /// User-provided setup values before any network traffic or persistence.
@@ -1043,20 +1044,28 @@ impl SetupProbe for HttpSetupProbe {
         }
         let body = bounded_json(response).map_err(|_| ProbeFailure::InvalidDiscovery)?;
         let mut models = models_from_json(&body)?;
-        if profile == DiscoveryProfile::LmStudioNative {
-            let native_inventory = crate::app::bootstrap::lm_studio_native_models_url(endpoint)
-                .and_then(|url| {
-                    let request = client.get(url).headers(authorization);
-                    let response = request.send().ok()?;
-                    if !response.status().is_success() {
-                        return None;
-                    }
-                    bounded_json(response).ok()
-                });
-            crate::app::bootstrap::apply_lm_studio_native_metadata(
-                &mut models,
-                native_inventory.as_ref(),
-            );
+        // A native metadata route only enriches `/models`; any failure keeps the plain inventory.
+        let native = |url: Option<url::Url>| {
+            let response = client.get(url?).headers(authorization).send().ok()?;
+            if !response.status().is_success() {
+                return None;
+            }
+            bounded_json(response).ok()
+        };
+        match profile {
+            DiscoveryProfile::OpenAiCompatible => {}
+            DiscoveryProfile::LmStudioNative => {
+                let inventory =
+                    native(crate::app::bootstrap::lm_studio_native_models_url(endpoint));
+                crate::app::bootstrap::apply_lm_studio_native_metadata(
+                    &mut models,
+                    inventory.as_ref(),
+                );
+            }
+            DiscoveryProfile::LiteLlm => {
+                let model_info = native(crate::app::bootstrap::litellm_model_info_url(endpoint));
+                crate::app::bootstrap::apply_litellm_model_info(&mut models, model_info.as_ref());
+            }
         }
         Ok(models)
     }
@@ -1405,10 +1414,12 @@ pub(crate) fn run_cli(
     let provider_id = command.provider.clone().unwrap_or_else(|| match preset {
         crate::cli::SetupPreset::LmStudio => "local".to_owned(),
         crate::cli::SetupPreset::OpenAiCompatible => "custom".to_owned(),
+        crate::cli::SetupPreset::LiteLlm => "litellm".to_owned(),
     });
     let label = command.label.clone().unwrap_or_else(|| match preset {
         crate::cli::SetupPreset::LmStudio => "LM Studio".to_owned(),
         crate::cli::SetupPreset::OpenAiCompatible => "OpenAI-compatible endpoint".to_owned(),
+        crate::cli::SetupPreset::LiteLlm => "LiteLLM".to_owned(),
     });
     let authentication = match &command.api_key_env {
         Some(variable) => SetupAuthentication::environment(variable.clone()),
@@ -1422,6 +1433,9 @@ pub(crate) fn run_cli(
         .replace_existing(command.replace);
     if preset == crate::cli::SetupPreset::LmStudio && command.endpoint.is_none() {
         draft = draft.with_discovery_profile(DiscoveryProfile::LmStudioNative);
+    }
+    if preset == crate::cli::SetupPreset::LiteLlm {
+        draft = draft.with_discovery_profile(DiscoveryProfile::LiteLlm);
     }
     let transaction = service.begin(draft)?;
     let prepared = if let Some(model) = command.manual_model.as_deref() {
@@ -1482,7 +1496,9 @@ fn cli_preset_and_endpoint(
     let preset = match (command.preset, command.endpoint.as_ref()) {
         // An entered URL is always a generic compatible endpoint. In
         // particular, it cannot inherit the LM Studio profile merely because
-        // that profile was also named on the command line.
+        // that profile was also named on the command line. LiteLLM has no
+        // default endpoint, so its preset always comes with an entered URL.
+        (Some(crate::cli::SetupPreset::LiteLlm), Some(_)) => crate::cli::SetupPreset::LiteLlm,
         (_, Some(_)) => crate::cli::SetupPreset::OpenAiCompatible,
         (Some(preset), None) => preset,
         (None, None) => anyhow::bail!(
@@ -1494,6 +1510,9 @@ fn cli_preset_and_endpoint(
         (crate::cli::SetupPreset::LmStudio, None) => "http://localhost:1234/v1/".to_owned(),
         (crate::cli::SetupPreset::OpenAiCompatible, None) => {
             anyhow::bail!("--endpoint is required with --preset openai-compatible")
+        }
+        (crate::cli::SetupPreset::LiteLlm, None) => {
+            anyhow::bail!("--endpoint is required with --preset litellm")
         }
     };
     Ok((preset, endpoint))
@@ -2237,6 +2256,22 @@ mod tests {
                 "https://models.example.test/v1/".to_owned()
             )
         );
+
+        // LiteLLM has no default endpoint, and an entered one keeps the preset.
+        endpoint.preset = Some(crate::cli::SetupPreset::LiteLlm);
+        assert_eq!(
+            cli_preset_and_endpoint(&endpoint).unwrap(),
+            (
+                crate::cli::SetupPreset::LiteLlm,
+                "https://models.example.test/v1/".to_owned()
+            )
+        );
+        let mut litellm = cli_command();
+        litellm.preset = Some(crate::cli::SetupPreset::LiteLlm);
+        assert!(cli_preset_and_endpoint(&litellm)
+            .unwrap_err()
+            .to_string()
+            .contains("--endpoint is required with --preset litellm"));
     }
 
     #[test]
