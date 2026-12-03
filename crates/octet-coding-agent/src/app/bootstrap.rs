@@ -5541,6 +5541,179 @@ pub(crate) fn apply_lm_studio_native_metadata(
     }
 }
 
+/// Resolve LiteLLM's `/model/info` under the explicitly selected endpoint,
+/// which always ends in `/`. Joining it relatively keeps the request (and its
+/// key) inside the configured path, so a proxy served under a prefix asks
+/// `<prefix>/model/info` rather than the host root, and LiteLLM answers both
+/// with and without `/v1` because one handler serves `/model/info` and
+/// `/v1/model/info`. No service scanning is performed.
+pub(crate) fn litellm_model_info_url(endpoint: &url::Url) -> Option<url::Url> {
+    endpoint.join("model/info").ok()
+}
+
+/// Enrich a LiteLLM proxy's `/v1/models` inventory with its `/model/info`.
+/// `/v1/models` stays the list of routes the key may call, so wildcard routes
+/// arrive expanded and paused ones hidden; `None` or an unreadable body leaves
+/// the inventory unchanged.
+///
+/// Several deployments can share one public route, and the router may pick any
+/// of them, so a route publishes only what holds for all of them:
+///
+/// - A limit is the smallest across its deployments, and is asserted only when
+///   every deployment reports it.
+/// - A rate is the highest across its deployments. A deployment that reports no
+///   cache rate is charged at its own input rate, and a route missing any input
+///   or output rate publishes no pricing.
+/// - A paused deployment is never routed to, so it is left out entirely.
+/// - A route is dropped when any deployment it can still reach serves something
+///   other than chat (an embedding or image deployment), because the router
+///   could pick that one. A deployment that reports no mode stays in.
+/// - Limits and rates far beyond anything real are proxy nonsense rather than
+///   facts, and are ignored instead of saturating.
+pub(crate) fn apply_litellm_model_info(
+    models: &mut Vec<crate::auth::custom::CustomModel>,
+    model_info: Option<&serde_json::Value>,
+) {
+    let Some(rows) = model_info
+        .and_then(|body| body.get("data"))
+        .and_then(serde_json::Value::as_array)
+        .filter(|rows| rows.len() <= MAX_LITELLM_MODEL_INFO_ROWS)
+    else {
+        return;
+    };
+    let mut deployments: std::collections::HashMap<&str, Vec<&serde_json::Value>> =
+        std::collections::HashMap::new();
+    let mut serves_other_than_chat: std::collections::HashSet<&str> =
+        std::collections::HashSet::new();
+    for row in rows {
+        let Some(route) = row
+            .get("model_name")
+            .and_then(serde_json::Value::as_str)
+            .map(str::trim)
+            .filter(|route| !route.is_empty())
+        else {
+            continue;
+        };
+        let info = row.get("model_info").unwrap_or(&serde_json::Value::Null);
+        let paused = info.get("blocked").and_then(serde_json::Value::as_bool) == Some(true);
+        let other_than_chat = info
+            .get("mode")
+            .and_then(serde_json::Value::as_str)
+            .map(str::trim)
+            .is_some_and(|mode| {
+                !["chat", "response", "responses"]
+                    .iter()
+                    .any(|chat| mode.eq_ignore_ascii_case(chat))
+            });
+        let group = deployments.entry(route).or_default();
+        if paused {
+            continue;
+        }
+        if other_than_chat {
+            serves_other_than_chat.insert(route);
+            continue;
+        }
+        group.push(info);
+    }
+
+    models.retain_mut(|model| {
+        let Some(group) = deployments.get(model.api_name.as_str()) else {
+            return true;
+        };
+        if group.is_empty() || serves_other_than_chat.contains(model.api_name.as_str()) {
+            return false;
+        }
+        if let Some(context_window) = litellm_group_limit(group, "max_input_tokens") {
+            model.discovered_context_window = Some(context_window);
+            model.context_window_asserted = true;
+            if !model.context_window_configured {
+                model.context_window = context_window;
+            }
+        }
+        if let Some(max_output_tokens) = litellm_group_limit(group, "max_output_tokens") {
+            model.max_output_tokens = max_output_tokens;
+            model.max_output_tokens_asserted = true;
+        }
+        model.max_output_tokens = model.max_output_tokens.min(model.context_window);
+        if model.pricing.is_none() {
+            model.pricing = litellm_group_pricing(group);
+        }
+        true
+    });
+}
+
+const MAX_LITELLM_MODEL_INFO_ROWS: usize = 4_096;
+/// Four billion tokens and a thousand dollars per token are both far past any
+/// real deployment, so a value above them is nonsense to ignore rather than a
+/// limit or rate to publish. Without the bound a float cast saturates to
+/// `u64::MAX`, which would read as a genuine, enormous fact.
+const MAX_LITELLM_LIMIT_TOKENS: u64 = 1 << 32;
+const MAX_LITELLM_RATE: u64 = 1_000_000_000_000_000;
+
+/// A positive, representable token limit from one deployment's metadata.
+fn litellm_limit(info: &serde_json::Value, field: &str) -> Option<u64> {
+    let value = info.get(field)?;
+    value
+        .as_u64()
+        .or_else(|| {
+            value
+                .as_f64()
+                .filter(|limit| limit.is_finite() && limit.fract() == 0.0 && *limit >= 0.0)
+                .map(|limit| limit as u64)
+        })
+        .filter(|limit| (1..=MAX_LITELLM_LIMIT_TOKENS).contains(limit))
+}
+
+fn litellm_group_limit(group: &[&serde_json::Value], field: &str) -> Option<u64> {
+    group
+        .iter()
+        .map(|info| litellm_limit(info, field))
+        .collect::<Option<Vec<_>>>()?
+        .into_iter()
+        .min()
+}
+
+/// LiteLLM rates are US dollars per token; octet's are microdollars per million
+/// tokens.
+fn litellm_rate(info: &serde_json::Value, field: &str) -> Option<u64> {
+    info.get(field)?
+        .as_f64()
+        .filter(|dollars| dollars.is_finite() && *dollars >= 0.0)
+        .map(|dollars| (dollars * 1e12).round() as u64)
+        .filter(|rate| *rate <= MAX_LITELLM_RATE)
+}
+
+/// The highest rate across the deployments the router may pick, for each of the
+/// four rates octet charges. A deployment that reports no cache rate is charged
+/// at its own input rate, not at the route's, so one deployment's higher cache
+/// rate still surfaces. A route missing any input or output rate publishes no
+/// pricing at all.
+fn litellm_group_pricing(
+    group: &[&serde_json::Value],
+) -> Option<crate::auth::custom::CustomPricing> {
+    let highest = |field: &str, fall_back_to_input: bool| -> Option<u64> {
+        group
+            .iter()
+            .map(|info| {
+                litellm_rate(info, field).or_else(|| {
+                    fall_back_to_input
+                        .then(|| litellm_rate(info, "input_cost_per_token"))
+                        .flatten()
+                })
+            })
+            .collect::<Option<Vec<_>>>()?
+            .into_iter()
+            .max()
+    };
+    let input = highest("input_cost_per_token", false)?;
+    Some(crate::auth::custom::CustomPricing {
+        input,
+        output: highest("output_cost_per_token", false)?,
+        cache_read: highest("cache_read_input_token_cost", true).unwrap_or(input),
+        cache_write_5m: highest("cache_creation_input_token_cost", true).unwrap_or(input),
+    })
+}
+
 fn parse_lm_studio_native_model(
     entry: &serde_json::Value,
 ) -> crate::auth::custom::CustomNativeMetadata {

@@ -122,6 +122,7 @@ octet --login codex
 octet --logout PROVIDER
 
 octet setup --preset lm-studio --manual-model ID [--yes]
+octet setup --preset litellm --endpoint URL [--api-key-env VAR] [--yes]
 octet setup --endpoint URL [--api-key-env VAR] [--model ID|--manual-model ID] [--offline] [--yes]
 ```
 
@@ -153,8 +154,9 @@ qualification](providers.md#github-copilot-unreleased-candidate).
 
 Setup shows a review and writes nothing until you pass `--yes`.
 `--preset lm-studio` allows LM Studio's default endpoint, otherwise pass
-`--endpoint URL`. `--offline --manual-model ID` sets up without probing
-anything. How it works: [Local and custom
+`--endpoint URL`. `--preset litellm` needs `--endpoint URL` and reads limits
+and prices from the proxy's `/model/info`. `--offline --manual-model ID` sets up
+without probing anything. How it works: [Local and custom
 endpoints](providers.md#local-and-custom-endpoints).
 
 | Option | What it does |

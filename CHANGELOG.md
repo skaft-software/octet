@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Set up a LiteLLM proxy from `/setup` or `octet setup --preset litellm`, with the context limits and prices its `/model/info` reports.
+
 ## [0.10.11] - 2026-12-27
 
 ### Added

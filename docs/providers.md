@@ -39,9 +39,9 @@ selection, the setup menu offers, in order:
    **ChatGPT (OpenAI Codex)** or **GitHub Copilot**. Codex offers browser
    sign-in (PKCE) or a device code, and Copilot uses device authorization. No
    other subscription login is implied.
-3. **Local/self-hosted models.** Choose LM Studio or an explicit
-   OpenAI-compatible endpoint, then discover or select a model and review the
-   custom registry change.
+3. **Local/self-hosted models.** Choose LM Studio, a LiteLLM proxy or an
+   explicit OpenAI-compatible endpoint, then discover or select a model and
+   review the custom registry change.
 4. **Continue without a provider.** Leave setup without saving provider data.
 
 Existing available models and explicit model selections don't trigger this menu.
@@ -457,11 +457,11 @@ source integration, not live-provider or native-client qualification.
 ## Local and custom endpoints
 
 Choose **Local/self-hosted models** in [first-run
-setup](#first-run-setup-unreleased) for **LM Studio** or an **OpenAI-compatible
-endpoint**. You choose one endpoint, an optional credential source and a
-discovered or manual model ID, then review before saving. octet never scans
-localhost or the network. Compatible servers include llama.cpp, vLLM, SGLang, LM
-Studio and compatible gateways.
+setup](#first-run-setup-unreleased) for **LM Studio**, a **LiteLLM proxy** or an
+**OpenAI-compatible endpoint**. You choose one endpoint, an optional credential
+source and a discovered or manual model ID, then review before saving. octet
+never scans localhost or the network. Compatible servers include llama.cpp,
+vLLM, SGLang, LM Studio and compatible gateways.
 
 For scripts, review first, then add `--yes`:
 
@@ -476,7 +476,24 @@ octet setup --endpoint https://models.example.test/v1/ \
 # Manual/offline recovery makes no discovery request.
 octet setup --endpoint http://127.0.0.1:8000/v1/ \
   --offline --manual-model Qwen3-Coder --yes
+
+# A LiteLLM proxy also reports its limits and prices.
+octet setup --preset litellm --endpoint https://litellm.example.test/v1/ \
+  --api-key-env LITELLM_API_KEY --yes
 ```
+
+A **LiteLLM proxy** lists the models your key can call through `GET /models`,
+then octet reads the proxy's `GET /model/info` (under the same path as the
+endpoint you entered) for each model's context window, output limit and prices.
+When several deployments share a model name, octet takes the smallest limit and
+the highest price, and only when every deployment reports it. Paused
+deployments are left out, and a model name that any embedding, image or other
+non-chat deployment still answers is left out entirely, because the proxy could
+route to that one. A key that can't read `/model/info` still gets the plain
+list. A model with no reported input or output price counts as free, like any
+custom model. Editing a saved provider keeps a price you set yourself in
+`custom.json`; replacing one discovers its models afresh, so set the price
+again afterwards.
 
 Every flag is in the [CLI reference](cli.md#provider-setup).
 
@@ -487,9 +504,10 @@ selected endpoint, so use `--offline --manual-model ID` when you want no probe.
 <summary>What setup guarantees</summary>
 
 Saving compares against the registry snapshot taken at review, and rejects a
-concurrent change instead of overwriting it. The probe (`GET /models`) follows
-no redirects. Receipts, diagnostics, sessions and caches never contain API key
-or secret header values, and setup writes no telemetry. A cancel, a review-only
+concurrent change instead of overwriting it. The probe (`GET /models`, and
+`GET /model/info` for a LiteLLM proxy) follows no redirects. Receipts,
+diagnostics, sessions and caches never contain API key or secret header values,
+and setup writes no telemetry. A cancel, a review-only
 run, an offline failure or a concurrent change leaves the registry unchanged.
 Print and RPC modes never open the guided flow. With no provider, startup points
 to `octet --safe-mode` in a terminal for interactive setup, or `octet setup --help`
