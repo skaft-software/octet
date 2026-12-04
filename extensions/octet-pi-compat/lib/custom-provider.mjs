@@ -1,4 +1,7 @@
+import { readFile, stat } from 'node:fs/promises';
+import { join } from 'node:path';
 import { bounded, fields, invalid, plainJSON, unsupported } from './errors.mjs';
+import { getAgentDir } from './public-helpers.mjs';
 import { customOpenAiChatProfile } from './custom-provider-http.mjs';
 
 const runtimes = new WeakMap();
@@ -41,6 +44,78 @@ export function snapshotCustomProvider(provider, factory, declare) {
 }
 export function abortProviderEntry(entry) {
   entry?.controller?.abort();
+}
+// Pi's FileModelsStore (pi-coding-agent 1.5.2 dist/core/models-store.js:30-90)
+// keeps the models a provider's own discovery fetched. Pi hands the entry back as
+// `stored` in the first, offline refresh phase (pi-ai 1.5.2 and 1.6.0
+// dist/models.js: refresh phases at 150-206 / 168-204, restore at 596-605), so a
+// provider such as pi-claude-code lists its account's models without a network
+// call. This read is lock-free and never writes the Pi directory.
+const PI_MODELS_STORE_BYTES = 8 * 1024 * 1024, PI_STORED_MODELS = 256;
+// Deadlines for the two waits restore makes before a provider is registered.
+export const piModelCacheLimits = { readMs: 2000, restoreMs: 2000 };
+async function readPiModelsEntry(providerId, parent) {
+  const signal = AbortSignal.any([parent, AbortSignal.timeout(piModelCacheLimits.readMs)]);
+  const path = join(getAgentDir(), 'models-store.json');
+  let text;
+  try {
+    // `stat` follows a symlink, as Pi's own read does, so a dotfile-managed store works.
+    const info = await stat(path);
+    if (!info.isFile() || info.size > PI_MODELS_STORE_BYTES) invalid('model cache is not a regular file within its size limit');
+    text = await readFile(path, { encoding: 'utf8', signal });
+  } catch (error) {
+    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return undefined;
+    throw error;
+  }
+  const store = JSON.parse(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
+  if (store === null || typeof store !== 'object' || Array.isArray(store) || !Object.hasOwn(store, providerId)) return undefined;
+  const entry = store[providerId];
+  if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) invalid('model cache entry');
+  if (!Array.isArray(entry.models) || entry.models.length > PI_STORED_MODELS) invalid('model cache models');
+  plainJSON(entry, 'model cache entry', PI_MODELS_STORE_BYTES, { omitUndefined: true });
+  return structuredClone(entry);
+}
+// Applies the cached models before the provider is first registered, so a
+// `--model` or saved default that names one resolves at startup. Each row is
+// checked with `validate` first, so the provider only ever sees rows the host can
+// represent and there is nothing to undo. Every failure leaves the provider's own
+// models in place and is reported by provider name, without the cache's contents.
+export async function restoreStoredProviderModels(runtime, entry, rebuild, validate) {
+  if (!entry.custom?.refreshModels || entry.refreshStarted || entry.controller.signal.aborted) return;
+  const parent = entry.controller.signal, name = entry.name;
+  const warn = text => { if (!parent.aborted) runtime.backgroundError(new Error(`provider ${name}: ${text}`)); };
+  let stored;
+  try { stored = await readPiModelsEntry(name, parent); } catch { warn("Pi model cache could not be read; using the provider's own models"); return; }
+  if (stored === undefined) return;
+  const rows = [], seen = new Set();
+  for (const model of stored.models) {
+    try { validate(model); } catch { continue; }
+    if (!seen.has(model.id) && rows.length < PI_STORED_MODELS - entry.models.length) { seen.add(model.id); rows.push(model); }
+  }
+  if (rows.length < stored.models.length) warn(`Pi model cache has ${stored.models.length - rows.length} model(s) octet cannot represent; they are left out`);
+  if (!rows.length) return;
+  const signal = AbortSignal.any([parent, AbortSignal.timeout(piModelCacheLimits.restoreMs)]);
+  let applied = false;
+  try {
+    await abortable(() => entry.custom.refreshModels({ allowNetwork: false, credential: undefined, force: undefined, signal, stored: { ...stored, models: rows }, publish: async publication => {
+      fields(publication, ['persist', 'update'], 'provider model publication');
+      if (publication.persist !== undefined || signal.aborted) return false;
+      if (publication.update !== undefined && typeof publication.update !== 'function') invalid('provider publication update');
+      const result = publication.update?.();
+      if (result?.then) { result.catch?.(() => {}); invalid('provider publication update must be synchronous'); }
+      applied = true;
+      return true;
+    } }), signal);
+  } catch {
+    warn(parent.aborted ? '' : applied ? 'Pi model cache restore did not finish; using the models it applied' : "Pi model cache restore did not finish in time; using the provider's own models");
+  }
+  if (!applied) return;
+  try {
+    const next = rebuild();
+    entry.models = next.models;
+    entry.wire = next.wire;
+    entry.refreshStarted = true;
+  } catch { warn("Pi model cache could not be applied; using the provider's own models"); }
 }
 export function startCustomProviderRefresh(runtime, entry, rebuild, enqueue) {
   if (!runtime.initialized || !entry.custom?.refreshModels || entry.refreshStarted || entry.controller.signal.aborted) return;

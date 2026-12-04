@@ -5,7 +5,7 @@ import { canonicalToPi } from './provider-context.mjs';
 import { providerPricing } from './provider-pricing.mjs';
 import { streamRegistryModel } from './model-registry-stream.mjs';
 import { nativeProviderDelegate, withNativeProvider, ingestNativeProviderEvent, isNativeProviderFacade } from './native-provider.mjs';
-import { providerState, snapshotCustomProvider, abortProviderEntry, startCustomProviderRefresh, resolveCustomProviderAuth, hasCustomProvider, customProviderModels, getCustomProviderApiKey, getCustomProviderAuth } from './custom-provider.mjs';
+import { providerState, snapshotCustomProvider, abortProviderEntry, startCustomProviderRefresh, restoreStoredProviderModels, resolveCustomProviderAuth, hasCustomProvider, customProviderModels, getCustomProviderApiKey, getCustomProviderAuth } from './custom-provider.mjs';
 import { openCustomProviderHttp, pullCustomProviderHttp, closeCustomProviderHttp } from './custom-provider-http.mjs';
 import { isDeepStrictEqual } from 'node:util';
 import { normalizeContext } from '../shims/pi-1.0.2/ai/transcript.mjs';
@@ -271,6 +271,9 @@ async function commit(runtime, entry) {
       entry = { ...entry, models: [], wire: { provider: { id: entry.name, label: entry.name, auth: { kind: 'none' } }, models: [] } };
     }
   }
+  // First registration only: a later one carries the extension's own newer models.
+  if (!state.committed.has(entry.name)) await restoreStoredProviderModels(runtime, entry, () => snapshotCustomProvider(entry.custom, entry.factory, declaration),
+    model => snapshotCustomProvider({ id: entry.name, baseUrl: entry.custom?.baseUrl, getModels: () => [model], streamSimple: entry.custom?.streamSimple }, entry.factory, declaration));
   await runtime.transport.request(state.committed.has(entry.name) ? 'providers/update' : 'providers/register', entry.wire);
   for (const job of state.jobs.values()) if (job.entry.name === entry.name) job.controller.abort();
   state.committed.set(entry.name, entry);

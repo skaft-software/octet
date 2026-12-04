@@ -86,8 +86,11 @@ check whether the CLI is available and signed in. The adapter can pass
 `PI_CLAUDE_CODE_COMMAND` and the package's local config-directory/PowerShell
 selectors to the reviewed worker. The CLI still owns authentication.
 
-The picker uses the package's fallback models, not account discovery. It does
-not prove the CLI is signed in or a particular model is available. Tool schemas with
+The picker lists the models Pi last discovered for your account (read from
+`models-store.json` in your Pi directory, without writing to it or contacting
+the network) and falls back to the package's bundled models when Pi has not
+discovered any. Run Pi once to refresh the list. Either list does not prove the
+CLI is signed in or a particular model is available. Tool schemas with
 fractional limits, such as `"minimum": 0.1`, reach the package without those
 limits; octet still checks every tool call against the full schema. Visible
 thinking and tool results can stream, but opaque thinking signatures are not

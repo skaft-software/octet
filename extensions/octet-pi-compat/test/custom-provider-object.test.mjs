@@ -1,13 +1,13 @@
 import test from 'node:test';
 import { localModule } from '../shims/local-pi.mjs';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { registerProvider, unregisterProvider, checkpointFactoryProviders, validateProviderInitialization, startProviderRegistration, prepareProviderStream, startProviderStream, cancelProviderStream, currentModel, scopedModels, modelRegistry } from '../lib/providers.mjs';
-import { customProviderModels, getCustomProviderApiKey, getCustomProviderAuth, hasCustomProvider, providerState } from '../lib/custom-provider.mjs';
+import { piModelCacheLimits, customProviderModels, getCustomProviderApiKey, getCustomProviderAuth, hasCustomProvider, providerState } from '../lib/custom-provider.mjs';
 import { nativeProviderDelegate, nativeProviderModels, isNativeProviderFacade } from '../lib/native-provider.mjs';
 import { envApiKeyAuth } from '../shims/pi-1.0.2/ai/auth.mjs';
 import * as ai from '../shims/ai.mjs';
@@ -427,4 +427,113 @@ test('custom auth resolves only in the current admitted owner and obeys invocati
   const signal = await entered.promise;
   value.store.controller.abort(); await assert.rejects(resolving, /abort/i);
   assert.equal(signal.aborted, true);
+});
+
+// Pi 1.5.2 pi-ai/dist/models.js:169-201 restores a provider's cached models from
+// the models store before any network phase. pi-claude-code keeps the models its
+// account discovered there, so the picker must see them without a network call.
+function withPiStore(content, work) {
+  const dir = mkdtempSync(join(tmpdir(), 'octet-pi-store-')), previous = process.env.PI_CODING_AGENT_DIR;
+  if (content !== undefined) writeFileSync(join(dir, 'models-store.json'), content);
+  process.env.PI_CODING_AGENT_DIR = dir;
+  return Promise.resolve().then(work).finally(() => { if (previous === undefined) delete process.env.PI_CODING_AGENT_DIR; else process.env.PI_CODING_AGENT_DIR = previous; rmSync(dir, { recursive: true, force: true }); });
+}
+const restoring = contexts => provider({ async refreshModels(context) {
+  contexts.push(context);
+  if (!context.stored) return;
+  const restored = context.stored.models.map(model => ({ ...model }));
+  if (!(await context.publish({ update: () => { this.models = restored; } }))) return;
+}, getModels() { return this.models; } });
+
+test('cached Pi models are in the first provider registration and refresh runs once, offline', async () => {
+  await withPiStore(JSON.stringify({ other: { models: [], checkedAt: 1 }, coralbricks: { models: [row('stored/a'), row('stored/b')], checkedAt: 7 } }), async () => {
+    const value = fixture(), contexts = [];
+    registerProvider(value.runtime, 0, restoring(contexts)); await value.initialize();
+    const registers = value.frames.filter(frame => frame.method === 'providers/register');
+    assert.equal(registers.length, 1);
+    assert.deepEqual(registers[0].params.models.map(model => model.api_name), ['stored/a', 'stored/b']);
+    assert.equal(value.frames.some(frame => frame.method === 'providers/update'), false);
+    assert.equal(contexts.length, 1); assert.equal(contexts[0].allowNetwork, false); assert.equal(contexts[0].stored.checkedAt, 7);
+    assert.deepEqual(customProviderModels(value.runtime).map(model => model.id), ['stored/a', 'stored/b']);
+    assert.deepEqual(value.errors, []);
+  });
+});
+
+test('a missing Pi model store leaves the provider exactly as registered', async () => {
+  await withPiStore(undefined, async () => {
+    const value = fixture(), contexts = [];
+    registerProvider(value.runtime, 0, restoring(contexts)); await value.initialize();
+    assert.deepEqual(value.frames.find(frame => frame.method === 'providers/register').params.models.map(model => model.api_name), ['own/model']);
+    assert.equal(contexts.length, 1); assert.equal(contexts[0].stored, undefined); assert.deepEqual(value.errors, []);
+  });
+});
+
+for (const [name, content] of [['malformed JSON', '{not json'], ['non-array models', JSON.stringify({ coralbricks: { models: 'x', checkedAt: 1 } })], ['too many models', JSON.stringify({ coralbricks: { models: Array.from({ length: 257 }, (_, i) => row(`m${i}`)), checkedAt: 1 } })]]) test(`an unusable Pi model store (${name}) is reported by provider and registration continues`, async () => {
+  await withPiStore(content, async () => {
+    const value = fixture(), contexts = [];
+    registerProvider(value.runtime, 0, restoring(contexts)); await value.initialize();
+    assert.deepEqual(value.frames.find(frame => frame.method === 'providers/register').params.models.map(model => model.api_name), ['own/model']);
+    assert.equal(value.errors.length, 1); assert.match(value.errors[0].message, /coralbricks/); assert.match(value.errors[0].message, /Pi model cache/);
+    assert.doesNotMatch(value.errors[0].message, /not json|Unexpected token/);
+  });
+});
+
+test('cached rows the host cannot represent are left out before the provider sees them', async () => {
+  await withPiStore(JSON.stringify({ coralbricks: { models: [{ ...row('bad'), maxTokens: 0 }, row('good'), row('good'), { ...row('worse'), contextWindow: 'x' }], checkedAt: 1 } }), async () => {
+    const value = fixture(), contexts = [];
+    registerProvider(value.runtime, 0, restoring(contexts)); await value.initialize();
+    assert.deepEqual(contexts[0].stored.models.map(model => model.id), ['good']);
+    assert.deepEqual(value.frames.find(frame => frame.method === 'providers/register').params.models.map(model => model.api_name), ['good']);
+    assert.equal(value.errors.length, 1); assert.match(value.errors[0].message, /coralbricks/); assert.match(value.errors[0].message, /3 model\(s\) octet cannot represent/);
+  });
+});
+
+test('a cache with no usable row changes nothing and does not call the provider with it', async () => {
+  await withPiStore(JSON.stringify({ coralbricks: { models: [{ ...row('bad'), maxTokens: 0 }], checkedAt: 1 } }), async () => {
+    const value = fixture(), contexts = [];
+    registerProvider(value.runtime, 0, restoring(contexts)); await value.initialize();
+    assert.deepEqual(value.frames.find(frame => frame.method === 'providers/register').params.models.map(model => model.api_name), ['own/model']);
+    assert.ok(contexts.every(context => context.stored === undefined));
+    assert.equal(value.errors.length, 1);
+  });
+});
+
+test('a provider that never settles its cache restore cannot stall registration', async () => {
+  const previous = piModelCacheLimits.restoreMs; piModelCacheLimits.restoreMs = 40;
+  try {
+    await withPiStore(JSON.stringify({ coralbricks: { models: [row('stored/a')], checkedAt: 1 } }), async () => {
+      const value = fixture(); let seen;
+      registerProvider(value.runtime, 0, provider({ refreshModels(context) { if (context.stored) { seen = context; return new Promise(() => {}); } } }));
+      validateProviderInitialization(value.runtime); value.runtime.initialized = true; startProviderRegistration(value.runtime);
+      await new Promise(resolve => setTimeout(resolve, 250)); await value.flush();
+      assert.equal(seen.signal.aborted, true);
+      assert.deepEqual(value.frames.find(frame => frame.method === 'providers/register').params.models.map(model => model.api_name), ['own/model']);
+      assert.equal(value.errors.length, 1); assert.match(value.errors[0].message, /coralbricks.*did not finish in time/);
+    });
+  } finally { piModelCacheLimits.restoreMs = previous; }
+});
+
+test('re-registering a provider keeps its own newer models and does not re-read the cache', async () => {
+  await withPiStore(JSON.stringify({ coralbricks: { models: [row('stored/a')], checkedAt: 1 } }), async () => {
+    const value = fixture(), contexts = [];
+    registerProvider(value.runtime, 0, restoring(contexts)); await value.initialize();
+    assert.deepEqual(customProviderModels(value.runtime).map(model => model.id), ['stored/a']);
+    registerProvider(value.runtime, 0, restoring(contexts)); await value.flush();
+    const update = value.frames.filter(frame => frame.method === 'providers/update').at(-1);
+    assert.deepEqual(update.params.models.map(model => model.api_name), ['own/model']);
+    assert.equal(contexts.filter(context => context.stored).length, 1);
+  });
+});
+
+test('a symlinked Pi model store is read', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'octet-pi-store-link-')), real = join(dir, 'real.json');
+  writeFileSync(real, JSON.stringify({ coralbricks: { models: [row('stored/linked')], checkedAt: 1 } }));
+  const agent = mkdtempSync(join(tmpdir(), 'octet-pi-agent-')); symlinkSync(real, join(agent, 'models-store.json'));
+  const previous = process.env.PI_CODING_AGENT_DIR; process.env.PI_CODING_AGENT_DIR = agent;
+  try {
+    const value = fixture(), contexts = [];
+    registerProvider(value.runtime, 0, restoring(contexts)); await value.initialize();
+    assert.deepEqual(value.frames.find(frame => frame.method === 'providers/register').params.models.map(model => model.api_name), ['stored/linked']);
+    assert.deepEqual(value.errors, []);
+  } finally { if (previous === undefined) delete process.env.PI_CODING_AGENT_DIR; else process.env.PI_CODING_AGENT_DIR = previous; rmSync(dir, { recursive: true, force: true }); rmSync(agent, { recursive: true, force: true }); }
 });
