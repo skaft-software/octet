@@ -5500,6 +5500,138 @@ pub(crate) fn apply_lm_studio_native_metadata(
     }
 }
 
+/// Resolve LiteLLM's `/model/info` at the proxy root above the explicitly
+/// selected OpenAI-compatible `/v1/` endpoint. No service scanning is performed.
+pub(crate) fn litellm_model_info_url(endpoint: &url::Url) -> Option<url::Url> {
+    endpoint.join("../model/info").ok()
+}
+
+/// Enrich a LiteLLM proxy's `/v1/models` inventory with its `/model/info`.
+/// `/v1/models` stays the list of routes the key may call, so wildcard routes
+/// arrive expanded and paused ones hidden; `None` or an unreadable body leaves
+/// the inventory unchanged. Ports pi-provider-litellm's deployment-group
+/// reduction (`src/model-groups.ts`, `reduceModelGroup`): a route's limit is
+/// the smallest and its rate the largest across its deployments, and each is
+/// asserted only when every deployment reports it.
+pub(crate) fn apply_litellm_model_info(
+    models: &mut Vec<crate::auth::custom::CustomModel>,
+    model_info: Option<&serde_json::Value>,
+) {
+    let Some(rows) = model_info
+        .and_then(|body| body.get("data"))
+        .and_then(serde_json::Value::as_array)
+        .filter(|rows| rows.len() <= MAX_LITELLM_MODEL_INFO_ROWS)
+    else {
+        return;
+    };
+    let mut deployments: std::collections::HashMap<&str, Vec<&serde_json::Value>> =
+        std::collections::HashMap::new();
+    for row in rows {
+        let Some(route) = row
+            .get("model_name")
+            .and_then(serde_json::Value::as_str)
+            .map(str::trim)
+            .filter(|route| !route.is_empty())
+        else {
+            continue;
+        };
+        let info = row.get("model_info").unwrap_or(&serde_json::Value::Null);
+        // A paused deployment is never routed to (`src/discover.ts` `isPaused`), and
+        // an embedding or image deployment cannot serve chat (`normalizedMode`).
+        // A missing mode stays in the reduction as unknown.
+        let paused = info.get("blocked").and_then(serde_json::Value::as_bool) == Some(true);
+        let unsupported_mode = info
+            .get("mode")
+            .and_then(serde_json::Value::as_str)
+            .map(str::trim)
+            .is_some_and(|mode| {
+                !["chat", "response", "responses"]
+                    .iter()
+                    .any(|chat| mode.eq_ignore_ascii_case(chat))
+            });
+        let group = deployments.entry(route).or_default();
+        if !paused && !unsupported_mode {
+            group.push(info);
+        }
+    }
+
+    models.retain_mut(|model| {
+        let Some(group) = deployments.get(model.api_name.as_str()) else {
+            return true;
+        };
+        if group.is_empty() {
+            return false;
+        }
+        if let Some(context_window) = litellm_group_limit(group, "max_input_tokens") {
+            model.discovered_context_window = Some(context_window);
+            model.context_window_asserted = true;
+            if !model.context_window_configured {
+                model.context_window = context_window;
+            }
+        }
+        if let Some(max_output_tokens) = litellm_group_limit(group, "max_output_tokens") {
+            model.max_output_tokens = max_output_tokens;
+            model.max_output_tokens_asserted = true;
+        }
+        model.max_output_tokens = model.max_output_tokens.min(model.context_window);
+        if model.pricing.is_none() {
+            model.pricing = litellm_group_pricing(group);
+        }
+        true
+    });
+}
+
+const MAX_LITELLM_MODEL_INFO_ROWS: usize = 4_096;
+
+fn litellm_group_limit(group: &[&serde_json::Value], field: &str) -> Option<u64> {
+    group
+        .iter()
+        .map(|info| {
+            let value = info.get(field)?;
+            value
+                .as_u64()
+                .or_else(|| {
+                    value
+                        .as_f64()
+                        .filter(|v| v.fract() == 0.0)
+                        .map(|v| v as u64)
+                })
+                .filter(|limit| *limit > 0)
+        })
+        .collect::<Option<Vec<_>>>()?
+        .into_iter()
+        .min()
+}
+
+/// LiteLLM rates are US dollars per token; octet's are microdollars per
+/// million tokens. An unreported cache rate falls back to the input rate
+/// (`src/model-groups.ts` `inputRateCachePrice`), and a route missing its input or
+/// output rate gets no pricing at all.
+fn litellm_group_pricing(
+    group: &[&serde_json::Value],
+) -> Option<crate::auth::custom::CustomPricing> {
+    let rate = |field: &str| -> Option<u64> {
+        group
+            .iter()
+            .map(|info| {
+                info.get(field)?
+                    .as_f64()
+                    .filter(|dollars| dollars.is_finite() && *dollars >= 0.0)
+                    .map(|dollars| (dollars * 1e12).round() as u64)
+            })
+            .collect::<Option<Vec<_>>>()?
+            .into_iter()
+            .max()
+    };
+    let input = rate("input_cost_per_token")?;
+    Some(crate::auth::custom::CustomPricing {
+        input,
+        output: rate("output_cost_per_token")?,
+        cache_read: rate("cache_read_input_token_cost").unwrap_or(input),
+        cache_write_5m: rate("cache_creation_input_token_cost").unwrap_or(input),
+    })
+}
+
 fn parse_lm_studio_native_model(
     entry: &serde_json::Value,
 ) -> crate::auth::custom::CustomNativeMetadata {

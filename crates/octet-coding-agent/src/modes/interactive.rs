@@ -47,9 +47,9 @@ use crate::modes::{HostRunOutcome, RUN_STREAM_LOST_MESSAGE};
 use crate::presentation::RunId;
 use crate::prompts::{render_and_record, RenderedPrompt};
 use crate::provider_setup::{
-    CompletedSetup, ExistingProviderSummary, ProviderSetupError, ProviderSetupService,
-    ProviderSetupState, SetupAuthentication, SetupAuthority, SetupCredentialSummary, SetupDraft,
-    SetupModel,
+    CompletedSetup, DiscoveryProfile, ExistingProviderSummary, ProviderSetupError,
+    ProviderSetupService, ProviderSetupState, SetupAuthentication, SetupAuthority,
+    SetupCredentialSummary, SetupDraft, SetupModel,
 };
 use crate::resources::{compose_instructions, expand_skill_command};
 use crate::tui::composer::ComposedInput;
@@ -12451,6 +12451,7 @@ fn schedule_responses_prewarm(app: &App) {
 enum GuidedSetupPreset {
     LmStudio,
     OpenAiCompatible,
+    LiteLlm,
 }
 
 async fn guided_setup_input<S>(
@@ -12740,14 +12741,16 @@ async fn guided_provider_setup(
             return Ok(None);
         }
         let existing_providers = service.existing_providers()?;
-        let edit_index = (!existing_providers.is_empty()).then_some(2);
+        let edit_index = (!existing_providers.is_empty()).then_some(3);
         let mut items = vec![
             "LM Studio".to_owned(),
             "OpenAI-compatible endpoint".to_owned(),
+            "LiteLLM proxy".to_owned(),
         ];
         let mut descriptions = vec![
             Some("Use an explicitly selected local OpenAI-compatible endpoint".to_owned()),
             Some("Use one endpoint you enter; octet will not scan for services".to_owned()),
+            Some("Use the limits and prices your LiteLLM proxy reports".to_owned()),
         ];
         if edit_index.is_some() {
             items.push("Edit an existing custom provider".to_owned());
@@ -12783,6 +12786,7 @@ async fn guided_provider_setup(
             let preset = match choice {
                 0 => GuidedSetupPreset::LmStudio,
                 1 => GuidedSetupPreset::OpenAiCompatible,
+                2 => GuidedSetupPreset::LiteLlm,
                 _ => continue 'setup,
             };
 
@@ -12829,6 +12833,14 @@ async fn guided_provider_setup(
                     };
                     endpoint
                 }
+                GuidedSetupPreset::LiteLlm => {
+                    let Some(endpoint) =
+                        guided_setup_input(shell, input, "LiteLLM proxy URL:", false).await?
+                    else {
+                        continue 'setup;
+                    };
+                    endpoint
+                }
             };
 
             let Some(authentication_choice) = provider_setup_picker(
@@ -12850,7 +12862,8 @@ async fn guided_provider_setup(
                     ),
                     Some("Return to provider selection without writing state".to_owned()),
                 ],
-                0,
+                // A keyless LiteLLM proxy is the exception.
+                usize::from(matches!(preset, GuidedSetupPreset::LiteLlm)),
             )
             .await?
             else {
@@ -12880,6 +12893,7 @@ async fn guided_provider_setup(
             let (provider_id, label) = match preset {
                 GuidedSetupPreset::LmStudio => ("local", "LM Studio"),
                 GuidedSetupPreset::OpenAiCompatible => ("custom", "OpenAI-compatible endpoint"),
+                GuidedSetupPreset::LiteLlm => ("litellm", "LiteLLM"),
             };
             let replace_provider = replace_existing.take().as_deref() == Some(provider_id);
             let is_default_lm_studio = matches!(preset, GuidedSetupPreset::LmStudio)
@@ -12887,6 +12901,10 @@ async fn guided_provider_setup(
                 && matches!(&authentication, SetupAuthentication::None);
             let draft = if is_default_lm_studio {
                 SetupDraft::lm_studio().replace_existing(replace_provider)
+            } else if matches!(preset, GuidedSetupPreset::LiteLlm) {
+                SetupDraft::new(provider_id, label, endpoint, authentication)
+                    .with_discovery_profile(DiscoveryProfile::LiteLlm)
+                    .replace_existing(replace_provider)
             } else {
                 SetupDraft::new(provider_id, label, endpoint, authentication)
                     .replace_existing(replace_provider)
