@@ -139,6 +139,10 @@ impl std::fmt::Debug for Model {
 /// overrides cannot change cap/profile after host reservation. Native Responses
 /// compact is a separate operation with no output-cap field and must not borrow
 /// a fictional inference bound from this function.
+///
+/// A Responses cap is raised to the API minimum of 16 (see
+/// [`minimum_output_token_cap`]), so the wire cap and the host's reservation stay
+/// equal for a small request such as a one-token classifier probe.
 pub fn effective_output_token_cap(model: &Model, requested: Option<u64>) -> Option<u64> {
     match model.spec.protocol {
         crate::Protocol::OpenAiResponses
@@ -151,10 +155,28 @@ pub fn effective_output_token_cap(model: &Model, requested: Option<u64>) -> Opti
         {
             None
         }
+        crate::Protocol::OpenAiResponses => {
+            requested.map(|cap| cap.max(RESPONSES_MIN_OUTPUT_TOKENS))
+        }
         crate::Protocol::AnthropicMessages | crate::Protocol::BedrockConverse => {
             Some(requested.unwrap_or(model.spec.limits.max_output_tokens))
         }
         _ => requested,
+    }
+}
+
+/// Smallest `max_output_tokens` the Responses API accepts. Pi 1.6.0
+/// pi-ai/dist/api/openai-responses.js:16-17,269, azure-openai-responses.js:15-16,153
+/// and openai-codex-responses.js:32,426-427 raise a smaller cap to it
+/// (earendil-works/pi#6265).
+const RESPONSES_MIN_OUTPUT_TOKENS: u64 = 16;
+
+/// The smallest cap [`effective_output_token_cap`] returns for a model that
+/// accepts one. A caller that wants "as small as possible" asks for this value.
+pub fn minimum_output_token_cap(model: &Model) -> u64 {
+    match model.spec.protocol {
+        crate::Protocol::OpenAiResponses => RESPONSES_MIN_OUTPUT_TOKENS,
+        _ => 1,
     }
 }
 

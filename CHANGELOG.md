@@ -12,6 +12,7 @@
 - Run turns on Pi extension providers such as `pi-claude-code` when a tool schema has fractional limits like `minimum: 0.1`, instead of failing the turn.
 - Explain that an extension provider request holds a number the extension API cannot carry, instead of a stale "API 0.3 JSON" error.
 - List the Claude models Pi discovered for your account under `claude-code` in the picker and `--model`, read from Pi's model cache without a network call.
+- Send OpenAI Responses and Azure requests with at least 16 output tokens, so a one-token cap no longer fails with an HTTP 400.
 
 ## [0.10.7] - 2026-11-26
 

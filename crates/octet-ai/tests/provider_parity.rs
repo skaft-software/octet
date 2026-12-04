@@ -1135,7 +1135,8 @@ async fn strict_responses_wire_cap_matches_reservation_contract_including_codex_
                 let expected = if unsupported || profile == ResponsesRuntimeProfile::Codex {
                     None
                 } else {
-                    Some(cap)
+                    // The Responses API rejects a cap below 16 and the codec raises it.
+                    Some(cap.max(16))
                 };
                 assert_eq!(effective_output_token_cap(&selected, Some(cap)), expected);
                 let mut req = tier_request(None);
@@ -1175,6 +1176,22 @@ async fn strict_responses_wire_cap_matches_reservation_contract_including_codex_
     ] {
         let selected = model("http://127.0.0.1/", protocol);
         assert_eq!(effective_output_token_cap(&selected, Some(128)), Some(128));
+        // Only Responses has a floor above one token, and a caller asking for
+        // the floor gets exactly it back.
+        let floor = octet_ai::minimum_output_token_cap(&selected);
+        assert_eq!(
+            floor,
+            if protocol == Protocol::OpenAiResponses {
+                16
+            } else {
+                1
+            }
+        );
+        assert_eq!(
+            effective_output_token_cap(&selected, Some(floor)),
+            Some(floor)
+        );
+        assert_eq!(effective_output_token_cap(&selected, Some(1)), Some(floor));
         assert_eq!(
             effective_output_token_cap(&selected, None),
             matches!(

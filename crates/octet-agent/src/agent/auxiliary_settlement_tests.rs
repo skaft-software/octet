@@ -473,5 +473,7 @@ async fn output_capped_uncapped_main_and_gate_match_wire_but_finite_input_budget
     let main: serde_json::Value = serde_json::from_slice(&requests[0].body).unwrap();
     let gate: serde_json::Value = serde_json::from_slice(&requests[1].body).unwrap();
     assert_eq!(main["max_output_tokens"], 128);
-    assert_eq!(gate["max_output_tokens"], 1);
+    // The gate asks for one token, and the Responses API rejects fewer than 16, so the
+    // wire and the reservation both carry the minimum (`effective_output_token_cap`).
+    assert_eq!(gate["max_output_tokens"], 16);
 }

@@ -521,6 +521,8 @@ pub(crate) fn build_request(
     // synthesize a default from the local capacity limit. Subscription
     // endpoints that reject this parameter select omission through runtime
     // metadata rather than a codec-side provider identity check.
+    // `effective_output_token_cap` raises a cap below the API minimum of 16, so a
+    // one-token probe is accepted and the host reserves what is sent.
     let max_output_tokens = crate::effective_output_token_cap(model, req.max_output_tokens);
 
     let responses_options = req.responses.as_ref();

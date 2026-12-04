@@ -88,8 +88,8 @@ pub use batch::{
     OpenRouterBatchResponse, OpenRouterBatchResult, OpenRouterBatchUsage,
 };
 pub use catalog::{
-    effective_output_token_cap, AuthConfig, CatalogConfig, EndpointConfig, Model, ModelCatalog,
-    ModelConfig,
+    effective_output_token_cap, minimum_output_token_cap, AuthConfig, CatalogConfig,
+    EndpointConfig, Model, ModelCatalog, ModelConfig,
 };
 pub use client::{AiClient, PendingResponsesCompact};
 pub use declarations::proxy::{proxy_env_value, resolve_http_proxy, ProxyError};

@@ -884,7 +884,8 @@ impl CacheWarmer {
 }
 
 fn is_replayable(model: &Model, request: &Request) -> bool {
-    octet_ai::effective_output_token_cap(model, Some(1)) == Some(1)
+    let floor = octet_ai::minimum_output_token_cap(model);
+    octet_ai::effective_output_token_cap(model, Some(floor)) == Some(floor)
         && (request.reasoning == ReasoningConfig::Off
             || model.spec.protocol != Protocol::AnthropicMessages
             || model

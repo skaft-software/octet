@@ -137,6 +137,29 @@ fn test_build_request_responses_basic() {
     assert_eq!(body["input"][1]["content"][0]["text"], "Hello");
 }
 
+// Pi 1.6.0 pi-ai/dist/api/openai-responses.js:16-17,269 (also azure-openai-responses.js:15-16,153
+// and openai-codex-responses.js:32,426) raises a caller's cap to 16, because the
+// Responses API rejects a smaller max_output_tokens (earendil-works/pi#6265).
+#[test]
+fn responses_raise_a_caller_cap_below_the_api_minimum() {
+    let model = make_test_model(true);
+    for (requested, sent) in [(1, 16), (15, 16), (16, 16), (17, 17), (1000, 1000)] {
+        let req = Request {
+            max_output_tokens: Some(requested),
+            ..base_request()
+        };
+        let parts = build_request(&model, &req).unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&parts.body).unwrap();
+        assert_eq!(body["max_output_tokens"], sent, "requested {requested}");
+    }
+    let parts = build_request(&model, &base_request()).unwrap();
+    let body: serde_json::Value = serde_json::from_slice(&parts.body).unwrap();
+    assert!(
+        body.get("max_output_tokens").is_none(),
+        "no cap stays no cap"
+    );
+}
+
 #[test]
 fn gpt_6_astra_preserves_default_reasoning_and_emits_top_wire_efforts() {
     let model = crate::catalog::ModelCatalog::builtin()
