@@ -679,7 +679,7 @@ impl ExtensionProviderStreamTransport {
             )
         })?;
         make_request_portable(&mut request_value);
-        if api_v04::portable_json(&request_value).is_err() {
+        if api_v04::validate_portable_json(&request_value).is_err() {
             return Err(provider_transport_error(
                 TransportPhase::ResponseHeaders,
                 false,

@@ -1209,6 +1209,51 @@ fn canonical_value(
     }
 }
 
+/// Checks exactly what [`portable_json`] checks (nesting depth, portable
+/// integers) without building its sorted deep copy or the encoded string.
+///
+/// Time is O(n) in the value's nodes and extra space is O(depth), against a full
+/// copy plus a `BTreeMap` rebuild per object for `canonical_value`. Use it
+/// wherever only validity is needed.
+pub fn validate_portable_json(value: &serde_json::Value) -> Result<(), ContractError> {
+    validate_canonical_value(value, 0)
+}
+
+fn validate_canonical_value(value: &serde_json::Value, depth: usize) -> Result<(), ContractError> {
+    if depth > MAX_JSON_DEPTH {
+        return Err(ContractError::named(
+            "invalid_params",
+            "canonical JSON nesting exceeds max_json_depth",
+        ));
+    }
+    match value {
+        serde_json::Value::Null | serde_json::Value::Bool(_) | serde_json::Value::String(_) => {
+            Ok(())
+        }
+        serde_json::Value::Number(number) => {
+            let valid = number.as_i64().is_some_and(|number| {
+                (-MAX_PORTABLE_JSON_INTEGER..=MAX_PORTABLE_JSON_INTEGER).contains(&number)
+            }) || number
+                .as_u64()
+                .is_some_and(|number| number <= MAX_PORTABLE_JSON_INTEGER as u64);
+            if valid {
+                Ok(())
+            } else {
+                Err(ContractError::named(
+                    "invalid_params",
+                    "canonical JSON permits only portable integers",
+                ))
+            }
+        }
+        serde_json::Value::Array(values) => values
+            .iter()
+            .try_for_each(|value| validate_canonical_value(value, depth + 1)),
+        serde_json::Value::Object(values) => values
+            .values()
+            .try_for_each(|value| validate_canonical_value(value, depth + 1)),
+    }
+}
+
 /// Encodes bounded portable service JSON (not a transport framing rule).
 pub fn portable_json(value: &serde_json::Value) -> Result<String, ContractError> {
     serde_json::to_string(&canonical_value(value, 0)?)
@@ -1260,7 +1305,7 @@ fn validate_wire_type(type_name: &str, value: &serde_json::Value) -> Result<(), 
                 ))
             }
         }
-        "json" => canonical_value(value, 0).map(|_| ()),
+        "json" => validate_canonical_value(value, 0),
         "rpc_id" => match value {
             serde_json::Value::String(value)
                 if !value.is_empty() && value.len() <= MAX_JSON_RPC_ID_BYTES =>
@@ -1422,7 +1467,7 @@ fn parse_model<T: DeserializeOwned>(
     name: &str,
     value: serde_json::Value,
 ) -> Result<T, ContractError> {
-    canonical_value(&value, 0)?;
+    validate_canonical_value(&value, 0)?;
     validate_model_value(name, &value)?;
     serde_json::from_value(value)
         .map_err(|error| ContractError::named("invalid_params", format!("invalid {name}: {error}")))

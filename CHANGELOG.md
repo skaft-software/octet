@@ -4,6 +4,10 @@
 
 ## [0.10.8] - 2026-12-03
 
+### Changed
+
+- Validate large extension messages without copying them: a 1.4 MB message now takes 8.2 MB and 16,012 allocations, down from 65.8 MB and 292,080.
+
 ### Fixed
 
 - Keep Auto in sync when a supported terminal switches between light and dark, without restarting Octet or reselecting the theme.
