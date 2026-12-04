@@ -9,6 +9,8 @@
 - Keep Auto in sync when a supported terminal switches between light and dark, without restarting Octet or reselecting the theme.
 - Use `pin-project-lite` 0.2.19 instead of the yanked 0.2.17 in locked Rust workspace builds.
 - Build CodeMode with the patched Tokio 1.53.3 runtime and `pin-project-lite` 0.2.19.
+- Run turns on Pi extension providers such as `pi-claude-code` when a tool schema has fractional limits like `minimum: 0.1`, instead of failing the turn.
+- Explain that an extension provider request holds a number the extension API cannot carry, instead of a stale "API 0.3 JSON" error.
 
 ## [0.10.7] - 2026-11-26
 

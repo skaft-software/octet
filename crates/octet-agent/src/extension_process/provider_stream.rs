@@ -507,6 +507,96 @@ impl HostStreamTransport for ExtensionProviderStreamTransport {
     }
 }
 
+/// Makes a provider request representable on the extension wire, whose numbers
+/// are portable integers only (`protocol/extension-api-v0.3.schema.json`,
+/// `numbers`).
+///
+/// Pi accepts tool schemas with fractional constants such as `"minimum": 0.1`
+/// and passes them to the provider unchanged. In each tool definition an
+/// integral float (`1.0`) becomes the integer `1`, and a fractional or
+/// oversized number is dropped from its object. An array that holds such a
+/// number (`enum`, `examples`) is dropped whole, never pruned, so a schema is
+/// not left with a narrowed or empty `enum`. The constraint stays advisory for
+/// the model: the host still validates every tool call against its own complete
+/// schema. A whole-number `temperature` (the terminal gate sends `0.0`) is made
+/// an integer; a fractional one is left alone and still refused, because
+/// dropping it would silently change sampling. Everything else stays strict.
+fn make_request_portable(request: &mut serde_json::Value) {
+    fn portable(number: &serde_json::Number) -> Option<serde_json::Value> {
+        let max = api_v04::MAX_PORTABLE_JSON_INTEGER;
+        if let Some(n) = number.as_i64() {
+            return (-max..=max).contains(&n).then(|| n.into());
+        }
+        if let Some(n) = number.as_u64() {
+            return (n <= max as u64).then(|| n.into());
+        }
+        let n = number.as_f64()?;
+        (n.fract() == 0.0 && n.abs() <= max as f64).then(|| (n as i64).into())
+    }
+    /// Whether the value, or anything inside it, is a number the wire cannot carry.
+    fn has_unportable_number(value: &serde_json::Value, depth: usize) -> bool {
+        if depth > api_v04::MAX_JSON_DEPTH {
+            return false;
+        }
+        match value {
+            serde_json::Value::Number(n) => portable(n).is_none(),
+            serde_json::Value::Array(items) => items
+                .iter()
+                .any(|item| has_unportable_number(item, depth + 1)),
+            serde_json::Value::Object(map) => map
+                .values()
+                .any(|entry| has_unportable_number(entry, depth + 1)),
+            _ => false,
+        }
+    }
+    fn walk(value: &mut serde_json::Value, depth: usize) {
+        // Past the contract's depth limit the strict check reports the request.
+        if depth > api_v04::MAX_JSON_DEPTH {
+            return;
+        }
+        match value {
+            serde_json::Value::Object(map) => {
+                map.retain(|_, entry| match entry {
+                    serde_json::Value::Number(n) => match portable(n) {
+                        Some(replacement) => {
+                            *entry = replacement;
+                            true
+                        }
+                        None => false,
+                    },
+                    serde_json::Value::Array(_) => !has_unportable_number(entry, depth + 1),
+                    _ => true,
+                });
+                map.values_mut().for_each(|entry| walk(entry, depth + 1));
+            }
+            serde_json::Value::Array(items) => {
+                // Only reached for arrays without an unportable number.
+                for item in items.iter_mut() {
+                    if let serde_json::Value::Number(n) = item {
+                        if let Some(replacement) = portable(n) {
+                            *item = replacement;
+                        }
+                    } else {
+                        walk(item, depth + 1);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    if let Some(tools) = request
+        .get_mut("tools")
+        .and_then(|tools| tools.as_array_mut())
+    {
+        tools.iter_mut().for_each(|tool| walk(tool, 1));
+    }
+    if let Some(temperature) = request.get_mut("temperature") {
+        if let Some(replacement) = temperature.as_number().and_then(portable) {
+            *temperature = replacement;
+        }
+    }
+}
+
 impl ExtensionProviderStreamTransport {
     async fn stream_inner(
         &self,
@@ -581,18 +671,19 @@ impl ExtensionProviderStreamTransport {
             ));
         }
         let stream_id = format!("provider-{}-{stream_sequence}", connection.generation);
-        let request_value = serde_json::to_value(&request).map_err(|_| {
+        let mut request_value = serde_json::to_value(&request).map_err(|_| {
             provider_transport_error(
                 TransportPhase::ResponseHeaders,
                 false,
                 "extension provider request could not be serialized",
             )
         })?;
+        make_request_portable(&mut request_value);
         if api_v04::portable_json(&request_value).is_err() {
             return Err(provider_transport_error(
                 TransportPhase::ResponseHeaders,
                 false,
-                "extension provider request is not canonical API 0.3 JSON",
+                "extension provider request holds a number the extension API cannot carry (whole numbers only); the turn was not sent",
             ));
         }
         let params = api_v04::ProviderStreamRequest {
@@ -1098,5 +1189,100 @@ mod terminal_ingress_tests {
         let cancellation: serde_json::Value = serde_json::from_slice(&frame.line).unwrap();
         assert_eq!(cancellation["method"], methods::PROVIDER_CANCEL);
         assert_eq!(cancellation["params"]["stream_id"], "full");
+    }
+}
+
+#[cfg(test)]
+mod portable_tool_schema_tests {
+    use super::make_request_portable;
+    use crate::extension_api_v04 as api_v04;
+    use serde_json::json;
+
+    #[test]
+    fn fractional_tool_schema_constants_no_longer_fail_the_request() {
+        let mut request = json!({
+            "system": "keep",
+            "tools": [{
+                "name": "web_search",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "timeout_seconds": {"type": "number", "minimum": 0.1, "maximum": 20},
+                        "step": {"type": "number", "multipleOf": 0.5, "default": 2.0},
+                        "mode": {"enum": [1, 2.0]}
+                    },
+                    "required": ["timeout_seconds"]
+                }
+            }]
+        });
+        assert!(
+            api_v04::portable_json(&request).is_err(),
+            "fixture must start non-portable"
+        );
+        make_request_portable(&mut request);
+        api_v04::portable_json(&request).unwrap();
+        let properties = &request["tools"][0]["parameters"]["properties"];
+        assert_eq!(
+            properties["timeout_seconds"],
+            json!({"type": "number", "maximum": 20})
+        );
+        assert_eq!(properties["step"], json!({"type": "number", "default": 2}));
+        assert_eq!(properties["mode"], json!({"enum": [1, 2]}));
+        assert_eq!(
+            request["tools"][0]["parameters"]["required"],
+            json!(["timeout_seconds"])
+        );
+        assert_eq!(request["system"], "keep");
+    }
+
+    #[test]
+    fn an_array_with_an_unportable_number_is_dropped_whole_never_pruned() {
+        let mut request = json!({"tools": [{"parameters": {"properties": {
+            "only_fractions": {"enum": [0.25, 0.5]},
+            "mixed": {"enum": [1, 1.5, 2]},
+            "nested": {"enum": [[1, 0.5]]},
+            "examples_ok": {"examples": [1, 2.0]}
+        }}}]});
+        make_request_portable(&mut request);
+        api_v04::portable_json(&request).unwrap();
+        let properties = &request["tools"][0]["parameters"]["properties"];
+        assert_eq!(properties["only_fractions"], json!({}));
+        assert_eq!(properties["mixed"], json!({}));
+        assert_eq!(properties["nested"], json!({}));
+        assert_eq!(properties["examples_ok"], json!({"examples": [1, 2]}));
+    }
+
+    #[test]
+    fn a_whole_number_temperature_is_sent_and_a_fractional_one_stays_refused() {
+        let mut gate = json!({"temperature": 0.0, "tools": []});
+        make_request_portable(&mut gate);
+        assert_eq!(gate["temperature"], json!(0));
+        api_v04::portable_json(&gate).unwrap();
+        let mut fractional = json!({"temperature": 0.5, "tools": []});
+        make_request_portable(&mut fractional);
+        assert_eq!(fractional["temperature"], json!(0.5));
+        assert!(api_v04::portable_json(&fractional).is_err());
+    }
+
+    #[test]
+    fn numbers_elsewhere_stay_strict() {
+        let mut request = json!({"max_output_tokens": 0.5, "messages": [{"x": 1.5}], "tools": []});
+        make_request_portable(&mut request);
+        assert!(api_v04::portable_json(&request).is_err());
+        assert_eq!(request["messages"][0]["x"], json!(1.5));
+    }
+
+    #[test]
+    fn oversized_integers_and_deep_nesting_are_not_hidden() {
+        let mut request = json!({"tools": [{"parameters": {"maximum": 9007199254740993_i64}}]});
+        make_request_portable(&mut request);
+        assert_eq!(request["tools"][0]["parameters"], json!({}));
+        let mut deep = json!(1);
+        for _ in 0..40 {
+            deep = json!({ "x": deep });
+        }
+        let mut request = json!({"tools": [{"parameters": deep}]});
+        make_request_portable(&mut request);
+        assert!(api_v04::portable_json(&request).is_err());
     }
 }

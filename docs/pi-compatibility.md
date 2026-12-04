@@ -87,7 +87,9 @@ check whether the CLI is available and signed in. The adapter can pass
 selectors to the reviewed worker. The CLI still owns authentication.
 
 The picker uses the package's fallback models, not account discovery. It does
-not prove the CLI is signed in or a particular model is available. Visible
+not prove the CLI is signed in or a particular model is available. Tool schemas with
+fractional limits, such as `"minimum": 0.1`, reach the package without those
+limits; octet still checks every tool call against the full schema. Visible
 thinking and tool results can stream, but opaque thinking signatures are not
 stored or replayed by Octet. Redacted thinking is shown as a placeholder.
 
