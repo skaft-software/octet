@@ -220,6 +220,17 @@ wire frame: flat random basenames, regular no-follow files, exact size at most
 
 ## Verification and provenance
 
+CodeMode builds from its own `Cargo.lock`. The root workspace audit does not
+cover the shipped extension. To check its locked dependencies against the
+repository policy, run these commands from the repository root:
+
+```sh
+cargo audit --file extensions/octet-codemode/Cargo.lock
+cargo deny --locked --config deny.toml --manifest-path extensions/octet-codemode/Cargo.toml check
+```
+
+From the extension directory:
+
 ```sh
 cargo test --locked                     # 18 Rust unit tests
 python3 -m unittest discover -s tests    # 67 real-process tests, both engines
