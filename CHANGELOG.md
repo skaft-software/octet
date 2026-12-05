@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Keep why a Pi extension provider turn failed in a private `provider-errors.log` beside the adapter cache, so a failed Claude Code turn can be diagnosed.
+
 ### Changed
 
 - Refresh the bundled model prices, names and capabilities from models.dev: 132 new models, and models.dev no longer lists 141 old ones.

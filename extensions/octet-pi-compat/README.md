@@ -70,6 +70,11 @@ startup hooks. `OCTET_PI_COMPAT_CACHE` explicitly overrides the location; keep i
 outside watched extension/resource trees. Generated manifests pin capture's cache
 location for runtime reuse.
 
+When a Pi extension provider such as `pi-claude-code` ends a turn with an error, octet shows only the
+provider and stage. The adapter keeps the provider's own message, redacted and cut to 600 characters, as
+one line in `provider-errors.log` in that same private cache; the file is capped at 128 KiB and holds the
+newest lines.
+
 Automatic mirrors also retain a data-only `octet.pi-chrome/v1` startup template,
 at most 128 KiB, in that same private cache. `lib/chrome-snapshot.mjs` compiles
 structural native-facade editor geometry and safe footer fields from rendered

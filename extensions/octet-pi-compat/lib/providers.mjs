@@ -14,6 +14,7 @@ import { traceEnabled, tracePhase } from './startup-trace.mjs';
 import { readPiSettings } from './pi-setup.mjs';
 import { getSupportedThinkingLevels } from '../shims/pi-1.0.2/ai/models.mjs';
 import { createHash } from 'node:crypto';
+import { recordProviderError } from './provider-error-log.mjs';
 
 const levels = new Set(['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']);
 const protocols = { 'openai-completions': 'openai_chat', 'openai-responses': 'openai_responses', 'anthropic-messages': 'anthropic_messages', 'google-generative-ai': 'google_generative_ai' };
@@ -553,7 +554,10 @@ export function startProviderStream(runtime, id) {
         if (next.done) invalid('provider stream missing terminal event');
         const event = next.value;
         if (event.partial?.content?.some(rejectsOpaque)) unsupported('provider opaque replay signatures');
-        if (event.type === 'error') throw rpcError(-32002, 'custom provider returned an error');
+        if (event.type === 'error') {
+          recordProviderError(job.entry.name, event.error?.errorMessage ?? event.error?.message);
+          throw rpcError(-32002, 'custom provider returned an error');
+        }
         if (event.type === 'start') {
           if (started) invalid('duplicate provider start'); started = true; await emit('started', {}); continue;
         }

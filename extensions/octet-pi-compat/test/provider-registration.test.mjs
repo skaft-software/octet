@@ -203,6 +203,27 @@ test('an async tool is still refused because the provider cannot be told it is d
   await assert.rejects(prepareProviderStream(value.runtime, input, value.store), /async/);
 });
 
+test('a provider error is kept in a private local log, redacted, while the host sees only a generic error', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'octet-provider-error-log-')), previous = process.env.OCTET_PI_COMPAT_CACHE;
+  process.env.OCTET_PI_COMPAT_CACHE = directory;
+  try {
+    const value = await registered(() => (async function* () {
+      yield { type: 'error', reason: 'error', error: { errorMessage: 'upstream said: thinking cannot be disabled; Authorization: Bearer sk-live-0123456789abcdef0123 api_key=hunter2hunter2' } };
+    })());
+    await prepareProviderStream(value.runtime, params(value), value.store);
+    startProviderStream(value.runtime, 'stream-1');
+    await until(() => value.frames.some(frame => frame.params.kind === 'error'));
+    const logged = readFileSync(join(directory, 'provider-errors.log'), 'utf8');
+    assert.match(logged, /pi-local-provider upstream said: thinking cannot be disabled/);
+    assert.doesNotMatch(logged, /sk-live-0123|hunter2/);
+    assert.deepEqual(value.frames.filter(frame => frame.params?.kind === 'error').map(frame => frame.params.payload), [{}]);
+    assert.equal(logged.trimEnd().split('\n').length, 1);
+  } finally {
+    if (previous === undefined) delete process.env.OCTET_PI_COMPAT_CACHE; else process.env.OCTET_PI_COMPAT_CACHE = previous;
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test('oversized native payload becomes a contiguous terminal error, not an invalid wire frame', async () => {
   const value = await registered(() => (async function* () {
     const partial = {content:[{type:'text',text:''}]};
