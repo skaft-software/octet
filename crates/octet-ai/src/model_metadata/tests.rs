@@ -52,14 +52,14 @@ fn generated_pricing_is_provider_scoped_and_integer_based() {
     assert_eq!(direct.output, TokenRate(10_000_000));
 
     // Golden values track the checked-in models.dev snapshot. Its OpenRouter
-    // entry lists deepseek-v4-pro at 0.90/1.50 per million tokens with 0.25
-    // cache reads (refreshed 2026-11-18); the generator scales those to integer
+    // entry lists deepseek-v4-pro at 0.27054/1.5638 per million tokens with 0.24
+    // cache reads (refreshed 2026-12-05); the generator scales those to integer
     // micro-units.
     let routed = model_pricing("openrouter", "deepseek/deepseek-v4-pro")
         .expect("provider-specific snapshot price");
-    assert_eq!(routed.input, TokenRate(900_000));
-    assert_eq!(routed.output, TokenRate(1_500_000));
-    assert_eq!(routed.cache_read, TokenRate(250_000));
+    assert_eq!(routed.input, TokenRate(270_540));
+    assert_eq!(routed.output, TokenRate(1_563_800));
+    assert_eq!(routed.cache_read, TokenRate(240_000));
     assert_eq!(routed.reasoning, None);
     assert!(model_pricing("openai", "gpt-5.6").is_none());
     assert!(model_pricing("openai", "gpt-5.6-sol").is_some());

@@ -114,6 +114,9 @@
     "reasoning": true,
     "reasoning_options": [
       {
+        "type": "toggle"
+      },
+      {
         "min": 1024,
         "type": "budget_tokens"
       }
@@ -139,6 +142,9 @@
     "name": "Claude Haiku 4.5",
     "reasoning": true,
     "reasoning_options": [
+      {
+        "type": "toggle"
+      },
       {
         "min": 1024,
         "type": "budget_tokens"
@@ -201,6 +207,9 @@
     "reasoning": true,
     "reasoning_options": [
       {
+        "type": "toggle"
+      },
+      {
         "type": "effort",
         "values": [
           "low",
@@ -235,6 +244,9 @@
     "reasoning": true,
     "reasoning_options": [
       {
+        "type": "toggle"
+      },
+      {
         "type": "effort",
         "values": [
           "low",
@@ -268,6 +280,9 @@
     "name": "Claude Opus 4.6",
     "reasoning": true,
     "reasoning_options": [
+      {
+        "type": "toggle"
+      },
       {
         "type": "effort",
         "values": [
@@ -304,6 +319,9 @@
     "reasoning": true,
     "reasoning_options": [
       {
+        "type": "toggle"
+      },
+      {
         "type": "effort",
         "values": [
           "low",
@@ -336,6 +354,9 @@
     "reasoning": true,
     "reasoning_options": [
       {
+        "type": "toggle"
+      },
+      {
         "type": "effort",
         "values": [
           "low",
@@ -367,6 +388,9 @@
     "name": "Claude Opus 5",
     "reasoning": true,
     "reasoning_options": [
+      {
+        "type": "toggle"
+      },
       {
         "type": "effort",
         "values": [
@@ -413,58 +437,6 @@
     "structured_output": true,
     "tool_call": true
   },
-  "anthropic/claude-sonnet-4-5": {
-    "limit": {
-      "context": 200000,
-      "output": 64000
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image",
-        "pdf"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Claude Sonnet 4.5 (latest)",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "min": 1024,
-        "type": "budget_tokens"
-      }
-    ],
-    "structured_output": true,
-    "tool_call": true
-  },
-  "anthropic/claude-sonnet-4-5-20250929": {
-    "limit": {
-      "context": 200000,
-      "output": 64000
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image",
-        "pdf"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Claude Sonnet 4.5",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "min": 1024,
-        "type": "budget_tokens"
-      }
-    ],
-    "structured_output": true,
-    "tool_call": true
-  },
   "anthropic/claude-sonnet-4-6": {
     "limit": {
       "context": 1000000,
@@ -483,6 +455,9 @@
     "name": "Claude Sonnet 4.6",
     "reasoning": true,
     "reasoning_options": [
+      {
+        "type": "toggle"
+      },
       {
         "type": "effort",
         "values": [
@@ -567,38 +542,6 @@
     "structured_output": true,
     "tool_call": true
   },
-  "baseten/deepseek-ai/DeepSeek-V4-Flash-0731": {
-    "interleaved": {
-      "field": "reasoning_content"
-    },
-    "limit": {
-      "context": 1048576,
-      "output": 384000
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "DeepSeek V4 Flash 0731",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "effort",
-        "values": [
-          "none",
-          "low",
-          "high",
-          "max"
-        ]
-      }
-    ],
-    "structured_output": true,
-    "tool_call": true
-  },
   "baseten/deepseek-ai/DeepSeek-V4-Pro-0813": {
     "interleaved": {
       "field": "reasoning_content"
@@ -623,38 +566,6 @@
         "values": [
           "none",
           "low",
-          "high",
-          "max"
-        ]
-      }
-    ],
-    "structured_output": true,
-    "tool_call": true
-  },
-  "baseten/deepseek-ai/DeepSeek-V4.1-Flash": {
-    "interleaved": {
-      "field": "reasoning_content"
-    },
-    "limit": {
-      "context": 1048576,
-      "output": 32768
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "DeepSeek V4.1 Flash",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "effort",
-        "values": [
-          "none",
           "high",
           "max"
         ]
@@ -688,8 +599,8 @@
         "values": [
           "none",
           "low",
-          "medium",
           "high",
+          "xhigh",
           "max"
         ]
       }
@@ -722,8 +633,8 @@
         "values": [
           "none",
           "low",
-          "medium",
           "high",
+          "xhigh",
           "max"
         ]
       }
@@ -731,13 +642,13 @@
     "structured_output": true,
     "tool_call": true
   },
-  "baseten/deepseek-ai/DeepSeek-V4.1-Flash-Fast": {
+  "baseten/meta-models/muse-spark-open": {
     "interleaved": {
       "field": "reasoning_content"
     },
     "limit": {
       "context": 1048576,
-      "output": 32768
+      "output": 1048576
     },
     "modalities": {
       "input": [
@@ -748,19 +659,19 @@
         "text"
       ]
     },
-    "name": "DeepSeek V4.1 Flash Fast",
+    "name": "Muse Spark Open",
     "reasoning": true,
     "reasoning_options": [
       {
         "type": "effort",
         "values": [
-          "none",
+          "low",
+          "medium",
           "high",
-          "max"
+          "xhigh"
         ]
       }
     ],
-    "structured_output": true,
     "tool_call": true
   },
   "baseten/moonshotai/Kimi-K3": {
@@ -797,9 +708,12 @@
     "tool_call": true
   },
   "baseten/moonshotai/Kimi-K3.1-Pro": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
     "limit": {
       "context": 1048576,
-      "output": 262144
+      "output": 1048576
     },
     "modalities": {
       "input": [
@@ -812,35 +726,43 @@
     },
     "name": "Kimi K3.1 Pro",
     "reasoning": true,
-    "reasoning_options": [],
-    "structured_output": true,
-    "tool_call": true
-  },
-  "baseten/nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B": {
-    "interleaved": {
-      "field": "reasoning_content"
-    },
-    "limit": {
-      "context": 202800,
-      "output": 202800
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Nemotron 3 Ultra",
-    "reasoning": true,
     "reasoning_options": [
       {
         "type": "effort",
         "values": [
           "none",
-          "high"
+          "low",
+          "medium",
+          "high",
+          "max"
         ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "baseten/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 1048576,
+      "output": 1048576
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Nemotron 3.5 Super VL",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "toggle"
       }
     ],
     "structured_output": true,
@@ -881,6 +803,40 @@
     "structured_output": true,
     "tool_call": true
   },
+  "baseten/reflection/Beam-1.0": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 1048576,
+      "output": 131072
+    },
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Beam",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
   "baseten/zai-org/GLM-5.2": {
     "interleaved": {
       "field": "reasoning_content"
@@ -898,38 +854,6 @@
       ]
     },
     "name": "GLM 5.2",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "effort",
-        "values": [
-          "none",
-          "low",
-          "high",
-          "max"
-        ]
-      }
-    ],
-    "structured_output": true,
-    "tool_call": true
-  },
-  "baseten/zai-org/GLM-5.2-Fast": {
-    "interleaved": {
-      "field": "reasoning_content"
-    },
-    "limit": {
-      "context": 1048576,
-      "output": 262144
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "GLM 5.2 Fast",
     "reasoning": true,
     "reasoning_options": [
       {
@@ -1024,6 +948,39 @@
       ]
     },
     "name": "GLM 5.3 Flash",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "high",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "baseten/zai-org/GLM-5.4": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 1048576,
+      "output": 262144
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image",
+        "video"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "GLM 5.4",
     "reasoning": true,
     "reasoning_options": [
       {
@@ -1240,7 +1197,7 @@
       "field": "reasoning_content"
     },
     "limit": {
-      "context": 1000000,
+      "context": 1048576,
       "output": 384000
     },
     "modalities": {
@@ -1275,7 +1232,7 @@
       "field": "reasoning_content"
     },
     "limit": {
-      "context": 1000000,
+      "context": 1048576,
       "output": 384000
     },
     "modalities": {
@@ -1404,6 +1361,111 @@
     "structured_output": true,
     "tool_call": true
   },
+  "fireworks/accounts/fireworks/models/hy4-flash": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 524288,
+      "output": 65536
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Hy4 flash",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "none",
+          "high"
+        ]
+      },
+      {
+        "type": "budget_tokens"
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "fireworks/accounts/fireworks/models/inkling-2-mini": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 1048576,
+      "output": 65536
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Inkling 2 Mini",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "fireworks/accounts/fireworks/models/inkling-2-small": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 1048576,
+      "output": 262144
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Inkling 2 Small",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "none",
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
   "fireworks/accounts/fireworks/models/kimi-k3": {
     "interleaved": {
       "field": "reasoning_content"
@@ -1512,8 +1574,8 @@
       "field": "reasoning_content"
     },
     "limit": {
-      "context": 1000000,
-      "output": 512000
+      "context": 1048576,
+      "output": 524288
     },
     "modalities": {
       "input": [
@@ -1566,6 +1628,63 @@
           "high",
           "xhigh"
         ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "fireworks/accounts/fireworks/models/nemotron-3-ultra-nvfp4": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 262144,
+      "output": 128000
+    },
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Nemotron 3 Ultra 550B A55B",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "none",
+          "medium",
+          "high"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "fireworks/accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 262144,
+      "output": 262144
+    },
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Nemotron 3.5 Lightning 30B A3B",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "toggle"
       }
     ],
     "structured_output": true,
@@ -1633,6 +1752,70 @@
     "structured_output": true,
     "tool_call": true
   },
+  "fireworks/accounts/fireworks/models/qwen4-max": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 262144,
+      "output": 262144
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Qwen4 Max",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "none",
+          "low",
+          "high",
+          "xhigh"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "fireworks/accounts/fireworks/models/ultramarine-1-flash-us": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 1048576,
+      "output": 131072
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Ultramarine 1 Flash",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "high",
+          "max"
+        ]
+      }
+    ],
+    "tool_call": true
+  },
   "fireworks/accounts/fireworks/routers/deepseek-flash-latest": {
     "interleaved": {
       "field": "reasoning_content"
@@ -1651,6 +1834,41 @@
       ]
     },
     "name": "DeepSeek Flash Latest",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "toggle"
+      },
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "high",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-1017-flex": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 1048576,
+      "output": 384000
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "DeepSeek V4.1 Flash 1017 Flex",
     "reasoning": true,
     "reasoning_options": [
       {
@@ -1738,6 +1956,41 @@
     "structured_output": true,
     "tool_call": true
   },
+  "fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-1017-us": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 1048576,
+      "output": 384000
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "DeepSeek V4.1 Flash 1017 (US)",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "toggle"
+      },
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "high",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
   "fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-spot": {
     "interleaved": {
       "field": "reasoning_content"
@@ -1756,6 +2009,41 @@
       ]
     },
     "name": "DeepSeek V4.1 Flash Spot",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "toggle"
+      },
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "high",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-us": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 1048576,
+      "output": 384000
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "DeepSeek V4.1 Flash (US)",
     "reasoning": true,
     "reasoning_options": [
       {
@@ -1804,6 +2092,101 @@
     "structured_output": true,
     "tool_call": true
   },
+  "fireworks/accounts/fireworks/routers/glm-5p3-flash-flex": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 1048573,
+      "output": 131072
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "GLM 5.3 Flash Flex",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "high",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "fireworks/accounts/fireworks/routers/glm-5p3-flash-us": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 1048573,
+      "output": 131072
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "GLM 5.3 Flash (US)",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "high",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "fireworks/accounts/fireworks/routers/glm-5p3-flex": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 1048573,
+      "output": 262144
+    },
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "GLM 5.3 Flex",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "high",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
   "fireworks/accounts/fireworks/routers/glm-5p3-spot": {
     "interleaved": {
       "field": "reasoning_content"
@@ -1821,6 +2204,37 @@
       ]
     },
     "name": "GLM 5.3 Spot",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "high",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "fireworks/accounts/fireworks/routers/glm-5p3-us": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 1048573,
+      "output": 262144
+    },
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "GLM 5.3 (US)",
     "reasoning": true,
     "reasoning_options": [
       {
@@ -2037,6 +2451,114 @@
     "structured_output": true,
     "tool_call": true
   },
+  "fireworks/accounts/fireworks/routers/kimi-k3-us": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 1048576,
+      "output": 1048576
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Kimi K3 (US)",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "toggle"
+      },
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "medium",
+          "high",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "fireworks/accounts/fireworks/routers/kimi-k3p1-pro-ultrafast": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 1048576,
+      "output": 1048576
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Kimi K3.1 Pro Ultra-fast",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "toggle"
+      },
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "medium",
+          "high",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "fireworks/accounts/fireworks/routers/kimi-k3p1-pro-us": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 1048576,
+      "output": 1048576
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Kimi K3.1 Pro (US)",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "toggle"
+      },
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "medium",
+          "high",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
   "fireworks/accounts/fireworks/routers/kimi-latest": {
     "interleaved": {
       "field": "reasoning_content"
@@ -2054,7 +2576,7 @@
         "text"
       ]
     },
-    "name": "Kimi Latest",
+    "name": "Kimi Latest (Kimi K3.1 Pro)",
     "reasoning": true,
     "reasoning_options": [
       {
@@ -2368,27 +2890,9 @@
     "reasoning": false,
     "tool_call": false
   },
-  "huggingface/MiniMaxAI/MiniMax-M1-80k": {
+  "huggingface/Amazon-FMR/Ergo": {
     "limit": {
-      "context": 1000000,
-      "output": 80000
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "MiniMax M1 80K",
-    "reasoning": true,
-    "reasoning_options": [],
-    "tool_call": true
-  },
-  "huggingface/MiniMaxAI/MiniMax-M2": {
-    "limit": {
-      "context": 204800,
+      "context": 1048576,
       "output": 131072
     },
     "modalities": {
@@ -2399,18 +2903,70 @@
         "text"
       ]
     },
-    "name": "MiniMax-M2",
+    "name": "Ergo 1.0",
     "reasoning": true,
-    "reasoning_options": [],
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
     "tool_call": true
   },
-  "huggingface/MiniMaxAI/MiniMax-M2.1": {
-    "interleaved": {
-      "field": "reasoning_content"
-    },
+  "huggingface/ByteDance-Seed/UI-TARS-1.5-7B": {
     "limit": {
-      "context": 204800,
-      "output": 131072
+      "context": 128000,
+      "output": 128000
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "UI-TARS 1.5 7B",
+    "reasoning": false,
+    "structured_output": true,
+    "tool_call": false
+  },
+  "huggingface/CohereLabs/command-a-plus-05-2026-bf16": {
+    "limit": {
+      "context": 192000,
+      "output": 64000
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Command A Plus",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "toggle"
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "huggingface/Gryphe/MythoMax-L2-13b": {
+    "limit": {
+      "context": 4096,
+      "output": 3200
     },
     "modalities": {
       "input": [
@@ -2420,9 +2976,28 @@
         "text"
       ]
     },
-    "name": "MiniMax-M2.1",
+    "name": "MythoMax L2 13B",
+    "reasoning": false,
+    "structured_output": true,
+    "tool_call": false
+  },
+  "huggingface/LiquidAI/LFM2.5-24B-A2B": {
+    "limit": {
+      "context": 128000,
+      "output": 128000
+    },
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "LFM2.5-24B-A2B",
     "reasoning": true,
     "reasoning_options": [],
+    "structured_output": true,
     "tool_call": true
   },
   "huggingface/MiniMaxAI/MiniMax-M2.5": {
@@ -2430,8 +3005,8 @@
       "field": "reasoning_content"
     },
     "limit": {
-      "context": 204800,
-      "output": 131072
+      "context": 65536,
+      "output": 65536
     },
     "modalities": {
       "input": [
@@ -2451,7 +3026,7 @@
       "field": "reasoning_content"
     },
     "limit": {
-      "context": 204800,
+      "context": 196608,
       "output": 131072
     },
     "modalities": {
@@ -2470,8 +3045,8 @@
   },
   "huggingface/MiniMaxAI/MiniMax-M3": {
     "limit": {
-      "context": 524288,
-      "output": 512000
+      "context": 1048576,
+      "output": 524288
     },
     "modalities": {
       "input": [
@@ -2493,8 +3068,8 @@
       "field": "reasoning_content"
     },
     "limit": {
-      "context": 1000000,
-      "output": 512000
+      "context": 1048576,
+      "output": 524288
     },
     "modalities": {
       "input": [
@@ -2521,9 +3096,46 @@
     ],
     "tool_call": true
   },
-  "huggingface/Qwen/Qwen2.5-Coder-32B-Instruct": {
+  "huggingface/NousResearch/Hermes-4-405B": {
     "limit": {
       "context": 131072,
+      "output": 117964
+    },
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Hermes 4 405B",
+    "reasoning": true,
+    "reasoning_options": [],
+    "structured_output": true,
+    "tool_call": false
+  },
+  "huggingface/Qwen/Qwen2.5-72B-Instruct": {
+    "limit": {
+      "context": 32768,
+      "output": 8192
+    },
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Qwen2.5 72B Instruct",
+    "reasoning": false,
+    "structured_output": true,
+    "tool_call": true
+  },
+  "huggingface/Qwen/Qwen2.5-Coder-32B-Instruct": {
+    "limit": {
+      "context": 32768,
       "output": 8192
     },
     "modalities": {
@@ -2539,10 +3151,29 @@
     "structured_output": true,
     "tool_call": true
   },
-  "huggingface/Qwen/Qwen3-235B-A22B": {
+  "huggingface/Qwen/Qwen2.5-VL-72B-Instruct": {
+    "limit": {
+      "context": 128000,
+      "output": 8192
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Qwen2.5-VL 72B Instruct",
+    "reasoning": false,
+    "structured_output": true,
+    "tool_call": true
+  },
+  "huggingface/Qwen/Qwen3-14B": {
     "limit": {
       "context": 40960,
-      "output": 16384
+      "output": 32768
     },
     "modalities": {
       "input": [
@@ -2552,7 +3183,7 @@
         "text"
       ]
     },
-    "name": "Qwen3 235B-A22B",
+    "name": "Qwen3 14B",
     "reasoning": true,
     "reasoning_options": [],
     "structured_output": true,
@@ -2576,24 +3207,6 @@
     "structured_output": true,
     "tool_call": true
   },
-  "huggingface/Qwen/Qwen3-235B-A22B-Thinking-2507": {
-    "limit": {
-      "context": 262144,
-      "output": 81920
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Qwen3-235B-A22B-Thinking-2507",
-    "reasoning": true,
-    "reasoning_options": [],
-    "tool_call": true
-  },
   "huggingface/Qwen/Qwen3-30B-A3B": {
     "limit": {
       "context": 40960,
@@ -2613,9 +3226,27 @@
     "structured_output": true,
     "tool_call": true
   },
+  "huggingface/Qwen/Qwen3-30B-A3B-Instruct-2507": {
+    "limit": {
+      "context": 262144,
+      "output": 16384
+    },
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Qwen3 30B-A3B Instruct 2507",
+    "reasoning": false,
+    "structured_output": true,
+    "tool_call": true
+  },
   "huggingface/Qwen/Qwen3-32B": {
     "limit": {
-      "context": 131072,
+      "context": 40960,
       "output": 16384
     },
     "modalities": {
@@ -2629,35 +3260,6 @@
     "name": "Qwen3 32B",
     "reasoning": true,
     "reasoning_options": [],
-    "structured_output": true,
-    "tool_call": true
-  },
-  "huggingface/Qwen/Qwen3-8B": {
-    "limit": {
-      "context": 40960,
-      "output": 32768
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Qwen3 8B",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "effort",
-        "values": [
-          "none",
-          "low",
-          "medium",
-          "high"
-        ]
-      }
-    ],
     "structured_output": true,
     "tool_call": true
   },
@@ -2692,8 +3294,9 @@
         "text"
       ]
     },
-    "name": "Qwen3-Coder-480B-A35B-Instruct",
+    "name": "Qwen3-Coder 480B-A35B Instruct",
     "reasoning": false,
+    "structured_output": true,
     "tool_call": true
   },
   "huggingface/Qwen/Qwen3-Coder-Next": {
@@ -2766,7 +3369,7 @@
   },
   "huggingface/Qwen/Qwen3-VL-235B-A22B-Instruct": {
     "limit": {
-      "context": 131072,
+      "context": 262144,
       "output": 32768
     },
     "modalities": {
@@ -2783,38 +3386,9 @@
     "structured_output": true,
     "tool_call": true
   },
-  "huggingface/Qwen/Qwen3-VL-235B-A22B-Thinking": {
-    "limit": {
-      "context": 131072,
-      "output": 32768
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Qwen3 VL 235B A22B Thinking",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "effort",
-        "values": [
-          "low",
-          "medium",
-          "high"
-        ]
-      }
-    ],
-    "structured_output": true,
-    "tool_call": true
-  },
   "huggingface/Qwen/Qwen3-VL-30B-A3B-Instruct": {
     "limit": {
-      "context": 131072,
+      "context": 262144,
       "output": 32768
     },
     "modalities": {
@@ -2831,10 +3405,10 @@
     "structured_output": true,
     "tool_call": true
   },
-  "huggingface/Qwen/Qwen3.5-122B-A10B": {
+  "huggingface/Qwen/Qwen3-VL-8B-Instruct": {
     "limit": {
       "context": 262144,
-      "output": 65536
+      "output": 32768
     },
     "modalities": {
       "input": [
@@ -2845,9 +3419,8 @@
         "text"
       ]
     },
-    "name": "Qwen3.5 122B-A10B",
-    "reasoning": true,
-    "reasoning_options": [],
+    "name": "Qwen3 VL 8B Instruct",
+    "reasoning": false,
     "structured_output": true,
     "tool_call": true
   },
@@ -2985,7 +3558,7 @@
   },
   "huggingface/Qwen/Qwen3.8-2.4T-A95B": {
     "limit": {
-      "context": 262144,
+      "context": 1000000,
       "output": 131072
     },
     "modalities": {
@@ -3013,8 +3586,8 @@
   },
   "huggingface/Qwen/Qwen3.8-27B": {
     "limit": {
-      "context": 262144,
-      "output": 32768
+      "context": 1000000,
+      "output": 131072
     },
     "modalities": {
       "input": [
@@ -3031,6 +3604,7 @@
       {
         "type": "effort",
         "values": [
+          "none",
           "low",
           "medium",
           "xhigh"
@@ -3040,10 +3614,118 @@
     "structured_output": true,
     "tool_call": true
   },
-  "huggingface/XiaomiMiMo/MiMo-V2.5": {
+  "huggingface/Qwen/Qwen3.8-Flash-Next": {
     "limit": {
       "context": 262144,
       "output": 131072
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Qwen3.8 Flash Next",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "medium",
+          "xhigh"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "huggingface/Qwen/Qwen4-35B-A3B": {
+    "limit": {
+      "context": 1048576,
+      "output": 262144
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Qwen4 35B-A3B",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "none",
+          "low",
+          "high",
+          "xhigh"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "huggingface/RadixArk/DaisyRose-27B": {
+    "limit": {
+      "context": 262144,
+      "output": 262144
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "DaisyRose-27B",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "none",
+          "low",
+          "medium",
+          "xhigh"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "huggingface/RekaAI/reka-edge-2603": {
+    "limit": {
+      "context": 16384,
+      "output": 14745
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Reka Edge",
+    "reasoning": false,
+    "structured_output": true,
+    "tool_call": true
+  },
+  "huggingface/Sao10K/L3-8B-Lunaris-v1": {
+    "limit": {
+      "context": 8192,
+      "output": 7372
     },
     "modalities": {
       "input": [
@@ -3053,24 +3735,30 @@
         "text"
       ]
     },
-    "name": "MiMo-V2.5",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "effort",
-        "values": [
-          "none",
-          "low",
-          "medium",
-          "high",
-          "xhigh"
-        ]
-      }
-    ],
+    "name": "Llama 3 8B Lunaris",
+    "reasoning": false,
     "structured_output": true,
-    "tool_call": true
+    "tool_call": false
   },
-  "huggingface/XiaomiMiMo/MiMo-V2.5-Pro": {
+  "huggingface/Undi95/ReMM-SLERP-L2-13B": {
+    "limit": {
+      "context": 6144,
+      "output": 5529
+    },
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "ReMM SLERP 13B",
+    "reasoning": false,
+    "structured_output": true,
+    "tool_call": false
+  },
+  "huggingface/XiaomiMiMo/MiMo-V2.6-Flash-MOPD": {
     "limit": {
       "context": 1048576,
       "output": 131072
@@ -3083,7 +3771,7 @@
         "text"
       ]
     },
-    "name": "MiMo-V2.5-Pro",
+    "name": "MiMo-V2.6-Flash-MOPD",
     "reasoning": true,
     "reasoning_options": [
       {
@@ -3100,10 +3788,72 @@
     "structured_output": true,
     "tool_call": true
   },
-  "huggingface/deepseek-ai/DeepSeek-R1": {
+  "huggingface/XiaomiMiMo/MiMo-V2.6-Flash-RL": {
     "limit": {
-      "context": 64000,
-      "output": 32768
+      "context": 1048576,
+      "output": 131072
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "MiMo-V2.6-Flash",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "huggingface/XiaomiMiMo/MiMo-V2.6-Pro-RL": {
+    "limit": {
+      "context": 1048576,
+      "output": 131072
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "MiMo-V2.6-Pro",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "huggingface/anthracite-org/magnum-v4-72b": {
+    "limit": {
+      "context": 32768,
+      "output": 4096
     },
     "modalities": {
       "input": [
@@ -3113,11 +3863,10 @@
         "text"
       ]
     },
-    "name": "DeepSeek-R1",
-    "reasoning": true,
-    "reasoning_options": [],
+    "name": "Magnum v4 72B",
+    "reasoning": false,
     "structured_output": true,
-    "tool_call": true
+    "tool_call": false
   },
   "huggingface/deepseek-ai/DeepSeek-R1-0528": {
     "limit": {
@@ -3139,7 +3888,7 @@
   },
   "huggingface/deepseek-ai/DeepSeek-V3": {
     "limit": {
-      "context": 64000,
+      "context": 163840,
       "output": 8192
     },
     "modalities": {
@@ -3155,27 +3904,9 @@
     "structured_output": true,
     "tool_call": true
   },
-  "huggingface/deepseek-ai/DeepSeek-V3-0324": {
-    "limit": {
-      "context": 163840,
-      "output": 163840
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "DeepSeek V3 0324",
-    "reasoning": false,
-    "structured_output": true,
-    "tool_call": true
-  },
   "huggingface/deepseek-ai/DeepSeek-V3.1": {
     "limit": {
-      "context": 131072,
+      "context": 163840,
       "output": 8192
     },
     "modalities": {
@@ -3225,7 +3956,16 @@
     },
     "name": "DeepSeek V4 Flash",
     "reasoning": true,
-    "reasoning_options": [],
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "none",
+          "high",
+          "xhigh"
+        ]
+      }
+    ],
     "structured_output": true,
     "tool_call": true
   },
@@ -3251,6 +3991,8 @@
       {
         "type": "effort",
         "values": [
+          "none",
+          "low",
           "high",
           "max"
         ]
@@ -3279,6 +4021,7 @@
       {
         "type": "effort",
         "values": [
+          "none",
           "low",
           "high",
           "max"
@@ -3310,7 +4053,9 @@
       {
         "type": "effort",
         "values": [
-          "high"
+          "none",
+          "high",
+          "xhigh"
         ]
       }
     ],
@@ -3319,7 +4064,7 @@
   },
   "huggingface/deepseek-ai/DeepSeek-V4-Pro-0813": {
     "limit": {
-      "context": 1000000,
+      "context": 1048576,
       "output": 384000
     },
     "modalities": {
@@ -3336,6 +4081,7 @@
       {
         "type": "effort",
         "values": [
+          "none",
           "low",
           "high",
           "max"
@@ -3368,7 +4114,6 @@
           "none",
           "low",
           "high",
-          "xhigh",
           "max"
         ]
       }
@@ -3396,6 +4141,7 @@
       {
         "type": "effort",
         "values": [
+          "none",
           "low",
           "high",
           "max"
@@ -3404,6 +4150,41 @@
     ],
     "structured_output": true,
     "tool_call": true
+  },
+  "huggingface/dphn/Dolphin-Mistral-24B-Venice-Edition": {
+    "limit": {
+      "context": 128000,
+      "output": 8192
+    },
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Uncensored",
+    "reasoning": false,
+    "tool_call": false
+  },
+  "huggingface/google/gemma-2-27b-it": {
+    "limit": {
+      "context": 8192,
+      "output": 2048
+    },
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Gemma 2 27B",
+    "reasoning": false,
+    "structured_output": true,
+    "tool_call": false
   },
   "huggingface/google/gemma-3-12b-it": {
     "limit": {
@@ -3502,6 +4283,121 @@
     "structured_output": true,
     "tool_call": true
   },
+  "huggingface/ibm-granite/granite-4.2-8b": {
+    "limit": {
+      "context": 131072,
+      "output": 117964
+    },
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Granite 4.2 8B",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "none",
+          "low",
+          "high"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "huggingface/inclusionAI/Ling-3.0-flash": {
+    "limit": {
+      "context": 131072,
+      "output": 32768
+    },
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Ling 3.0 Flash",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "toggle"
+      }
+    ],
+    "tool_call": true
+  },
+  "huggingface/inclusionAI/Ling-3.0-flash-VL": {
+    "limit": {
+      "context": 131072,
+      "output": 32768
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Ling 3.0 Flash VL",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "toggle"
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "huggingface/inclusionAI/LingSante-3.1-air-VL": {
+    "limit": {
+      "context": 131072,
+      "output": 32768
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "LingSante 3.1 Air VL",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "toggle"
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "huggingface/meta-llama/Llama-3.1-70B-Instruct": {
+    "limit": {
+      "context": 131072,
+      "output": 4096
+    },
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Llama-3.1-70B-Instruct",
+    "reasoning": false,
+    "tool_call": true
+  },
   "huggingface/meta-llama/Llama-3.1-8B-Instruct": {
     "limit": {
       "context": 131072,
@@ -3520,10 +4416,28 @@
     "structured_output": true,
     "tool_call": true
   },
+  "huggingface/meta-llama/Llama-3.2-3B-Instruct": {
+    "limit": {
+      "context": 131072,
+      "output": 131072
+    },
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Llama 3.2 3B Instruct",
+    "reasoning": false,
+    "structured_output": true,
+    "tool_call": true
+  },
   "huggingface/meta-llama/Llama-3.3-70B-Instruct": {
     "limit": {
       "context": 131072,
-      "output": 4096
+      "output": 128000
     },
     "modalities": {
       "input": [
@@ -3534,6 +4448,44 @@
       ]
     },
     "name": "Llama-3.3-70B-Instruct",
+    "reasoning": false,
+    "structured_output": true,
+    "tool_call": true
+  },
+  "huggingface/meta-llama/Llama-4-Maverick-17B-128E-Instruct": {
+    "limit": {
+      "context": 524288,
+      "output": 16384
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Llama 4 Maverick 17B Instruct",
+    "reasoning": false,
+    "structured_output": true,
+    "tool_call": true
+  },
+  "huggingface/meta-llama/Llama-4-Scout-17B-16E-Instruct": {
+    "limit": {
+      "context": 327680,
+      "output": 16384
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Llama 4 Scout 17B Instruct",
     "reasoning": false,
     "structured_output": true,
     "tool_call": true
@@ -3556,9 +4508,69 @@
     "reasoning": false,
     "tool_call": false
   },
-  "huggingface/moonshotai/Kimi-K2-Instruct": {
+  "huggingface/meta-models/Muse-Glimmer-30B": {
     "limit": {
       "context": 131072,
+      "output": 131072
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Muse Glimmer 30B",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "medium",
+          "high",
+          "xhigh"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "huggingface/meta-models/Muse-Spark-Open-816B-A42B": {
+    "limit": {
+      "context": 1048576,
+      "output": 131072
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Muse Spark Open",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "medium",
+          "high",
+          "xhigh"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "huggingface/microsoft/phi-4": {
+    "limit": {
+      "context": 16384,
       "output": 16384
     },
     "modalities": {
@@ -3569,46 +4581,38 @@
         "text"
       ]
     },
-    "name": "Kimi-K2-Instruct",
+    "name": "Phi-4",
     "reasoning": false,
-    "tool_call": true
+    "structured_output": true,
+    "tool_call": false
   },
-  "huggingface/moonshotai/Kimi-K2-Instruct-0905": {
+  "huggingface/mistralai/Mistral-Large-4-1T-A52B": {
     "limit": {
-      "context": 262144,
-      "output": 16384
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Kimi-K2-Instruct-0905",
-    "reasoning": false,
-    "tool_call": true
-  },
-  "huggingface/moonshotai/Kimi-K2-Thinking": {
-    "interleaved": {
-      "field": "reasoning_content"
-    },
-    "limit": {
-      "context": 262144,
+      "context": 1048576,
       "output": 262144
     },
     "modalities": {
       "input": [
-        "text"
+        "text",
+        "image"
       ],
       "output": [
         "text"
       ]
     },
-    "name": "Kimi-K2-Thinking",
+    "name": "Mistral Large 4",
     "reasoning": true,
-    "reasoning_options": [],
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "medium",
+          "high"
+        ]
+      }
+    ],
+    "structured_output": true,
     "tool_call": true
   },
   "huggingface/moonshotai/Kimi-K2.5": {
@@ -3645,8 +4649,7 @@
     "modalities": {
       "input": [
         "text",
-        "image",
-        "video"
+        "image"
       ],
       "output": [
         "text"
@@ -3679,8 +4682,8 @@
   },
   "huggingface/moonshotai/Kimi-K3": {
     "limit": {
-      "context": 1000000,
-      "output": 1000000
+      "context": 1048576,
+      "output": 1048576
     },
     "modalities": {
       "input": [
@@ -3730,6 +4733,132 @@
           "high",
           "max"
         ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "huggingface/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16": {
+    "limit": {
+      "context": 262144,
+      "output": 262144
+    },
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Nemotron 3 Nano 30B A3B",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "toggle"
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "huggingface/nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-FP8": {
+    "limit": {
+      "context": 262144,
+      "output": 262144
+    },
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Nemotron 3 Super 120B A12B",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "none",
+          "low",
+          "medium"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "huggingface/nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-BF16": {
+    "limit": {
+      "context": 262144,
+      "output": 128000
+    },
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Nemotron 3 Ultra 550B A55B",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "none",
+          "medium",
+          "high"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "huggingface/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16": {
+    "limit": {
+      "context": 262144,
+      "output": 262144
+    },
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Nemotron 3.5 Lightning 30B A3B",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "toggle"
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "huggingface/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16": {
+    "limit": {
+      "context": 1048576,
+      "output": 8192
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Nemotron 3.5 Super VL 120B A12B",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "toggle"
       }
     ],
     "structured_output": true,
@@ -3791,10 +4920,10 @@
     "structured_output": true,
     "tool_call": true
   },
-  "huggingface/stepfun-ai/Step-3.5-Flash": {
+  "huggingface/openai/gpt-oss-safeguard-20b": {
     "limit": {
-      "context": 262144,
-      "output": 256000
+      "context": 131072,
+      "output": 131072
     },
     "modalities": {
       "input": [
@@ -3804,27 +4933,7 @@
         "text"
       ]
     },
-    "name": "Step 3.5 Flash",
-    "reasoning": true,
-    "reasoning_options": [],
-    "tool_call": true
-  },
-  "huggingface/stepfun-ai/Step-3.7-Flash": {
-    "limit": {
-      "context": 262144,
-      "output": 256000
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image",
-        "video"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Step 3.7 Flash",
+    "name": "GPT OSS Safeguard 20B",
     "reasoning": true,
     "reasoning_options": [
       {
@@ -3836,13 +4945,13 @@
         ]
       }
     ],
+    "structured_output": true,
     "tool_call": true
   },
-  "huggingface/tencent/Hy3": {
+  "huggingface/reflection/Beam-1.0-501B-A23B": {
     "limit": {
-      "context": 262144,
-      "input": 192000,
-      "output": 128000
+      "context": 1048576,
+      "output": 131072
     },
     "modalities": {
       "input": [
@@ -3852,14 +4961,45 @@
         "text"
       ]
     },
-    "name": "Hy3",
+    "name": "Beam 1.0 501B A23B",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "huggingface/tencent/Hy4": {
+    "limit": {
+      "context": 1048576,
+      "input": 983040,
+      "output": 65536
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Hy4",
     "reasoning": true,
     "reasoning_options": [
       {
         "type": "effort",
         "values": [
           "none",
-          "low",
           "high"
         ]
       }
@@ -3867,20 +5007,22 @@
     "structured_output": true,
     "tool_call": true
   },
-  "huggingface/tencent/Hy4-preview": {
+  "huggingface/tencent/Hy4-flash": {
     "limit": {
-      "context": 1000000,
-      "output": 64000
+      "context": 1048576,
+      "input": 983040,
+      "output": 65536
     },
     "modalities": {
       "input": [
-        "text"
+        "text",
+        "image"
       ],
       "output": [
         "text"
       ]
     },
-    "name": "Hy4 preview",
+    "name": "Hy4 flash",
     "reasoning": true,
     "reasoning_options": [
       {
@@ -3895,6 +5037,9 @@
     "tool_call": true
   },
   "huggingface/thinkingmachines/Inkling": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
     "limit": {
       "context": 1048576,
       "output": 1048576
@@ -3914,19 +5059,25 @@
       {
         "type": "effort",
         "values": [
+          "none",
+          "minimal",
           "low",
           "medium",
-          "high"
+          "high",
+          "max"
         ]
       }
     ],
     "structured_output": true,
     "tool_call": true
   },
-  "huggingface/thinkingmachines/Inkling-2-Small": {
+  "huggingface/thinkingmachines/Inkling-2-Mini": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
     "limit": {
       "context": 1048576,
-      "output": 131072
+      "output": 65536
     },
     "modalities": {
       "input": [
@@ -3937,7 +5088,7 @@
         "text"
       ]
     },
-    "name": "Inkling 2 Small",
+    "name": "Inkling 2 Mini",
     "reasoning": true,
     "reasoning_options": [
       {
@@ -3955,7 +5106,44 @@
     "structured_output": true,
     "tool_call": true
   },
+  "huggingface/thinkingmachines/Inkling-2-Small": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 1048576,
+      "output": 262144
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Inkling 2 Small",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
   "huggingface/thinkingmachines/Inkling-Small": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
     "limit": {
       "context": 524288,
       "output": 524288
@@ -3971,85 +5159,43 @@
     },
     "name": "Inkling Small",
     "reasoning": true,
-    "reasoning_options": [],
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "none",
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "max"
+        ]
+      }
+    ],
     "tool_call": true
   },
-  "huggingface/zai-org/AutoGLM-Phone-9B-Multilingual": {
+  "huggingface/tngtech/DeepSeek-TNG-R1T2-Chimera": {
     "limit": {
-      "context": 65536,
-      "output": 65536
+      "context": 131072,
+      "output": 131072
     },
     "modalities": {
       "input": [
-        "text",
-        "image"
+        "text"
       ],
       "output": [
         "text"
       ]
     },
-    "name": "AutoGLM Phone 9B Multilingual",
-    "reasoning": false,
+    "name": "DeepSeek R1T2 Chimera",
+    "reasoning": true,
+    "reasoning_options": [],
+    "structured_output": true,
     "tool_call": false
-  },
-  "huggingface/zai-org/GLM-4.5": {
-    "limit": {
-      "context": 131072,
-      "output": 98304
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "GLM-4.5",
-    "reasoning": true,
-    "reasoning_options": [],
-    "tool_call": true
-  },
-  "huggingface/zai-org/GLM-4.5-Air": {
-    "limit": {
-      "context": 131072,
-      "output": 98304
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "GLM-4.5-Air",
-    "reasoning": true,
-    "reasoning_options": [],
-    "tool_call": true
-  },
-  "huggingface/zai-org/GLM-4.5V": {
-    "limit": {
-      "context": 65536,
-      "output": 16384
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "GLM-4.5V",
-    "reasoning": true,
-    "reasoning_options": [],
-    "tool_call": true
   },
   "huggingface/zai-org/GLM-4.6": {
     "limit": {
-      "context": 204800,
+      "context": 202752,
       "output": 131072
     },
     "modalities": {
@@ -4065,50 +5211,12 @@
     "reasoning_options": [],
     "tool_call": true
   },
-  "huggingface/zai-org/GLM-4.6V": {
-    "limit": {
-      "context": 131072,
-      "output": 32768
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "GLM-4.6V",
-    "reasoning": true,
-    "reasoning_options": [],
-    "tool_call": true
-  },
-  "huggingface/zai-org/GLM-4.6V-Flash": {
-    "limit": {
-      "context": 131072,
-      "output": 32768
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "GLM-4.6V-Flash",
-    "reasoning": true,
-    "reasoning_options": [],
-    "tool_call": true
-  },
   "huggingface/zai-org/GLM-4.7": {
     "interleaved": {
       "field": "reasoning_content"
     },
     "limit": {
-      "context": 204800,
+      "context": 202752,
       "output": 131072
     },
     "modalities": {
@@ -4129,7 +5237,7 @@
       "field": "reasoning_content"
     },
     "limit": {
-      "context": 200000,
+      "context": 131072,
       "output": 128000
     },
     "modalities": {
@@ -4166,30 +5274,9 @@
     "reasoning_options": [],
     "tool_call": true
   },
-  "huggingface/zai-org/GLM-5.1": {
-    "interleaved": {
-      "field": "reasoning_content"
-    },
-    "limit": {
-      "context": 202752,
-      "output": 131072
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "GLM-5.1",
-    "reasoning": true,
-    "reasoning_options": [],
-    "tool_call": true
-  },
   "huggingface/zai-org/GLM-5.2": {
     "limit": {
-      "context": 262144,
+      "context": 1048576,
       "output": 131072
     },
     "modalities": {
@@ -4202,7 +5289,16 @@
     },
     "name": "GLM-5.2",
     "reasoning": true,
-    "reasoning_options": [],
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "none",
+          "high",
+          "xhigh"
+        ]
+      }
+    ],
     "structured_output": true,
     "tool_call": true
   },
@@ -4412,6 +5508,37 @@
       ]
     },
     "name": "MiniMax-M3.1-Flash",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": false,
+    "tool_call": true
+  },
+  "minimax/MiniMax-M4": {
+    "limit": {
+      "context": 1000000,
+      "output": 262144
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "MiniMax-M4",
     "reasoning": true,
     "reasoning_options": [
       {
@@ -4674,132 +5801,6 @@
     "reasoning": false,
     "tool_call": false
   },
-  "nvidia/deepseek-ai/deepseek-v4.1-flash": {
-    "interleaved": {
-      "field": "reasoning_content"
-    },
-    "limit": {
-      "context": 1000000,
-      "output": 384000
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "DeepSeek V4.1 Flash",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "effort",
-        "values": [
-          "none",
-          "low",
-          "high",
-          "max"
-        ]
-      }
-    ],
-    "structured_output": true,
-    "tool_call": true
-  },
-  "nvidia/google/diffusiongemma-26b-a4b-it": {
-    "limit": {
-      "context": 250000,
-      "output": 32768
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image",
-        "video"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "DiffusionGemma 26B A4B IT",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "effort",
-        "values": [
-          "none",
-          "minimal",
-          "low",
-          "medium",
-          "high",
-          "xhigh",
-          "max"
-        ]
-      }
-    ],
-    "tool_call": true
-  },
-  "nvidia/google/gemma-3-12b-it": {
-    "limit": {
-      "context": 131072,
-      "output": 16384
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Gemma 3 12B IT",
-    "reasoning": false,
-    "tool_call": true
-  },
-  "nvidia/google/gemma-3-4b-it": {
-    "limit": {
-      "context": 131072,
-      "output": 16384
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Gemma 3 4B IT",
-    "reasoning": false,
-    "tool_call": true
-  },
-  "nvidia/google/gemma-4-31b-it": {
-    "limit": {
-      "context": 256000,
-      "output": 16384
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image",
-        "video"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Gemma-4-31B-IT",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "toggle"
-      }
-    ],
-    "tool_call": true
-  },
   "nvidia/google/google-paligemma": {
     "limit": {
       "context": 128000,
@@ -4817,96 +5818,6 @@
     "name": "paligemma",
     "reasoning": false,
     "tool_call": false
-  },
-  "nvidia/meta/llama-3.2-11b-vision-instruct": {
-    "limit": {
-      "context": 128000,
-      "output": 4096
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Llama 3.2 11b Vision Instruct",
-    "reasoning": false,
-    "structured_output": true,
-    "tool_call": true
-  },
-  "nvidia/meta/llama-3.2-90b-vision-instruct": {
-    "limit": {
-      "context": 128000,
-      "output": 8192
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Llama-3.2-90B-Vision-Instruct",
-    "reasoning": false,
-    "tool_call": true
-  },
-  "nvidia/meta/llama-guard-4-12b": {
-    "limit": {
-      "context": 163840,
-      "output": 16384
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Llama Guard 4 12B",
-    "reasoning": false,
-    "tool_call": false
-  },
-  "nvidia/meta/muse-glimmer-30b": {
-    "interleaved": {
-      "field": "reasoning_content"
-    },
-    "limit": {
-      "context": 131072,
-      "output": 131072
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Muse Glimmer 30B",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "effort",
-        "values": [
-          "none",
-          "minimal",
-          "low",
-          "medium",
-          "high",
-          "max"
-        ]
-      }
-    ],
-    "structured_output": true,
-    "tool_call": true
   },
   "nvidia/minimaxai/minimax-m3.1-flash": {
     "interleaved": {
@@ -4943,64 +5854,7 @@
     "structured_output": true,
     "tool_call": true
   },
-  "nvidia/mistralai/magistral-small-2506": {
-    "limit": {
-      "context": 32768,
-      "input": 32768,
-      "output": 32768
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Magistral Small 2506",
-    "reasoning": false,
-    "structured_output": false,
-    "tool_call": false
-  },
-  "nvidia/mistralai/mistral-7b-instruct-v0.3": {
-    "limit": {
-      "context": 65536,
-      "output": 65536
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Mistral-7B-Instruct-v0.3",
-    "reasoning": false,
-    "structured_output": true,
-    "tool_call": true
-  },
-  "nvidia/mistralai/mistral-medium-3-instruct": {
-    "limit": {
-      "context": 131072,
-      "input": 131072,
-      "output": 32768
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Mistral Medium 3",
-    "reasoning": false,
-    "structured_output": false,
-    "tool_call": false
-  },
-  "nvidia/moonshotai/kimi-k2.6": {
+  "nvidia/mistralai/mistral-large-4-1t-a52b": {
     "interleaved": {
       "field": "reasoning_content"
     },
@@ -5011,39 +5865,33 @@
     "modalities": {
       "input": [
         "text",
-        "image",
-        "video"
+        "image"
       ],
       "output": [
         "text"
       ]
     },
-    "name": "Kimi K2.6",
+    "name": "Mistral Large 4",
     "reasoning": true,
     "reasoning_options": [
       {
         "type": "effort",
         "values": [
           "none",
-          "minimal",
-          "low",
-          "medium",
-          "high",
-          "xhigh",
-          "max"
+          "high"
         ]
       }
     ],
     "structured_output": true,
     "tool_call": true
   },
-  "nvidia/moonshotai/kimi-k3": {
+  "nvidia/moonshotai/kimi-k3.1-pro": {
     "interleaved": {
       "field": "reasoning_content"
     },
     "limit": {
       "context": 1048576,
-      "output": 1048576
+      "output": 65536
     },
     "modalities": {
       "input": [
@@ -5055,12 +5903,9 @@
         "text"
       ]
     },
-    "name": "Kimi K3",
+    "name": "Kimi K3.1 Pro",
     "reasoning": true,
     "reasoning_options": [
-      {
-        "type": "toggle"
-      },
       {
         "type": "effort",
         "values": [
@@ -5107,61 +5952,23 @@
     "reasoning": false,
     "tool_call": false
   },
-  "nvidia/nvidia/cosmos-reason2-8b": {
+  "nvidia/nvidia/ising-calibration-1.5-31b": {
     "limit": {
-      "context": 131072,
-      "output": 16384
+      "context": 262144,
+      "output": 32768
     },
     "modalities": {
       "input": [
         "text",
-        "image",
-        "video"
+        "image"
       ],
       "output": [
         "text"
       ]
     },
-    "name": "Cosmos Reason2 8B",
-    "reasoning": true,
-    "reasoning_options": [],
-    "tool_call": true
-  },
-  "nvidia/nvidia/cosmos-transfer2_5-2b": {
-    "limit": {
-      "context": 0,
-      "output": 4096
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image",
-        "video"
-      ],
-      "output": [
-        "video"
-      ]
-    },
-    "name": "cosmos-transfer2.5-2b",
+    "name": "Ising Calibration 1.5 31B",
     "reasoning": false,
     "tool_call": false
-  },
-  "nvidia/nvidia/llama-3.1-nemotron-70b-instruct": {
-    "limit": {
-      "context": 128000,
-      "output": 8192
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Llama 3.1 Nemotron 70B Instruct",
-    "reasoning": false,
-    "tool_call": true
   },
   "nvidia/nvidia/llama-3.1-nemotron-safety-guard-8b-v3": {
     "limit": {
@@ -5177,64 +5984,6 @@
       ]
     },
     "name": "llama-3.1-nemotron-safety-guard-8b-v3",
-    "reasoning": false,
-    "tool_call": false
-  },
-  "nvidia/nvidia/llama-3.1-nemotron-ultra-253b-v1": {
-    "limit": {
-      "context": 128000,
-      "output": 16384
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Llama 3.1 Nemotron Ultra 253B",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "toggle"
-      }
-    ],
-    "tool_call": true
-  },
-  "nvidia/nvidia/llama-nemotron-embed-vl-1b-v2": {
-    "limit": {
-      "context": 8192,
-      "output": 2048
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "llama-nemotron-embed-vl-1b-v2",
-    "reasoning": false,
-    "tool_call": false
-  },
-  "nvidia/nvidia/llama-nemotron-rerank-vl-1b-v2": {
-    "limit": {
-      "context": 10240,
-      "output": 4096
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "llama-nemotron-rerank-vl-1b-v2",
     "reasoning": false,
     "tool_call": false
   },
@@ -5320,6 +6069,32 @@
     "structured_output": true,
     "tool_call": true
   },
+  "nvidia/nvidia/nemotron-3.5-bolt-e4b": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 65536,
+      "output": 65536
+    },
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Nemotron 3.5 Bolt E4B",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "toggle"
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
   "nvidia/nvidia/nemotron-3.5-content-safety": {
     "interleaved": {
       "field": "reasoning_content"
@@ -5396,27 +6171,9 @@
     ],
     "tool_call": true
   },
-  "nvidia/nvidia/nemotron-voicechat": {
+  "nvidia/nvidia/riva-translate-4b-instruct-v2": {
     "limit": {
-      "context": 128000,
-      "output": 8192
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "audio"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "nemotron-voicechat",
-    "reasoning": false,
-    "tool_call": true
-  },
-  "nvidia/nvidia/rerank-qa-mistral-4b": {
-    "limit": {
-      "context": 128000,
+      "context": 8192,
       "output": 4096
     },
     "modalities": {
@@ -5427,24 +6184,7 @@
         "text"
       ]
     },
-    "name": "rerank-qa-mistral-4b",
-    "reasoning": false,
-    "tool_call": false
-  },
-  "nvidia/nvidia/riva-translate-4b-instruct-v1.1": {
-    "limit": {
-      "context": 128000,
-      "output": 4096
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "riva-translate-4b-instruct-v1_1",
+    "name": "Riva Translate 4B Instruct v2",
     "reasoning": false,
     "tool_call": false
   },
@@ -5515,68 +6255,6 @@
     "name": "synthetic-video-detector",
     "reasoning": false,
     "tool_call": false
-  },
-  "nvidia/nvidia/usdcode": {
-    "limit": {
-      "context": 128000,
-      "output": 4096
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "usdcode",
-    "reasoning": false,
-    "tool_call": false
-  },
-  "nvidia/nvidia/usdvalidate": {
-    "limit": {
-      "context": 0,
-      "output": 4096
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "usdvalidate",
-    "reasoning": false,
-    "tool_call": false
-  },
-  "nvidia/openai/gpt-oss-20b": {
-    "limit": {
-      "context": 131072,
-      "output": 131072
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "GPT OSS 20B",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "effort",
-        "values": [
-          "low",
-          "medium",
-          "high"
-        ]
-      }
-    ],
-    "structured_output": true,
-    "tool_call": true
   },
   "nvidia/openai/whisper-large-v3": {
     "limit": {
@@ -5688,30 +6366,35 @@
     "structured_output": false,
     "tool_call": true
   },
-  "nvidia/z-ai/glm-5.3": {
+  "nvidia/thinkingmachines/inkling-2-small": {
     "interleaved": {
       "field": "reasoning_content"
     },
     "limit": {
-      "context": 1000000,
+      "context": 1048576,
       "output": 131072
     },
     "modalities": {
       "input": [
-        "text"
+        "text",
+        "image"
       ],
       "output": [
         "text"
       ]
     },
-    "name": "GLM-5.3",
+    "name": "Inkling 2 Small",
     "reasoning": true,
     "reasoning_options": [
       {
         "type": "effort",
         "values": [
+          "none",
+          "minimal",
           "low",
+          "medium",
           "high",
+          "xhigh",
           "max"
         ]
       }
@@ -5749,81 +6432,6 @@
       }
     ],
     "structured_output": true,
-    "tool_call": true
-  },
-  "openai/chatgpt-image-latest": {
-    "limit": {
-      "context": 0,
-      "input": 0,
-      "output": 0
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "text",
-        "image"
-      ]
-    },
-    "name": "chatgpt-image-latest",
-    "reasoning": false,
-    "tool_call": false
-  },
-  "openai/gpt-3.5-turbo": {
-    "limit": {
-      "context": 16385,
-      "output": 4096
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "GPT-3.5-turbo",
-    "reasoning": false,
-    "structured_output": false,
-    "tool_call": false
-  },
-  "openai/gpt-4": {
-    "limit": {
-      "context": 8192,
-      "output": 8192
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "GPT-4",
-    "reasoning": false,
-    "structured_output": false,
-    "tool_call": true
-  },
-  "openai/gpt-4-turbo": {
-    "limit": {
-      "context": 128000,
-      "output": 4096
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "GPT-4 Turbo",
-    "reasoning": false,
-    "structured_output": false,
     "tool_call": true
   },
   "openai/gpt-4.1": {
@@ -5866,25 +6474,6 @@
     "structured_output": true,
     "tool_call": true
   },
-  "openai/gpt-4.1-nano": {
-    "limit": {
-      "context": 1047576,
-      "output": 32768
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "GPT-4.1 nano",
-    "reasoning": false,
-    "structured_output": true,
-    "tool_call": true
-  },
   "openai/gpt-4o": {
     "limit": {
       "context": 128000,
@@ -5901,25 +6490,6 @@
       ]
     },
     "name": "GPT-4o",
-    "reasoning": false,
-    "structured_output": true,
-    "tool_call": true
-  },
-  "openai/gpt-4o-2024-05-13": {
-    "limit": {
-      "context": 128000,
-      "output": 4096
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "GPT-4o (2024-05-13)",
     "reasoning": false,
     "structured_output": true,
     "tool_call": true
@@ -6213,39 +6783,6 @@
       ]
     },
     "name": "GPT-5.3 Codex",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "effort",
-        "values": [
-          "none",
-          "low",
-          "medium",
-          "high",
-          "xhigh"
-        ]
-      }
-    ],
-    "structured_output": true,
-    "tool_call": true
-  },
-  "openai/gpt-5.3-codex-spark": {
-    "limit": {
-      "context": 128000,
-      "input": 100000,
-      "output": 32000
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image",
-        "pdf"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "GPT-5.3 Codex Spark",
     "reasoning": true,
     "reasoning_options": [
       {
@@ -6588,6 +7125,39 @@
     "structured_output": true,
     "tool_call": true
   },
+  "openai/gpt-6-astra-healthcare": {
+    "limit": {
+      "context": 1050000,
+      "input": 922000,
+      "output": 128000
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "GPT-6 Astra Healthcare",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
   "openai/gpt-6-luna": {
     "limit": {
       "context": 1050000,
@@ -6689,6 +7259,39 @@
     "structured_output": true,
     "tool_call": true
   },
+  "openai/gpt-6.1-sol-healthcare": {
+    "limit": {
+      "context": 1050000,
+      "input": 922000,
+      "output": 128000
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "GPT-6.1 Sol Healthcare",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
   "openai/gpt-6.1-terra": {
     "limit": {
       "context": 1050000,
@@ -6756,6 +7359,39 @@
     "structured_output": true,
     "tool_call": true
   },
+  "openai/gpt-6.2-astra-healthcare": {
+    "limit": {
+      "context": 1050000,
+      "input": 922000,
+      "output": 128000
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "GPT-6.2 Astra Healthcare",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
   "openai/gpt-6.2-sol": {
     "limit": {
       "context": 1050000,
@@ -6773,6 +7409,39 @@
       ]
     },
     "name": "GPT-6.2 Sol",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "openai/gpt-6.2-sol-healthcare": {
+    "limit": {
+      "context": 1050000,
+      "input": 922000,
+      "output": 128000
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "GPT-6.2 Sol Healthcare",
     "reasoning": true,
     "reasoning_options": [
       {
@@ -6856,46 +7525,6 @@
     "structured_output": true,
     "tool_call": true
   },
-  "openai/gpt-image-1-mini": {
-    "limit": {
-      "context": 0,
-      "input": 0,
-      "output": 0
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "text",
-        "image"
-      ]
-    },
-    "name": "gpt-image-1-mini",
-    "reasoning": false,
-    "tool_call": false
-  },
-  "openai/gpt-image-1.5": {
-    "limit": {
-      "context": 0,
-      "input": 0,
-      "output": 0
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "text",
-        "image"
-      ]
-    },
-    "name": "gpt-image-1.5",
-    "reasoning": false,
-    "tool_call": false
-  },
   "openai/gpt-image-2": {
     "limit": {
       "context": 0,
@@ -6914,99 +7543,6 @@
     "name": "gpt-image-2",
     "reasoning": false,
     "tool_call": false
-  },
-  "openai/gpt-realtime-2.1": {
-    "limit": {
-      "context": 128000,
-      "input": 96000,
-      "output": 32000
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "audio",
-        "image"
-      ],
-      "output": [
-        "text",
-        "audio"
-      ]
-    },
-    "name": "GPT-Realtime-2.1",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "effort",
-        "values": [
-          "minimal",
-          "low",
-          "medium",
-          "high",
-          "xhigh"
-        ]
-      }
-    ],
-    "structured_output": false,
-    "tool_call": true
-  },
-  "openai/o1": {
-    "limit": {
-      "context": 200000,
-      "output": 100000
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image",
-        "pdf"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "o1",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "effort",
-        "values": [
-          "low",
-          "medium",
-          "high"
-        ]
-      }
-    ],
-    "structured_output": true,
-    "tool_call": true
-  },
-  "openai/o1-pro": {
-    "limit": {
-      "context": 200000,
-      "output": 100000
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "o1-pro",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "effort",
-        "values": [
-          "low",
-          "medium",
-          "high"
-        ]
-      }
-    ],
-    "structured_output": true,
-    "tool_call": true
   },
   "openai/o3": {
     "limit": {
@@ -7038,34 +7574,6 @@
     "structured_output": true,
     "tool_call": true
   },
-  "openai/o3-mini": {
-    "limit": {
-      "context": 200000,
-      "output": 100000
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "o3-mini",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "effort",
-        "values": [
-          "low",
-          "medium",
-          "high"
-        ]
-      }
-    ],
-    "structured_output": true,
-    "tool_call": true
-  },
   "openai/o3-pro": {
     "limit": {
       "context": 200000,
@@ -7081,35 +7589,6 @@
       ]
     },
     "name": "o3-pro",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "effort",
-        "values": [
-          "low",
-          "medium",
-          "high"
-        ]
-      }
-    ],
-    "structured_output": true,
-    "tool_call": true
-  },
-  "openai/o4-mini": {
-    "limit": {
-      "context": 200000,
-      "output": 100000
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "o4-mini",
     "reasoning": true,
     "reasoning_options": [
       {
@@ -7174,6 +7653,39 @@
     "name": "text-embedding-ada-002",
     "reasoning": false,
     "tool_call": false
+  },
+  "opencode-go/beam-contributor": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 1048576,
+      "output": 131072
+    },
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Beam Contributor",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
   },
   "opencode-go/beam-free": {
     "interleaved": {
@@ -7530,6 +8042,39 @@
     "structured_output": true,
     "tool_call": true
   },
+  "opencode-go/glm-5.4": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 1000000,
+      "output": 131072
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "GLM-5.4",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "high",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
   "opencode-go/gpt-5.6-luna": {
     "limit": {
       "context": 1050000,
@@ -7606,8 +8151,7 @@
     "modalities": {
       "input": [
         "text",
-        "image",
-        "pdf"
+        "image"
       ],
       "output": [
         "text"
@@ -7627,6 +8171,27 @@
       }
     ],
     "structured_output": true,
+    "tool_call": true
+  },
+  "opencode-go/hungerg-free": {
+    "limit": {
+      "context": 1000000,
+      "input": 1000000,
+      "output": 65536
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image",
+        "video"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "HungerG Free",
+    "reasoning": true,
+    "reasoning_options": [],
     "tool_call": true
   },
   "opencode-go/hy3": {
@@ -7660,7 +8225,7 @@
   "opencode-go/hy4": {
     "limit": {
       "context": 1048576,
-      "input": 983010,
+      "input": 983040,
       "output": 65536
     },
     "modalities": {
@@ -7685,7 +8250,10 @@
     ],
     "tool_call": true
   },
-  "opencode-go/hy4-flash-free": {
+  "opencode-go/hy4-flash": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
     "limit": {
       "context": 1048576,
       "input": 983040,
@@ -7700,7 +8268,7 @@
         "text"
       ]
     },
-    "name": "Hy4 flash Free",
+    "name": "Hy4 flash",
     "reasoning": true,
     "reasoning_options": [
       {
@@ -7711,12 +8279,14 @@
         ]
       }
     ],
+    "structured_output": true,
     "tool_call": true
   },
   "opencode-go/hy4-preview": {
     "limit": {
-      "context": 1024000,
-      "output": 64000
+      "context": 1048576,
+      "input": 983040,
+      "output": 65536
     },
     "modalities": {
       "input": [
@@ -7755,30 +8325,6 @@
     "name": "Iceman Contributor Free",
     "reasoning": true,
     "reasoning_options": [],
-    "tool_call": true
-  },
-  "opencode-go/kimi-k2.7-code": {
-    "interleaved": {
-      "field": "reasoning_content"
-    },
-    "limit": {
-      "context": 262144,
-      "output": 262144
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image",
-        "video"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Kimi K2.7 Code",
-    "reasoning": true,
-    "reasoning_options": [],
-    "structured_output": true,
     "tool_call": true
   },
   "opencode-go/kimi-k3": {
@@ -7862,6 +8408,32 @@
       ]
     },
     "name": "LongCat-2.0",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "toggle"
+      }
+    ],
+    "tool_call": true
+  },
+  "opencode-go/longcat-2.5": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 1000000,
+      "output": 262144
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "LongCat-2.5",
     "reasoning": true,
     "reasoning_options": [
       {
@@ -8063,7 +8635,7 @@
     },
     "limit": {
       "context": 1000000,
-      "output": 512000
+      "output": 524288
     },
     "modalities": {
       "input": [
@@ -8097,7 +8669,7 @@
     },
     "limit": {
       "context": 1000000,
-      "output": 512000
+      "output": 524288
     },
     "modalities": {
       "input": [
@@ -8110,6 +8682,39 @@
       ]
     },
     "name": "MiniMax M3.1 Flash Free",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      }
+    ],
+    "tool_call": true
+  },
+  "opencode-go/minimax-m4": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 1000000,
+      "output": 262144
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "MiniMax M4",
     "reasoning": true,
     "reasoning_options": [
       {
@@ -8364,6 +8969,30 @@
         ]
       }
     ],
+    "tool_call": true
+  },
+  "opencode-go/step-5": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 1000000,
+      "input": 1000000,
+      "output": 65536
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image",
+        "video"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Step 5",
+    "reasoning": true,
+    "reasoning_options": [],
     "tool_call": true
   },
   "opencode-go/step-5-preview": {
@@ -8966,7 +9595,7 @@
     "interleaved": true,
     "limit": {
       "context": 1000000,
-      "output": 64000
+      "output": 128000
     },
     "modalities": {
       "input": [
@@ -9739,9 +10368,42 @@
     "structured_output": true,
     "tool_call": true
   },
+  "opencode/gemini-4-neon": {
+    "limit": {
+      "context": 1048576,
+      "output": 65536
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image",
+        "video",
+        "audio",
+        "pdf"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Gemini 4 Neon",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "medium",
+          "high",
+          "xhigh"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
   "opencode/glm-4.6": {
     "limit": {
-      "context": 204800,
+      "context": 202752,
       "output": 131072
     },
     "modalities": {
@@ -9766,7 +10428,7 @@
       "field": "reasoning_content"
     },
     "limit": {
-      "context": 204800,
+      "context": 202752,
       "output": 131072
     },
     "modalities": {
@@ -9791,7 +10453,7 @@
       "field": "reasoning_content"
     },
     "limit": {
-      "context": 204800,
+      "context": 202752,
       "output": 131072
     },
     "modalities": {
@@ -9816,7 +10478,7 @@
       "field": "reasoning_content"
     },
     "limit": {
-      "context": 204800,
+      "context": 202752,
       "output": 131072
     },
     "modalities": {
@@ -9841,7 +10503,7 @@
       "field": "reasoning_content"
     },
     "limit": {
-      "context": 204800,
+      "context": 202752,
       "output": 131072
     },
     "modalities": {
@@ -10917,8 +11579,7 @@
     "modalities": {
       "input": [
         "text",
-        "image",
-        "pdf"
+        "image"
       ],
       "output": [
         "text"
@@ -11083,7 +11744,7 @@
     },
     "limit": {
       "context": 1048576,
-      "output": 131072
+      "output": 262144
     },
     "modalities": {
       "input": [
@@ -11230,30 +11891,6 @@
     ],
     "tool_call": true
   },
-  "opencode/kimi-k2.7-code": {
-    "interleaved": {
-      "field": "reasoning_content"
-    },
-    "limit": {
-      "context": 262144,
-      "output": 262144
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image",
-        "video"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Kimi K2.7 Code",
-    "reasoning": true,
-    "reasoning_options": [],
-    "structured_output": true,
-    "tool_call": true
-  },
   "opencode/kimi-k3": {
     "interleaved": {
       "field": "reasoning_content"
@@ -11278,6 +11915,39 @@
       {
         "type": "toggle"
       },
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "high",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "opencode/kimi-k3.1-pro": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 1048576,
+      "output": 1048576
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image",
+        "video"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Kimi K3.1 Pro",
+    "reasoning": true,
+    "reasoning_options": [
       {
         "type": "effort",
         "values": [
@@ -11808,7 +12478,7 @@
     },
     "limit": {
       "context": 1000000,
-      "output": 512000
+      "output": 524288
     },
     "modalities": {
       "input": [
@@ -12395,6 +13065,43 @@
     ],
     "tool_call": true
   },
+  "opencode/qwen4-max-free": {
+    "limit": {
+      "context": 1000000,
+      "output": 262144
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image",
+        "video"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Qwen4 Max Free",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "toggle"
+      },
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "high",
+          "xhigh"
+        ]
+      },
+      {
+        "max": 262144,
+        "type": "budget_tokens"
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
   "opencode/ring-2.6-1t-free": {
     "interleaved": {
       "field": "reasoning_content"
@@ -12414,6 +13121,39 @@
     "name": "Ring 2.6 1T Free",
     "reasoning": true,
     "reasoning_options": [],
+    "tool_call": true
+  },
+  "opencode/seaglass-alpha-free": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 1048576,
+      "output": 131072
+    },
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Seaglass Alpha Free",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      }
+    ],
     "tool_call": true
   },
   "opencode/space-bunny-free": {
@@ -12479,6 +13219,99 @@
           "low",
           "medium",
           "high"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "opencode/subq-savant-1.4-free": {
+    "limit": {
+      "context": 4194304,
+      "output": 4194304
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "SubQ Savant 1.4 Free",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "high",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "opencode/tidepool-alpha-free": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 1048576,
+      "output": 131072
+    },
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Tidepool Alpha Free",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      }
+    ],
+    "tool_call": true
+  },
+  "opencode/tinsel-alpha-free": {
+    "limit": {
+      "context": 1048576,
+      "output": 524288
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image",
+        "video",
+        "audio",
+        "pdf"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Tinsel Alpha Free",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "max"
         ]
       }
     ],
@@ -12666,6 +13499,36 @@
     "structured_output": false,
     "tool_call": false
   },
+  "openrouter/amazon/ergo-1.0": {
+    "limit": {
+      "context": 1048576,
+      "output": 131072
+    },
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Ergo 1.0",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
   "openrouter/amazon/nova-2-lite-v1": {
     "limit": {
       "context": 1000000,
@@ -12766,24 +13629,6 @@
     "reasoning": false,
     "structured_output": false,
     "tool_call": true
-  },
-  "openrouter/anthracite-org/magnum-v4-72b": {
-    "limit": {
-      "context": 32768,
-      "output": 4096
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Magnum v4 72B",
-    "reasoning": false,
-    "structured_output": true,
-    "tool_call": false
   },
   "openrouter/anthropic/claude-fable-5": {
     "limit": {
@@ -13296,6 +14141,9 @@
       {
         "type": "effort",
         "values": [
+          "none",
+          "low",
+          "medium",
           "high"
         ]
       }
@@ -13335,7 +14183,7 @@
   "openrouter/bytedance-seed/seed-2-1-turbo": {
     "limit": {
       "context": 262144,
-      "output": 235929
+      "output": 256000
     },
     "modalities": {
       "input": [
@@ -13360,6 +14208,7 @@
   "openrouter/bytedance-seed/seed-2.0-lite": {
     "limit": {
       "context": 262144,
+      "input": 224000,
       "output": 131072
     },
     "modalities": {
@@ -13392,6 +14241,7 @@
   "openrouter/bytedance-seed/seed-2.0-mini": {
     "limit": {
       "context": 262144,
+      "input": 224000,
       "output": 131072
     },
     "modalities": {
@@ -13435,7 +14285,7 @@
         "text"
       ]
     },
-    "name": "UI-TARS 7B ",
+    "name": "UI-TARS 1.5 7B",
     "reasoning": false,
     "structured_output": true,
     "tool_call": false
@@ -13554,29 +14404,6 @@
     "structured_output": true,
     "tool_call": true
   },
-  "openrouter/cohere/north-mini-code:free": {
-    "limit": {
-      "context": 256000,
-      "output": 64000
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "North Mini Code (free)",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "toggle"
-      }
-    ],
-    "structured_output": false,
-    "tool_call": true
-  },
   "openrouter/deepseek/deepseek-chat": {
     "limit": {
       "context": 163840,
@@ -13598,7 +14425,7 @@
   "openrouter/deepseek/deepseek-chat-v3-0324": {
     "limit": {
       "context": 163840,
-      "output": 115200
+      "output": 147456
     },
     "modalities": {
       "input": [
@@ -13616,7 +14443,7 @@
   "openrouter/deepseek/deepseek-chat-v3.1": {
     "limit": {
       "context": 163840,
-      "output": 147456
+      "output": 32768
     },
     "modalities": {
       "input": [
@@ -13639,7 +14466,7 @@
   "openrouter/deepseek/deepseek-r1-0528": {
     "limit": {
       "context": 163840,
-      "output": 32000
+      "output": 32768
     },
     "modalities": {
       "input": [
@@ -13658,7 +14485,7 @@
   "openrouter/deepseek/deepseek-v3.1-terminus": {
     "limit": {
       "context": 163840,
-      "output": 147456
+      "output": 163840
     },
     "modalities": {
       "input": [
@@ -13668,7 +14495,7 @@
         "text"
       ]
     },
-    "name": "DeepSeek V3.1 Terminus",
+    "name": "DeepSeek-V3.1-Terminus",
     "reasoning": true,
     "reasoning_options": [
       {
@@ -13681,7 +14508,7 @@
   "openrouter/deepseek/deepseek-v3.2": {
     "limit": {
       "context": 163840,
-      "output": 147456
+      "output": 64000
     },
     "modalities": {
       "input": [
@@ -13704,7 +14531,7 @@
   "openrouter/deepseek/deepseek-v3.2-exp": {
     "limit": {
       "context": 163840,
-      "output": 147456
+      "output": 163840
     },
     "modalities": {
       "input": [
@@ -13714,7 +14541,7 @@
         "text"
       ]
     },
-    "name": "DeepSeek V3.2 Exp",
+    "name": "DeepSeek-V3.2-Exp",
     "reasoning": true,
     "reasoning_options": [
       {
@@ -13787,7 +14614,7 @@
   "openrouter/deepseek/deepseek-v4-flash-vision-exp": {
     "limit": {
       "context": 1048576,
-      "output": 943717
+      "output": 262144
     },
     "modalities": {
       "input": [
@@ -13848,7 +14675,7 @@
   "openrouter/deepseek/deepseek-v4-pro-0813": {
     "limit": {
       "context": 1048576,
-      "output": 943718
+      "output": 393216
     },
     "modalities": {
       "input": [
@@ -13877,7 +14704,7 @@
   "openrouter/deepseek/deepseek-v4.1-flash": {
     "limit": {
       "context": 1048576,
-      "output": 943718
+      "output": 384000
     },
     "modalities": {
       "input": [
@@ -13907,7 +14734,7 @@
   "openrouter/deepseek/deepseek-v4.1-flash-1017": {
     "limit": {
       "context": 1048576,
-      "output": 943718
+      "output": 384000
     },
     "modalities": {
       "input": [
@@ -13934,10 +14761,10 @@
     "structured_output": true,
     "tool_call": true
   },
-  "openrouter/dots-studio/dots-3-note-preview:free": {
+  "openrouter/deepseek/deepseek-v4.1-flash-1017:tee": {
     "limit": {
-      "context": 512000,
-      "output": 460800
+      "context": 1048576,
+      "output": 384000
     },
     "modalities": {
       "input": [
@@ -13948,11 +14775,17 @@
         "text"
       ]
     },
-    "name": "Dots3-Note Preview (free)",
+    "name": "DeepSeek V4.1 Flash 1017 (TEE)",
     "reasoning": true,
     "reasoning_options": [
       {
-        "type": "toggle"
+        "type": "effort",
+        "values": [
+          "none",
+          "low",
+          "high",
+          "max"
+        ]
       }
     ],
     "structured_output": true,
@@ -13986,7 +14819,7 @@
   "openrouter/fireworks/ember-1": {
     "limit": {
       "context": 1048576,
-      "output": 943718
+      "output": 131072
     },
     "modalities": {
       "input": [
@@ -14008,33 +14841,6 @@
           "high",
           "max"
         ]
-      }
-    ],
-    "structured_output": true,
-    "tool_call": true
-  },
-  "openrouter/google/gemini-2.5-flash": {
-    "limit": {
-      "context": 1048576,
-      "output": 65535
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image",
-        "audio",
-        "video",
-        "pdf"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Gemini 2.5 Flash",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "toggle"
       }
     ],
     "structured_output": true,
@@ -14082,35 +14888,6 @@
     "reasoning_options": [
       {
         "type": "toggle"
-      }
-    ],
-    "structured_output": true,
-    "tool_call": true
-  },
-  "openrouter/google/gemini-2.5-pro": {
-    "limit": {
-      "context": 1048576,
-      "output": 65536
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image",
-        "audio",
-        "video",
-        "pdf"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Gemini 2.5 Pro",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "max": 32768,
-        "min": 128,
-        "type": "budget_tokens"
       }
     ],
     "structured_output": true,
@@ -14256,7 +15033,7 @@
   "openrouter/google/gemini-3.1-flash-image-preview": {
     "limit": {
       "context": 65536,
-      "output": 58982
+      "output": 65536
     },
     "modalities": {
       "input": [
@@ -14320,12 +15097,12 @@
   "openrouter/google/gemini-3.1-flash-lite-image": {
     "limit": {
       "context": 65536,
-      "output": 58982
+      "output": 4096
     },
     "modalities": {
       "input": [
-        "text",
-        "image"
+        "image",
+        "text"
       ],
       "output": [
         "text",
@@ -14617,7 +15394,7 @@
   "openrouter/google/gemini-4-argon": {
     "limit": {
       "context": 1048576,
-      "output": 943718
+      "output": 65536
     },
     "modalities": {
       "input": [
@@ -14649,7 +15426,7 @@
   "openrouter/google/gemini-4-carbon": {
     "limit": {
       "context": 1048576,
-      "output": 943718
+      "output": 65536
     },
     "modalities": {
       "input": [
@@ -14681,7 +15458,7 @@
   "openrouter/google/gemini-4-hydrogen": {
     "limit": {
       "context": 1048576,
-      "output": 943718
+      "output": 65536
     },
     "modalities": {
       "input": [
@@ -14711,10 +15488,43 @@
     "structured_output": true,
     "tool_call": true
   },
+  "openrouter/google/gemini-4-neon": {
+    "limit": {
+      "context": 1048576,
+      "output": 65536
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image",
+        "video",
+        "audio",
+        "pdf"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Gemini 4 Neon",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "medium",
+          "high",
+          "xhigh"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
   "openrouter/google/gemini-nano-banana-2.1": {
     "limit": {
       "context": 65536,
-      "output": 58982
+      "output": 32768
     },
     "modalities": {
       "input": [
@@ -14841,7 +15651,7 @@
   "openrouter/google/gemma-3-27b-it": {
     "limit": {
       "context": 131072,
-      "output": 117964
+      "output": 131072
     },
     "modalities": {
       "input": [
@@ -14879,7 +15689,7 @@
   "openrouter/google/gemma-4-26b-a4b-it": {
     "limit": {
       "context": 262144,
-      "output": 235929
+      "output": 32768
     },
     "modalities": {
       "input": [
@@ -15018,8 +15828,8 @@
   },
   "openrouter/gryphe/mythomax-l2-13b": {
     "limit": {
-      "context": 8192,
-      "output": 3686
+      "context": 4096,
+      "output": 3200
     },
     "modalities": {
       "input": [
@@ -15082,7 +15892,7 @@
         "type": "toggle"
       }
     ],
-    "structured_output": false,
+    "structured_output": true,
     "tool_call": true
   },
   "openrouter/inclusionai/ling-3.0-flash-vl": {
@@ -15110,32 +15920,9 @@
     "structured_output": true,
     "tool_call": true
   },
-  "openrouter/inclusionai/ling-3.0-tiny": {
-    "limit": {
-      "context": 262144,
-      "output": 250000
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Ling 3.0 Tiny",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "toggle"
-      }
-    ],
-    "structured_output": true,
-    "tool_call": true
-  },
   "openrouter/inclusionai/ling-3.1-flash": {
     "limit": {
-      "context": 1000000,
+      "context": 1048576,
       "output": 262144
     },
     "modalities": {
@@ -15153,13 +15940,13 @@
         "type": "toggle"
       }
     ],
-    "structured_output": false,
+    "structured_output": true,
     "tool_call": true
   },
-  "openrouter/inclusionai/ling-3.2-flash:free": {
+  "openrouter/inclusionai/ling-3.2-air": {
     "limit": {
-      "context": 1048576,
-      "output": 262144
+      "context": 262144,
+      "output": 32768
     },
     "modalities": {
       "input": [
@@ -15170,7 +15957,31 @@
         "text"
       ]
     },
-    "name": "Ling 3.2 Flash (free)",
+    "name": "Ling 3.2 Air",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "toggle"
+      }
+    ],
+    "structured_output": false,
+    "tool_call": true
+  },
+  "openrouter/inclusionai/lingsante-3.1-air-vl": {
+    "limit": {
+      "context": 131072,
+      "output": 32768
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "LingSante 3.1 Air VL",
     "reasoning": true,
     "reasoning_options": [
       {
@@ -15296,50 +16107,6 @@
     "structured_output": true,
     "tool_call": true
   },
-  "openrouter/mancer/weaver": {
-    "limit": {
-      "context": 8000,
-      "output": 6000
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Weaver (alpha)",
-    "reasoning": false,
-    "structured_output": false,
-    "tool_call": false
-  },
-  "openrouter/meituan/longcat-2.0": {
-    "limit": {
-      "context": 1048756,
-      "output": 262144
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "LongCat-2.0",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "toggle"
-      },
-      {
-        "type": "budget_tokens"
-      }
-    ],
-    "structured_output": false,
-    "tool_call": true
-  },
   "openrouter/meta-llama/llama-3.1-70b-instruct": {
     "limit": {
       "context": 131072,
@@ -15361,7 +16128,7 @@
   "openrouter/meta-llama/llama-3.1-8b-instruct": {
     "limit": {
       "context": 131072,
-      "output": 16384
+      "output": 4096
     },
     "modalities": {
       "input": [
@@ -15376,28 +16143,10 @@
     "structured_output": true,
     "tool_call": true
   },
-  "openrouter/meta-llama/llama-3.2-1b-instruct": {
-    "limit": {
-      "context": 60000,
-      "output": 54000
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Llama 3.2 1B Instruct",
-    "reasoning": false,
-    "structured_output": false,
-    "tool_call": false
-  },
   "openrouter/meta-llama/llama-3.2-3b-instruct": {
     "limit": {
       "context": 131072,
-      "output": 72000
+      "output": 131072
     },
     "modalities": {
       "input": [
@@ -15415,7 +16164,7 @@
   "openrouter/meta-llama/llama-3.3-70b-instruct": {
     "limit": {
       "context": 131072,
-      "output": 115200
+      "output": 32768
     },
     "modalities": {
       "input": [
@@ -15490,7 +16239,7 @@
   "openrouter/meta/muse-ember": {
     "limit": {
       "context": 1048576,
-      "output": 943718
+      "output": 524288
     },
     "modalities": {
       "input": [
@@ -15525,7 +16274,7 @@
   "openrouter/meta/muse-glimmer-30b": {
     "limit": {
       "context": 131072,
-      "output": 117964
+      "output": 16384
     },
     "modalities": {
       "input": [
@@ -15555,14 +16304,14 @@
   "openrouter/meta/muse-spark-1.1": {
     "limit": {
       "context": 1048576,
-      "output": 943718
+      "output": 131072
     },
     "modalities": {
       "input": [
         "text",
         "image",
-        "pdf",
-        "video"
+        "video",
+        "pdf"
       ],
       "output": [
         "text"
@@ -15588,7 +16337,7 @@
   "openrouter/meta/muse-spark-1.2": {
     "limit": {
       "context": 1048576,
-      "output": 943718
+      "output": 131072
     },
     "modalities": {
       "input": [
@@ -15654,7 +16403,7 @@
   "openrouter/meta/muse-spark-1.3": {
     "limit": {
       "context": 1048576,
-      "output": 943718
+      "output": 131072
     },
     "modalities": {
       "input": [
@@ -15722,7 +16471,7 @@
   "openrouter/meta/muse-spark-open": {
     "limit": {
       "context": 1048576,
-      "output": 943718
+      "output": 131072
     },
     "modalities": {
       "input": [
@@ -15755,7 +16504,7 @@
   "openrouter/meta/muse-wonder": {
     "limit": {
       "context": 1048576,
-      "output": 943718
+      "output": 131072
     },
     "modalities": {
       "input": [
@@ -15810,8 +16559,8 @@
       "field": "reasoning_details"
     },
     "limit": {
-      "context": 198000,
-      "output": 176947
+      "context": 65536,
+      "output": 65536
     },
     "modalities": {
       "input": [
@@ -15830,7 +16579,7 @@
   "openrouter/minimax/minimax-m2.7": {
     "limit": {
       "context": 196608,
-      "output": 176947
+      "output": 131072
     },
     "modalities": {
       "input": [
@@ -15901,6 +16650,38 @@
       }
     ],
     "structured_output": true,
+    "tool_call": true
+  },
+  "openrouter/minimax/minimax-m4": {
+    "limit": {
+      "context": 1000000,
+      "output": 524288
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image",
+        "video"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "MiniMax-M4",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": false,
     "tool_call": true
   },
   "openrouter/mistralai/codestral-2508": {
@@ -16085,26 +16866,6 @@
     "structured_output": true,
     "tool_call": true
   },
-  "openrouter/mistralai/mistral-medium-3": {
-    "limit": {
-      "context": 131072,
-      "output": 104857
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image",
-        "pdf"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Mistral Medium 3",
-    "reasoning": false,
-    "structured_output": true,
-    "tool_call": true
-  },
   "openrouter/mistralai/mistral-medium-3-5": {
     "limit": {
       "context": 262144,
@@ -16131,26 +16892,6 @@
         ]
       }
     ],
-    "structured_output": true,
-    "tool_call": true
-  },
-  "openrouter/mistralai/mistral-medium-3.1": {
-    "limit": {
-      "context": 131072,
-      "output": 104857
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image",
-        "pdf"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Mistral Medium 3.1",
-    "reasoning": false,
     "structured_output": true,
     "tool_call": true
   },
@@ -16294,6 +17035,25 @@
     "structured_output": true,
     "tool_call": true
   },
+  "openrouter/mistralai/pixtral-large-2502": {
+    "limit": {
+      "context": 128000,
+      "output": 102400
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Pixtral Large (25.02)",
+    "reasoning": false,
+    "structured_output": false,
+    "tool_call": false
+  },
   "openrouter/mistralai/voxtral-small-24b-2507": {
     "limit": {
       "context": 32768,
@@ -16314,119 +17074,13 @@
     "structured_output": true,
     "tool_call": true
   },
-  "openrouter/moondream/moondream3-preview": {
-    "limit": {
-      "context": 32000,
-      "output": 4096
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Moondream 3 Preview",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "toggle"
-      }
-    ],
-    "structured_output": false,
-    "tool_call": false
-  },
-  "openrouter/moondream/moondream3.1-9b-a2b": {
-    "limit": {
-      "context": 32000,
-      "output": 4096
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Moondream 3.1",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "toggle"
-      }
-    ],
-    "structured_output": false,
-    "tool_call": false
-  },
-  "openrouter/moonshotai/kimi-k2": {
-    "limit": {
-      "context": 131072,
-      "output": 98304
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Kimi K2 0711",
-    "reasoning": false,
-    "structured_output": false,
-    "tool_call": true
-  },
-  "openrouter/moonshotai/kimi-k2-0905": {
-    "limit": {
-      "context": 262144,
-      "output": 98304
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Kimi K2 Instruct 0905",
-    "reasoning": false,
-    "structured_output": true,
-    "tool_call": true
-  },
-  "openrouter/moonshotai/kimi-k2-thinking": {
-    "interleaved": {
-      "field": "reasoning_details"
-    },
-    "limit": {
-      "context": 262144,
-      "output": 98304
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Kimi K2 Thinking",
-    "reasoning": true,
-    "reasoning_options": [],
-    "structured_output": true,
-    "tool_call": true
-  },
   "openrouter/moonshotai/kimi-k2.5": {
     "interleaved": {
       "field": "reasoning_details"
     },
     "limit": {
       "context": 262144,
-      "output": 235929
+      "output": 262144
     },
     "modalities": {
       "input": [
@@ -16453,7 +17107,7 @@
     },
     "limit": {
       "context": 262144,
-      "output": 235929
+      "output": 262144
     },
     "modalities": {
       "input": [
@@ -16477,7 +17131,7 @@
   "openrouter/moonshotai/kimi-k2.7-code": {
     "limit": {
       "context": 262144,
-      "output": 235929
+      "output": 262144
     },
     "modalities": {
       "input": [
@@ -16497,7 +17151,7 @@
   "openrouter/moonshotai/kimi-k3": {
     "limit": {
       "context": 1048576,
-      "output": 943718
+      "output": 1048576
     },
     "modalities": {
       "input": [
@@ -16528,7 +17182,7 @@
   "openrouter/moonshotai/kimi-k3.1-pro": {
     "limit": {
       "context": 1048576,
-      "output": 943718
+      "output": 1048576
     },
     "modalities": {
       "input": [
@@ -16615,92 +17269,6 @@
     "structured_output": true,
     "tool_call": true
   },
-  "openrouter/nex-agi/nex-n2.5-mini": {
-    "limit": {
-      "context": 262144,
-      "output": 235929
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Nex-N2.5-Mini",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "effort",
-        "values": [
-          "none",
-          "medium",
-          "high"
-        ]
-      }
-    ],
-    "structured_output": true,
-    "tool_call": false
-  },
-  "openrouter/nex-agi/nex-n2.5-pro": {
-    "limit": {
-      "context": 262144,
-      "output": 235929
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Nex-N2.5-Pro",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "effort",
-        "values": [
-          "none",
-          "medium",
-          "high"
-        ]
-      }
-    ],
-    "structured_output": true,
-    "tool_call": true
-  },
-  "openrouter/nex-agi/nex-n2.6": {
-    "limit": {
-      "context": 262144,
-      "output": 235929
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Nex-N2.6",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "effort",
-        "values": [
-          "medium",
-          "high"
-        ]
-      }
-    ],
-    "structured_output": true,
-    "tool_call": true
-  },
   "openrouter/nousresearch/hermes-4-405b": {
     "limit": {
       "context": 131072,
@@ -16727,7 +17295,7 @@
   "openrouter/nvidia/nemotron-3-nano-30b-a3b": {
     "limit": {
       "context": 262144,
-      "output": 235929
+      "output": 262144
     },
     "modalities": {
       "input": [
@@ -16810,7 +17378,7 @@
   "openrouter/nvidia/nemotron-3-ultra-550b-a55b": {
     "limit": {
       "context": 262144,
-      "output": 16384
+      "output": 128000
     },
     "modalities": {
       "input": [
@@ -16869,34 +17437,10 @@
     "structured_output": false,
     "tool_call": true
   },
-  "openrouter/nvidia/nemotron-3.5-content-safety": {
-    "limit": {
-      "context": 131072,
-      "output": 117964
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Nemotron 3.5 Content Safety",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "toggle"
-      }
-    ],
-    "structured_output": false,
-    "tool_call": false
-  },
   "openrouter/nvidia/nemotron-3.5-lightning": {
     "limit": {
-      "context": 1048576,
-      "output": 235929
+      "context": 262144,
+      "output": 32768
     },
     "modalities": {
       "input": [
@@ -16942,7 +17486,7 @@
   "openrouter/nvidia/nemotron-3.5-super-vl": {
     "limit": {
       "context": 1048576,
-      "output": 235929
+      "output": 8192
     },
     "modalities": {
       "input": [
@@ -17086,7 +17630,7 @@
   "openrouter/openai/gpt-4.1-nano": {
     "limit": {
       "context": 1047576,
-      "output": 942818
+      "output": 32768
     },
     "modalities": {
       "input": [
@@ -17272,28 +17816,6 @@
       ]
     },
     "name": "GPT-5 Image",
-    "reasoning": true,
-    "reasoning_options": [],
-    "structured_output": true,
-    "tool_call": false
-  },
-  "openrouter/openai/gpt-5-image-mini": {
-    "limit": {
-      "context": 400000,
-      "output": 128000
-    },
-    "modalities": {
-      "input": [
-        "pdf",
-        "image",
-        "text"
-      ],
-      "output": [
-        "image",
-        "text"
-      ]
-    },
-    "name": "GPT-5 Image Mini",
     "reasoning": true,
     "reasoning_options": [],
     "structured_output": true,
@@ -18110,13 +18632,14 @@
   "openrouter/openai/gpt-6-astra-pro": {
     "limit": {
       "context": 1050000,
+      "input": 922000,
       "output": 128000
     },
     "modalities": {
       "input": [
-        "pdf",
+        "text",
         "image",
-        "text"
+        "pdf"
       ],
       "output": [
         "text"
@@ -18176,13 +18699,14 @@
   "openrouter/openai/gpt-6-luna-pro": {
     "limit": {
       "context": 1050000,
+      "input": 922000,
       "output": 128000
     },
     "modalities": {
       "input": [
-        "pdf",
+        "text",
         "image",
-        "text"
+        "pdf"
       ],
       "output": [
         "text"
@@ -18243,13 +18767,14 @@
   "openrouter/openai/gpt-6-sol-pro": {
     "limit": {
       "context": 1050000,
+      "input": 922000,
       "output": 128000
     },
     "modalities": {
       "input": [
-        "pdf",
+        "text",
         "image",
-        "text"
+        "pdf"
       ],
       "output": [
         "text"
@@ -18309,13 +18834,14 @@
   "openrouter/openai/gpt-6.1-sol-pro": {
     "limit": {
       "context": 1050000,
+      "input": 922000,
       "output": 128000
     },
     "modalities": {
       "input": [
-        "pdf",
+        "text",
         "image",
-        "text"
+        "pdf"
       ],
       "output": [
         "text"
@@ -18375,13 +18901,14 @@
   "openrouter/openai/gpt-6.1-terra-pro": {
     "limit": {
       "context": 1050000,
+      "input": 922000,
       "output": 128000
     },
     "modalities": {
       "input": [
-        "pdf",
+        "text",
         "image",
-        "text"
+        "pdf"
       ],
       "output": [
         "text"
@@ -18440,13 +18967,14 @@
   "openrouter/openai/gpt-6.2-astra-pro": {
     "limit": {
       "context": 1050000,
+      "input": 922000,
       "output": 128000
     },
     "modalities": {
       "input": [
-        "pdf",
+        "text",
         "image",
-        "text"
+        "pdf"
       ],
       "output": [
         "text"
@@ -18505,13 +19033,14 @@
   "openrouter/openai/gpt-6.2-sol-pro": {
     "limit": {
       "context": 1050000,
+      "input": 922000,
       "output": 128000
     },
     "modalities": {
       "input": [
-        "pdf",
+        "text",
         "image",
-        "text"
+        "pdf"
       ],
       "output": [
         "text"
@@ -18597,7 +19126,7 @@
   "openrouter/openai/gpt-oss-120b": {
     "limit": {
       "context": 131072,
-      "output": 65536
+      "output": 131072
     },
     "modalities": {
       "input": [
@@ -18625,7 +19154,7 @@
   "openrouter/openai/gpt-oss-20b": {
     "limit": {
       "context": 131072,
-      "output": 117964
+      "output": 65536
     },
     "modalities": {
       "input": [
@@ -18751,24 +19280,6 @@
     "reasoning_options": [],
     "structured_output": true,
     "tool_call": true
-  },
-  "openrouter/openrouter/bodybuilder": {
-    "limit": {
-      "context": 128000,
-      "output": 128000
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Body Builder (beta)",
-    "reasoning": false,
-    "structured_output": false,
-    "tool_call": false
   },
   "openrouter/openrouter/free": {
     "limit": {
@@ -19130,7 +19641,7 @@
   "openrouter/qwen/qwen-2.5-coder-32b-instruct": {
     "limit": {
       "context": 32768,
-      "output": 29491
+      "output": 8192
     },
     "modalities": {
       "input": [
@@ -19166,7 +19677,7 @@
   "openrouter/qwen/qwen2.5-vl-72b-instruct": {
     "limit": {
       "context": 128000,
-      "output": 115200
+      "output": 8192
     },
     "modalities": {
       "input": [
@@ -19208,7 +19719,7 @@
   "openrouter/qwen/qwen3-235b-a22b-2507": {
     "limit": {
       "context": 262144,
-      "output": 117964
+      "output": 16384
     },
     "modalities": {
       "input": [
@@ -19221,25 +19732,6 @@
     "name": "Qwen3 235B A22B Instruct 2507",
     "reasoning": false,
     "structured_output": true,
-    "tool_call": true
-  },
-  "openrouter/qwen/qwen3-235b-a22b-thinking-2507": {
-    "limit": {
-      "context": 128000,
-      "output": 16384
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Qwen3 235B-A22B Thinking 2507",
-    "reasoning": true,
-    "reasoning_options": [],
-    "structured_output": false,
     "tool_call": true
   },
   "openrouter/qwen/qwen3-30b-a3b": {
@@ -19268,7 +19760,7 @@
   "openrouter/qwen/qwen3-30b-a3b-instruct-2507": {
     "limit": {
       "context": 262144,
-      "output": 235929
+      "output": 16384
     },
     "modalities": {
       "input": [
@@ -19327,7 +19819,7 @@
   "openrouter/qwen/qwen3-coder-30b-a3b-instruct": {
     "limit": {
       "context": 262144,
-      "output": 235929
+      "output": 65536
     },
     "modalities": {
       "input": [
@@ -19363,7 +19855,7 @@
   "openrouter/qwen/qwen3-coder-next": {
     "limit": {
       "context": 262144,
-      "output": 235929
+      "output": 65536
     },
     "modalities": {
       "input": [
@@ -19381,7 +19873,7 @@
   "openrouter/qwen/qwen3-next-80b-a3b-instruct": {
     "limit": {
       "context": 262144,
-      "output": 235929
+      "output": 32768
     },
     "modalities": {
       "input": [
@@ -19437,7 +19929,7 @@
   "openrouter/qwen/qwen3-vl-8b-instruct": {
     "limit": {
       "context": 262144,
-      "output": 235929
+      "output": 32768
     },
     "modalities": {
       "input": [
@@ -19481,7 +19973,7 @@
   "openrouter/qwen/qwen3.5-27b": {
     "limit": {
       "context": 262144,
-      "output": 65536
+      "output": 81920
     },
     "modalities": {
       "input": [
@@ -19531,7 +20023,7 @@
   "openrouter/qwen/qwen3.5-397b-a17b": {
     "limit": {
       "context": 262144,
-      "output": 81920
+      "output": 65536
     },
     "modalities": {
       "input": [
@@ -19656,7 +20148,7 @@
   "openrouter/qwen/qwen3.6-27b": {
     "limit": {
       "context": 262144,
-      "output": 81920
+      "output": 65536
     },
     "modalities": {
       "input": [
@@ -19681,7 +20173,7 @@
   "openrouter/qwen/qwen3.6-35b-a3b": {
     "limit": {
       "context": 262144,
-      "output": 235929
+      "output": 65536
     },
     "modalities": {
       "input": [
@@ -19831,7 +20323,7 @@
   },
   "openrouter/qwen/qwen3.8-2.4t-a95b": {
     "limit": {
-      "context": 1048576,
+      "context": 1000000,
       "output": 131072
     },
     "modalities": {
@@ -19860,7 +20352,7 @@
   "openrouter/qwen/qwen3.8-27b": {
     "limit": {
       "context": 1024000,
-      "output": 235929
+      "output": 131072
     },
     "modalities": {
       "input": [
@@ -20009,6 +20501,37 @@
     "structured_output": true,
     "tool_call": true
   },
+  "openrouter/qwen/qwen4-35b-a3b": {
+    "limit": {
+      "context": 1048576,
+      "output": 65536
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image",
+        "video"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Qwen4 35B-A3B",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "none",
+          "low",
+          "high",
+          "xhigh"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
   "openrouter/qwen/qwen4-max": {
     "limit": {
       "context": 1000000,
@@ -20040,7 +20563,37 @@
     "structured_output": true,
     "tool_call": true
   },
-  "openrouter/recursive/flint-v1.0:free": {
+  "openrouter/radixark/daisyrose-27b": {
+    "limit": {
+      "context": 262144,
+      "output": 235929
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "DaisyRose 27B",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "none",
+          "low",
+          "medium",
+          "xhigh"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "openrouter/recursive/flint-v1.1:free": {
     "limit": {
       "context": 262144,
       "output": 235929
@@ -20053,7 +20606,7 @@
         "text"
       ]
     },
-    "name": "Flint (free)",
+    "name": "Flint 1.1 (free)",
     "reasoning": true,
     "reasoning_options": [],
     "structured_output": false,
@@ -20062,7 +20615,7 @@
   "openrouter/reflection/beam-1.0-501b-a23b": {
     "limit": {
       "context": 1048576,
-      "output": 943718
+      "output": 131072
     },
     "modalities": {
       "input": [
@@ -20166,8 +20719,8 @@
   },
   "openrouter/ricursiveai/ripple-65b-preview": {
     "limit": {
-      "context": 1048576,
-      "output": 131072
+      "context": 131072,
+      "output": 117964
     },
     "modalities": {
       "input": [
@@ -20185,7 +20738,7 @@
       }
     ],
     "structured_output": true,
-    "tool_call": true
+    "tool_call": false
   },
   "openrouter/sakana/fugu-max": {
     "limit": {
@@ -20323,24 +20876,6 @@
     "structured_output": true,
     "tool_call": false
   },
-  "openrouter/sao10k/l3.1-euryale-70b": {
-    "limit": {
-      "context": 131072,
-      "output": 16384
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Llama 3.1 Euryale 70B v2.2",
-    "reasoning": false,
-    "structured_output": true,
-    "tool_call": false
-  },
   "openrouter/scaledown/extract": {
     "limit": {
       "context": 1000000,
@@ -20381,11 +20916,59 @@
     "structured_output": false,
     "tool_call": false
   },
+  "openrouter/scaledown/toolcall:free": {
+    "limit": {
+      "context": 1000000,
+      "output": 900000
+    },
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Toolcall (free)",
+    "reasoning": false,
+    "structured_output": false,
+    "tool_call": true
+  },
+  "openrouter/stealth/tinsel-alpha": {
+    "limit": {
+      "context": 1048576,
+      "output": 943718
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image",
+        "video",
+        "pdf",
+        "audio"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Tinsel Alpha",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
   "openrouter/stepfun/step-3.7-flash": {
     "limit": {
-      "context": 262144,
+      "context": 256000,
       "input": 256000,
-      "output": 230400
+      "output": 256000
     },
     "modalities": {
       "input": [
@@ -20412,11 +20995,11 @@
     "structured_output": true,
     "tool_call": true
   },
-  "openrouter/stepfun/step-5-preview": {
+  "openrouter/stepfun/step-5": {
     "limit": {
-      "context": 1000000,
+      "context": 1048576,
       "input": 1000000,
-      "output": 64000
+      "output": 65536
     },
     "modalities": {
       "input": [
@@ -20428,7 +21011,7 @@
         "text"
       ]
     },
-    "name": "Step 5 Preview",
+    "name": "Step 5",
     "reasoning": true,
     "reasoning_options": [
       {
@@ -20436,7 +21019,9 @@
         "values": [
           "low",
           "medium",
-          "high"
+          "high",
+          "xhigh",
+          "max"
         ]
       }
     ],
@@ -20526,38 +21111,10 @@
     "structured_output": true,
     "tool_call": true
   },
-  "openrouter/tencent/hy3-preview": {
-    "limit": {
-      "context": 262144,
-      "output": 235929
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Hy3 preview",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "effort",
-        "values": [
-          "none",
-          "low",
-          "high"
-        ]
-      }
-    ],
-    "structured_output": false,
-    "tool_call": true
-  },
   "openrouter/tencent/hy4": {
     "limit": {
       "context": 1048576,
-      "input": 983010,
+      "input": 983040,
       "output": 65536
     },
     "modalities": {
@@ -20612,6 +21169,7 @@
   "openrouter/tencent/hy4-preview": {
     "limit": {
       "context": 1048576,
+      "input": 983040,
       "output": 64000
     },
     "modalities": {
@@ -20692,9 +21250,12 @@
     "tool_call": false
   },
   "openrouter/thinkingmachines/inkling": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
     "limit": {
-      "context": 524288,
-      "output": 471859
+      "context": 1048576,
+      "output": 524288
     },
     "modalities": {
       "input": [
@@ -20724,10 +21285,48 @@
     "structured_output": false,
     "tool_call": true
   },
-  "openrouter/thinkingmachines/inkling-2-small": {
+  "openrouter/thinkingmachines/inkling-2-mini": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
     "limit": {
       "context": 1048576,
-      "output": 943718
+      "output": 65536
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Inkling 2 Mini",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "none",
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "openrouter/thinkingmachines/inkling-2-small": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 1048576,
+      "output": 262144
     },
     "modalities": {
       "input": [
@@ -20755,38 +21354,10 @@
     "structured_output": true,
     "tool_call": true
   },
-  "openrouter/thinkingmachines/inkling-2-small:free": {
-    "limit": {
-      "context": 1048576,
-      "output": 131072
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Inkling 2 Small (free)",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "effort",
-        "values": [
-          "minimal",
-          "low",
-          "medium",
-          "high",
-          "max"
-        ]
-      }
-    ],
-    "structured_output": false,
-    "tool_call": true
-  },
   "openrouter/thinkingmachines/inkling-small": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
     "limit": {
       "context": 524288,
       "output": 262144
@@ -20819,67 +21390,10 @@
     "structured_output": false,
     "tool_call": true
   },
-  "openrouter/unbiased/pareto-26.10": {
+  "openrouter/tngtech/deepseek-r1t2-chimera": {
     "limit": {
-      "context": 1048576,
-      "output": 131072
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Pareto 26.10",
-    "reasoning": false,
-    "structured_output": false,
-    "tool_call": true
-  },
-  "openrouter/unbiased/pareto-26.10-preview": {
-    "limit": {
-      "context": 1048576,
-      "output": 131072
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Pareto 26.10 Preview",
-    "reasoning": false,
-    "structured_output": false,
-    "tool_call": true
-  },
-  "openrouter/unbiased/pareto-26.9": {
-    "limit": {
-      "context": 262144,
-      "output": 131072
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Pareto 26.9",
-    "reasoning": false,
-    "structured_output": false,
-    "tool_call": true
-  },
-  "openrouter/undi95/remm-slerp-l2-13b": {
-    "limit": {
-      "context": 6144,
-      "output": 5529
+      "context": 131072,
+      "output": 32768
     },
     "modalities": {
       "input": [
@@ -20889,12 +21403,13 @@
         "text"
       ]
     },
-    "name": "ReMM SLERP 13B",
-    "reasoning": false,
+    "name": "DeepSeek R1T2 Chimera",
+    "reasoning": true,
+    "reasoning_options": [],
     "structured_output": true,
     "tool_call": false
   },
-  "openrouter/upstage/solar-mini4": {
+  "openrouter/upstage/solar-mini-4-5": {
     "limit": {
       "context": 524288,
       "output": 131072
@@ -20907,7 +21422,39 @@
         "text"
       ]
     },
-    "name": "Solar Mini 4",
+    "name": "Solar Mini 4.5",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "none",
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "openrouter/upstage/solar-pro-4-contributor": {
+    "limit": {
+      "context": 524288,
+      "output": 131072
+    },
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Solar Pro 4 Contributor",
     "reasoning": true,
     "reasoning_options": [
       {
@@ -21035,7 +21582,7 @@
   "openrouter/x-ai/grok-4.3": {
     "limit": {
       "context": 1000000,
-      "output": 900000
+      "output": 30000
     },
     "modalities": {
       "input": [
@@ -21066,7 +21613,7 @@
   "openrouter/x-ai/grok-4.5": {
     "limit": {
       "context": 500000,
-      "output": 450000
+      "output": 500000
     },
     "modalities": {
       "input": [
@@ -21096,7 +21643,7 @@
   "openrouter/x-ai/grok-4.6": {
     "limit": {
       "context": 500000,
-      "output": 450000
+      "output": 500000
     },
     "modalities": {
       "input": [
@@ -21127,7 +21674,7 @@
   "openrouter/x-ai/grok-4.7": {
     "limit": {
       "context": 500000,
-      "output": 450000
+      "output": 500000
     },
     "modalities": {
       "input": [
@@ -21155,85 +21702,9 @@
     "structured_output": true,
     "tool_call": true
   },
-  "openrouter/x-ai/grok-build-0.1": {
-    "limit": {
-      "context": 256000,
-      "output": 230400
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image",
-        "pdf"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Grok Build 0.1",
-    "reasoning": true,
-    "reasoning_options": [],
-    "structured_output": true,
-    "tool_call": true
-  },
-  "openrouter/xiaomi/mimo-v2.5": {
-    "interleaved": {
-      "field": "reasoning_details"
-    },
-    "limit": {
-      "context": 1000000,
-      "output": 65536
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image",
-        "audio",
-        "video"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "MiMo-V2.5",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "toggle"
-      }
-    ],
-    "structured_output": true,
-    "tool_call": true
-  },
-  "openrouter/xiaomi/mimo-v2.5-pro": {
-    "interleaved": {
-      "field": "reasoning_content"
-    },
-    "limit": {
-      "context": 262144,
-      "output": 235929
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "MiMo-V2.5-Pro",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "toggle"
-      }
-    ],
-    "structured_output": true,
-    "tool_call": true
-  },
   "openrouter/xiaomi/mimo-v2.6-flash": {
     "limit": {
-      "context": 1050000,
+      "context": 1048576,
       "output": 131072
     },
     "modalities": {
@@ -21259,7 +21730,7 @@
   },
   "openrouter/xiaomi/mimo-v2.6-pro": {
     "limit": {
-      "context": 1050000,
+      "context": 1048576,
       "output": 131072
     },
     "modalities": {
@@ -21381,7 +21852,7 @@
   },
   "openrouter/z-ai/glm-4.6": {
     "limit": {
-      "context": 204800,
+      "context": 202752,
       "output": 131072
     },
     "modalities": {
@@ -21432,7 +21903,7 @@
       "field": "reasoning_details"
     },
     "limit": {
-      "context": 204800,
+      "context": 202752,
       "output": 131072
     },
     "modalities": {
@@ -21458,8 +21929,8 @@
       "field": "reasoning_details"
     },
     "limit": {
-      "context": 200000,
-      "output": 117964
+      "context": 131072,
+      "output": 131072
     },
     "modalities": {
       "input": [
@@ -21537,7 +22008,7 @@
     },
     "limit": {
       "context": 204800,
-      "output": 182476
+      "output": 131072
     },
     "modalities": {
       "input": [
@@ -21563,7 +22034,7 @@
     },
     "limit": {
       "context": 1048576,
-      "output": 943718
+      "output": 131072
     },
     "modalities": {
       "input": [
@@ -21591,7 +22062,7 @@
   "openrouter/z-ai/glm-5.3": {
     "limit": {
       "context": 1048576,
-      "output": 943718
+      "output": 131072
     },
     "modalities": {
       "input": [
@@ -21619,7 +22090,7 @@
   "openrouter/z-ai/glm-5.3-flash": {
     "limit": {
       "context": 1048576,
-      "output": 943717
+      "output": 131072
     },
     "modalities": {
       "input": [
@@ -21632,6 +22103,39 @@
       ]
     },
     "name": "GLM-5.3-Flash",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "high",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "openrouter/z-ai/glm-5.3-flash:tee": {
+    "interleaved": {
+      "field": "reasoning_details"
+    },
+    "limit": {
+      "context": 1048576,
+      "output": 131072
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image",
+        "video"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "GLM 5.3 Flash (TEE)",
     "reasoning": true,
     "reasoning_options": [
       {
@@ -21661,7 +22165,7 @@
         "text"
       ]
     },
-    "name": "GLM 5.3 FlashX",
+    "name": "GLM-5.3-FlashX",
     "reasoning": true,
     "reasoning_options": [
       {
@@ -21691,7 +22195,7 @@
         "text"
       ]
     },
-    "name": "GLM 5.3 FlashX Legal",
+    "name": "GLM-5.3-FlashX-Legal",
     "reasoning": true,
     "reasoning_options": [
       {
@@ -21732,6 +22236,36 @@
       }
     ],
     "structured_output": false,
+    "tool_call": true
+  },
+  "openrouter/z-ai/glm-5.4": {
+    "limit": {
+      "context": 1048576,
+      "output": 131072
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image",
+        "video"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "GLM-5.4",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "high",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
     "tool_call": true
   },
   "openrouter/z-ai/glm-5v-turbo": {
@@ -21891,7 +22425,7 @@
   "openrouter/~deepseek/deepseek-flash-latest": {
     "limit": {
       "context": 1048576,
-      "output": 943718
+      "output": 384000
     },
     "modalities": {
       "input": [
@@ -21903,6 +22437,36 @@
       ]
     },
     "name": "DeepSeek Flash Latest",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "none",
+          "low",
+          "high",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "openrouter/~deepseek/deepseek-flash-latest:tee": {
+    "limit": {
+      "context": 1048576,
+      "output": 943718
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "DeepSeek Flash Latest (TEE)",
     "reasoning": true,
     "reasoning_options": [
       {
@@ -21976,6 +22540,38 @@
     "structured_output": true,
     "tool_call": true
   },
+  "openrouter/~google/gemini-carbon-latest": {
+    "limit": {
+      "context": 1048576,
+      "output": 943718
+    },
+    "modalities": {
+      "input": [
+        "audio",
+        "pdf",
+        "image",
+        "text",
+        "video"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Gemini Carbon Latest",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "medium",
+          "high"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
   "openrouter/~google/gemini-flash-latest": {
     "limit": {
       "context": 1048576,
@@ -21994,6 +22590,72 @@
       ]
     },
     "name": "Gemini Flash Latest",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "medium",
+          "high",
+          "xhigh"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "openrouter/~google/gemini-hydrogen-latest": {
+    "limit": {
+      "context": 1048576,
+      "output": 943718
+    },
+    "modalities": {
+      "input": [
+        "audio",
+        "pdf",
+        "image",
+        "text",
+        "video"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Gemini Hydrogen Latest",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "medium",
+          "high",
+          "xhigh"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "openrouter/~google/gemini-neon-latest": {
+    "limit": {
+      "context": 1048576,
+      "output": 65536
+    },
+    "modalities": {
+      "input": [
+        "audio",
+        "pdf",
+        "image",
+        "text",
+        "video"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Gemini Neon Latest",
     "reasoning": true,
     "reasoning_options": [
       {
@@ -22057,6 +22719,37 @@
       ]
     },
     "name": "Kimi Latest",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "none",
+          "low",
+          "high",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "openrouter/~moonshotai/kimi-pro-latest": {
+    "limit": {
+      "context": 1048576,
+      "output": 943718
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image",
+        "video"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Kimi Pro Latest",
     "reasoning": true,
     "reasoning_options": [
       {
@@ -22234,25 +22927,6 @@
     "structured_output": true,
     "tool_call": true
   },
-  "openrouter/~unbiased/pareto-latest": {
-    "limit": {
-      "context": 1048576,
-      "output": 131072
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Pareto Latest",
-    "reasoning": false,
-    "structured_output": false,
-    "tool_call": true
-  },
   "openrouter/~x-ai/grok-latest": {
     "limit": {
       "context": 500000,
@@ -22314,14 +22988,46 @@
     "structured_output": true,
     "tool_call": true
   },
-  "openrouter/~z-ai/glm-latest": {
+  "openrouter/~z-ai/glm-flash-latest:tee": {
     "limit": {
       "context": 1048576,
       "output": 943718
     },
     "modalities": {
       "input": [
+        "text",
+        "image",
+        "video"
+      ],
+      "output": [
         "text"
+      ]
+    },
+    "name": "GLM Flash Latest (TEE)",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "high",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "openrouter/~z-ai/glm-latest": {
+    "limit": {
+      "context": 1048576,
+      "output": 131072
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image",
+        "video"
       ],
       "output": [
         "text"
@@ -22364,62 +23070,6 @@
     "reasoning_options": [],
     "tool_call": true
   },
-  "qwen-token-plan-cn/deepseek-v3.2": {
-    "limit": {
-      "context": 131072,
-      "output": 65536
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "DeepSeek V3.2",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "toggle"
-      }
-    ],
-    "structured_output": true,
-    "tool_call": true
-  },
-  "qwen-token-plan-cn/deepseek-v4-flash": {
-    "interleaved": {
-      "field": "reasoning_content"
-    },
-    "limit": {
-      "context": 1000000,
-      "output": 384000
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "DeepSeek V4 Flash",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "toggle"
-      },
-      {
-        "type": "effort",
-        "values": [
-          "high",
-          "max"
-        ]
-      }
-    ],
-    "structured_output": true,
-    "tool_call": true
-  },
   "qwen-token-plan-cn/deepseek-v4-flash-0731": {
     "interleaved": {
       "field": "reasoning_content"
@@ -22445,6 +23095,7 @@
       {
         "type": "effort",
         "values": [
+          "low",
           "high",
           "max"
         ]
@@ -22511,6 +23162,7 @@
       {
         "type": "effort",
         "values": [
+          "low",
           "high",
           "max"
         ]
@@ -22764,7 +23416,8 @@
     },
     "limit": {
       "context": 262144,
-      "output": 262144
+      "input": 229376,
+      "output": 16384
     },
     "modalities": {
       "input": [
@@ -22997,6 +23650,46 @@
     "structured_output": true,
     "tool_call": true
   },
+  "qwen-token-plan-cn/qwen4-max": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 1000000,
+      "output": 262144
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image",
+        "video",
+        "pdf"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Qwen4 Max",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "none",
+          "low",
+          "high",
+          "xhigh"
+        ]
+      },
+      {
+        "max": 262144,
+        "min": 1,
+        "type": "budget_tokens"
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
   "qwen-token-plan-individual/deepseek-v4-flash-0731": {
     "interleaved": {
       "field": "reasoning_content"
@@ -23022,6 +23715,7 @@
       {
         "type": "effort",
         "values": [
+          "low",
           "high",
           "max"
         ]
@@ -23088,6 +23782,7 @@
       {
         "type": "effort",
         "values": [
+          "low",
           "high",
           "max"
         ]
@@ -23324,62 +24019,6 @@
     "reasoning_options": [],
     "tool_call": true
   },
-  "qwen-token-plan/deepseek-v3.2": {
-    "limit": {
-      "context": 131072,
-      "output": 65536
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "DeepSeek V3.2",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "toggle"
-      }
-    ],
-    "structured_output": true,
-    "tool_call": true
-  },
-  "qwen-token-plan/deepseek-v4-flash": {
-    "interleaved": {
-      "field": "reasoning_content"
-    },
-    "limit": {
-      "context": 1000000,
-      "output": 384000
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "DeepSeek V4 Flash",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "toggle"
-      },
-      {
-        "type": "effort",
-        "values": [
-          "high",
-          "max"
-        ]
-      }
-    ],
-    "structured_output": true,
-    "tool_call": true
-  },
   "qwen-token-plan/deepseek-v4-flash-0731": {
     "interleaved": {
       "field": "reasoning_content"
@@ -23405,6 +24044,7 @@
       {
         "type": "effort",
         "values": [
+          "low",
           "high",
           "max"
         ]
@@ -23471,6 +24111,7 @@
       {
         "type": "effort",
         "values": [
+          "low",
           "high",
           "max"
         ]
@@ -23730,7 +24371,8 @@
     },
     "limit": {
       "context": 262144,
-      "output": 262144
+      "input": 229376,
+      "output": 16384
     },
     "modalities": {
       "input": [
@@ -23963,63 +24605,49 @@
     "structured_output": true,
     "tool_call": true
   },
-  "together/LiquidAI/LFM2-24B-A2B": {
+  "qwen-token-plan/qwen4-max": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
     "limit": {
-      "context": 32768,
-      "output": 32768
+      "context": 1000000,
+      "output": 262144
     },
     "modalities": {
       "input": [
-        "text"
+        "text",
+        "image",
+        "video",
+        "pdf"
       ],
       "output": [
         "text"
       ]
     },
-    "name": "LFM2-24B-A2B",
-    "reasoning": false,
-    "tool_call": false
-  },
-  "together/MiniMaxAI/MiniMax-M2.5": {
-    "limit": {
-      "context": 204800,
-      "output": 131072
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "MiniMax-M2.5",
+    "name": "Qwen4 Max",
     "reasoning": true,
-    "reasoning_options": [],
-    "tool_call": true
-  },
-  "together/MiniMaxAI/MiniMax-M2.7": {
-    "limit": {
-      "context": 196608,
-      "output": 131072
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "MiniMax-M2.7",
-    "reasoning": true,
-    "reasoning_options": [],
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "none",
+          "low",
+          "high",
+          "xhigh"
+        ]
+      },
+      {
+        "max": 262144,
+        "min": 1,
+        "type": "budget_tokens"
+      }
+    ],
     "structured_output": true,
     "tool_call": true
   },
-  "together/MiniMaxAI/MiniMax-M3": {
+  "together/MiniMaxAI/MiniMax-M3.1-Flash": {
     "limit": {
-      "context": 524288,
+      "context": 1048576,
       "output": 524288
     },
     "modalities": {
@@ -24032,106 +24660,21 @@
         "text"
       ]
     },
-    "name": "MiniMax-M3",
+    "name": "MiniMax-M3.1-Flash",
     "reasoning": true,
     "reasoning_options": [
       {
-        "type": "toggle"
+        "type": "effort",
+        "values": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
       }
     ],
     "structured_output": true,
-    "tool_call": true
-  },
-  "together/Qwen/Qwen2.5-7B-Instruct-Turbo": {
-    "limit": {
-      "context": 32768,
-      "output": 32768
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Qwen 2.5 7B Instruct Turbo",
-    "reasoning": false,
-    "structured_output": true,
-    "tool_call": true
-  },
-  "together/Qwen/Qwen3-235B-A22B-Instruct-2507-tput": {
-    "limit": {
-      "context": 262144,
-      "output": 262144
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Qwen3 235B A22B Instruct 2507 FP8",
-    "reasoning": false,
-    "tool_call": true
-  },
-  "together/Qwen/Qwen3-Coder-480B-A35B-Instruct-FP8": {
-    "limit": {
-      "context": 262144,
-      "output": 262144
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Qwen3 Coder 480B A35B Instruct",
-    "reasoning": false,
-    "tool_call": true
-  },
-  "together/Qwen/Qwen3-Coder-Next-FP8": {
-    "limit": {
-      "context": 262144,
-      "output": 262144
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Qwen3 Coder Next FP8",
-    "reasoning": false,
-    "tool_call": true
-  },
-  "together/Qwen/Qwen3.5-397B-A17B": {
-    "limit": {
-      "context": 262144,
-      "output": 130000
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Qwen3.5 397B A17B",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "toggle"
-      }
-    ],
     "tool_call": true
   },
   "together/Qwen/Qwen3.5-9B": {
@@ -24201,27 +24744,9 @@
     "structured_output": true,
     "tool_call": true
   },
-  "together/deepseek-ai/DeepSeek-R1": {
+  "together/Qwen/Qwen3.7-Plus": {
     "limit": {
-      "context": 163839,
-      "output": 163839
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "DeepSeek-R1",
-    "reasoning": true,
-    "reasoning_options": [],
-    "tool_call": false
-  },
-  "together/deepseek-ai/DeepSeek-V3": {
-    "limit": {
-      "context": 131072,
+      "context": 1000000,
       "output": 131072
     },
     "modalities": {
@@ -24232,49 +24757,32 @@
         "text"
       ]
     },
-    "name": "DeepSeek-V3",
-    "reasoning": false,
-    "tool_call": true
-  },
-  "together/deepseek-ai/DeepSeek-V3-1": {
-    "limit": {
-      "context": 131072,
-      "output": 131072
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "DeepSeek V3.1",
+    "name": "Qwen3.7 Plus",
     "reasoning": true,
     "reasoning_options": [
       {
         "type": "toggle"
       }
     ],
+    "structured_output": true,
     "tool_call": true
   },
-  "together/deepseek-ai/DeepSeek-V4-Flash-0731": {
-    "interleaved": {
-      "field": "reasoning_content"
-    },
+  "together/Qwen/Qwen3.8-Flash": {
     "limit": {
-      "context": 1048576,
-      "output": 384000
+      "context": 1000000,
+      "output": 131072
     },
     "modalities": {
       "input": [
-        "text"
+        "text",
+        "image",
+        "video"
       ],
       "output": [
         "text"
       ]
     },
-    "name": "DeepSeek V4 Flash 0731",
+    "name": "Qwen3.8 Flash",
     "reasoning": true,
     "reasoning_options": [
       {
@@ -24283,11 +24791,34 @@
       {
         "type": "effort",
         "values": [
-          "high",
-          "max"
+          "low",
+          "medium",
+          "xhigh"
         ]
       }
     ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "together/Qwen/Qwen4-Max": {
+    "limit": {
+      "context": 1000000,
+      "output": 262144
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image",
+        "video",
+        "pdf"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Qwen4 Max",
+    "reasoning": true,
+    "reasoning_options": [],
     "structured_output": true,
     "tool_call": true
   },
@@ -24357,38 +24888,137 @@
     "structured_output": true,
     "tool_call": true
   },
-  "together/essentialai/Rnj-1-Instruct": {
+  "together/deepseek-ai/DeepSeek-V4.1-Flash-1017": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
     "limit": {
-      "context": 32768,
-      "output": 32768
+      "context": 1048576,
+      "output": 384000
     },
     "modalities": {
       "input": [
-        "text"
+        "text",
+        "image"
       ],
       "output": [
         "text"
       ]
     },
-    "name": "Rnj-1 Instruct",
-    "reasoning": false,
+    "name": "DeepSeek V4.1 Flash 1017",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "none",
+          "low",
+          "high",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
     "tool_call": true
   },
-  "together/meta-llama/Llama-3.3-70B-Instruct-Turbo": {
+  "together/deepseek-ai/DeepSeek-V4.1-Flash-1017-fast": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 1048576,
+      "output": 384000
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "DeepSeek V4.1 Flash 1017 Fast",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "none",
+          "low",
+          "high",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "together/elorian-labs/glimpse-1.0": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 262144,
+      "output": 256000
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image",
+        "video"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Glimpse 1.0",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "none",
+          "low",
+          "medium",
+          "xhigh"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "together/meta-models/Muse-Glimmer-30B": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
     "limit": {
       "context": 131072,
       "output": 131072
     },
     "modalities": {
       "input": [
-        "text"
+        "text",
+        "image"
       ],
       "output": [
         "text"
       ]
     },
-    "name": "Llama 3.3 70B",
-    "reasoning": false,
+    "name": "Muse Glimmer 30B",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "medium",
+          "high",
+          "xhigh"
+        ]
+      }
+    ],
+    "structured_output": true,
     "tool_call": true
   },
   "together/meta-models/Muse-Spark-Open-816B-A42B": {
@@ -24521,29 +25151,6 @@
     "structured_output": true,
     "tool_call": true
   },
-  "together/nvidia/nemotron-3-ultra-550b-a55b": {
-    "limit": {
-      "context": 512300,
-      "output": 512300
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Nemotron 3 Ultra 550B A55B",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "toggle"
-      }
-    ],
-    "structured_output": true,
-    "tool_call": true
-  },
   "together/openai/gpt-oss-120b": {
     "limit": {
       "context": 131072,
@@ -24606,7 +25213,99 @@
     "structured_output": true,
     "tool_call": true
   },
+  "together/ricursive-ai/Ripple-65B-Preview": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 131072,
+      "output": 131072
+    },
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Ripple 65B Preview",
+    "reasoning": true,
+    "reasoning_options": [],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "together/stepfun-ai/Step-5": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 1048576,
+      "input": 1000000,
+      "output": 65536
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Step 5",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
+  "together/tencent/Hy4": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
+    "limit": {
+      "context": 1048576,
+      "input": 983040,
+      "output": 65536
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "name": "Hy4",
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": [
+          "none",
+          "high"
+        ]
+      }
+    ],
+    "structured_output": true,
+    "tool_call": true
+  },
   "together/thinkingmachines/Inkling": {
+    "interleaved": {
+      "field": "reasoning_content"
+    },
     "limit": {
       "context": 524288,
       "output": 131072
@@ -24640,50 +25339,35 @@
     "structured_output": true,
     "tool_call": true
   },
-  "together/zai-org/GLM-5": {
+  "together/thinkingmachines/Inkling-2-Small": {
     "interleaved": {
       "field": "reasoning_content"
     },
     "limit": {
-      "context": 202752,
-      "output": 131072
+      "context": 1048576,
+      "output": 262144
     },
     "modalities": {
       "input": [
-        "text"
+        "text",
+        "image"
       ],
       "output": [
         "text"
       ]
     },
-    "name": "GLM-5",
+    "name": "Inkling 2 Small",
     "reasoning": true,
     "reasoning_options": [
       {
-        "type": "toggle"
-      }
-    ],
-    "structured_output": true,
-    "tool_call": true
-  },
-  "together/zai-org/GLM-5.1": {
-    "limit": {
-      "context": 202752,
-      "output": 131072
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "GLM-5.1",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "toggle"
+        "type": "effort",
+        "values": [
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "max"
+        ]
       }
     ],
     "structured_output": true,
@@ -24983,27 +25667,6 @@
     "structured_output": true,
     "tool_call": true
   },
-  "xai/grok-build-0.1": {
-    "limit": {
-      "context": 256000,
-      "output": 256000
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image",
-        "pdf"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "Grok Build 0.1",
-    "reasoning": true,
-    "reasoning_options": [],
-    "structured_output": true,
-    "tool_call": true
-  },
   "xai/grok-imagine-image": {
     "limit": {
       "context": 16000,
@@ -25077,84 +25740,6 @@
     "name": "Grok Imagine Video 1.5 Lite",
     "reasoning": false,
     "tool_call": false
-  },
-  "xiaomi/mimo-v2.5": {
-    "interleaved": {
-      "field": "reasoning_content"
-    },
-    "limit": {
-      "context": 1048576,
-      "output": 131072
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image",
-        "audio",
-        "video"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "MiMo-V2.5",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "toggle"
-      }
-    ],
-    "tool_call": true
-  },
-  "xiaomi/mimo-v2.5-pro": {
-    "interleaved": {
-      "field": "reasoning_content"
-    },
-    "limit": {
-      "context": 1048576,
-      "output": 131072
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "MiMo-V2.5-Pro",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "toggle"
-      }
-    ],
-    "tool_call": true
-  },
-  "xiaomi/mimo-v2.5-pro-ultraspeed": {
-    "interleaved": {
-      "field": "reasoning_content"
-    },
-    "limit": {
-      "context": 1048576,
-      "output": 131072
-    },
-    "modalities": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "MiMo-V2.5-Pro-UltraSpeed",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "toggle"
-      }
-    ],
-    "tool_call": true
   },
   "xiaomi/mimo-v2.6-flash": {
     "interleaved": {
@@ -25243,33 +25828,6 @@
     "structured_output": true,
     "tool_call": true
   },
-  "zai-coding-cn/glm-4.6v": {
-    "interleaved": {
-      "field": "reasoning_content"
-    },
-    "limit": {
-      "context": 128000,
-      "output": 32768
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image",
-        "video"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "name": "GLM-4.6V",
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "toggle"
-      }
-    ],
-    "tool_call": true
-  },
   "zai-coding-cn/glm-5.3": {
     "interleaved": {
       "field": "reasoning_content"
@@ -25335,7 +25893,7 @@
     "structured_output": true,
     "tool_call": true
   },
-  "zai-coding-cn/glm-5.3-highspeed": {
+  "zai-coding-cn/glm-5.4": {
     "interleaved": {
       "field": "reasoning_content"
     },
@@ -25345,13 +25903,16 @@
     },
     "modalities": {
       "input": [
-        "text"
+        "text",
+        "image",
+        "video",
+        "pdf"
       ],
       "output": [
         "text"
       ]
     },
-    "name": "GLM-5.3 Highspeed",
+    "name": "GLM-5.4",
     "reasoning": true,
     "reasoning_options": [
       {

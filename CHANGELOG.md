@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Refresh the bundled model prices, names and capabilities from models.dev: 132 new models, and models.dev no longer lists 141 old ones.
+
 ## [0.10.8] - 2026-12-04
 
 ### Changed
