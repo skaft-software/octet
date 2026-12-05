@@ -2,13 +2,14 @@
 
 ## [Unreleased]
 
-### Fixed
-
-- Run turns on Pi extension providers such as `pi-claude-code` while Codemode is enabled, instead of failing every turn at the request.
-
 ### Changed
 
 - Refresh the bundled model prices, names and capabilities from models.dev: 132 new models, and models.dev no longer lists 141 old ones.
+
+### Fixed
+
+- Run turns on Pi extension providers such as `pi-claude-code` while Codemode is enabled, instead of failing every turn at the request.
+- Keep using a Pi extension provider model such as Claude Code after `/new`, `/resume` or `/fork`, instead of refusing the next prompt.
 
 ## [0.10.8] - 2026-12-04
 

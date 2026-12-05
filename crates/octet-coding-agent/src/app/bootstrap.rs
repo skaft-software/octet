@@ -8669,6 +8669,38 @@ pub(crate) fn rebuild_app_for_reload_with_timing(
     rebuild_app_with_start_reason(app, None, None, None, None, "reload", timing)
 }
 
+/// Keeps an extension-provider model usable across a session switch.
+///
+/// The switch restarts the provider's extension, which gives every model of that
+/// provider a new endpoint id while its own id stays the same. When the rebuilt
+/// catalog resolves that id to a route with identical facts, bind to it; any
+/// other change, or another extension owning it, keeps the previous route so the
+/// request fence still asks the user to select the model again.
+fn rebind_rebuilt_extension_provider_model(
+    model: Model,
+    catalog: &ModelCatalog,
+    previous_extension: Option<&(String, std::path::PathBuf)>,
+    current_extension: Option<&(String, std::path::PathBuf)>,
+) -> Model {
+    // Only the extension that owned the route may hand it to the rebuilt session.
+    if !model.endpoint.id.0.starts_with("extension-provider-")
+        || previous_extension.is_none()
+        || previous_extension != current_extension
+    {
+        return model;
+    }
+    match catalog.resolve(&model.spec.id) {
+        Ok(current)
+            if current.endpoint.id != model.endpoint.id
+                && current.endpoint.id.0.starts_with("extension-provider-")
+                && super::same_model_facts(&current, &model) =>
+        {
+            current
+        }
+        _ => model,
+    }
+}
+
 fn rebuild_app_with_start_reason(
     mut app: App,
     new_model: Option<Model>,
@@ -8813,6 +8845,7 @@ fn rebuild_app_with_start_reason(
     let mut released_extensions = std::mem::take(&mut app.executable_extensions);
     let runtime_manager = released_extensions.runtime_manager();
     let provider_runtime = released_extensions.provider_runtime();
+    let previous_provider_extension = provider_runtime.projected_extension(&model.spec.id.0);
     if session_start_reason == "reload" && same_session {
         released_extensions.prepare_provider_reload();
     } else {
@@ -8890,6 +8923,23 @@ fn rebuild_app_with_start_reason(
         &mut codex_context_notes,
     )?;
     executable_extensions.synchronize_provider_catalog(&mut catalog, &client);
+    // A new, resumed or forked session starts a new extension generation, so an
+    // extension-provider model keeps its id but gets a new endpoint id. Resolve
+    // the chosen id from the rebuilt catalog, as a fresh start does. A changed
+    // declaration keeps the route fence and the user must select it again.
+    let model = if session_start_reason == "reload" {
+        model
+    } else {
+        let current_extension = executable_extensions
+            .provider_runtime()
+            .projected_extension(&model.spec.id.0);
+        rebind_rebuilt_extension_provider_model(
+            model,
+            &catalog,
+            previous_provider_extension.as_ref(),
+            current_extension.as_ref(),
+        )
+    };
     let resource_paths = super::resource_paths::ResourcePathConsumer::new(
         &config,
         &skills,

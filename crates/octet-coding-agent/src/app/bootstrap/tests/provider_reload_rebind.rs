@@ -418,42 +418,63 @@ async fn provider_reload_repeated_before_prompt_preserves_authorized_continuity(
     app.executable_extensions.shutdown().await;
 }
 
+/// A new, resumed or forked session restarts the provider's extension. The chosen
+/// model id resolves to the rebuilt route, as a fresh start would, so the next
+/// prompt is not refused. The retired reload selection itself never transfers.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn provider_reload_selection_does_not_cross_new_resume_or_fork_sessions() {
-    let mut transferred = Vec::new();
+async fn new_resume_and_fork_sessions_resolve_the_chosen_provider_model_again() {
     for transition in ["new", "resume", "fork", "same-session-resume"] {
         let directory = tempfile::tempdir().unwrap();
         let app = provider_app(directory.path());
         let first = app.model.endpoint.id.clone();
-        let current = app.agent.session().path().to_owned();
-        let selection = match transition {
-            "new" => SessionSelection::CreateNew(app.sessions.new_path("new-provider")),
-            "resume" => {
-                let path = app.sessions.new_path("resume-provider");
-                drop(Session::create(&path).unwrap());
-                SessionSelection::OpenExisting(path)
-            }
-            "fork" => {
-                let destination = app.sessions.new_path("fork-provider");
-                let path = fork_session_into(&app.sessions, &current, destination).unwrap();
-                SessionSelection::Forked(path)
-            }
-            _ => SessionSelection::OpenExisting(current),
-        };
+        let selection = session_selection(&app, transition);
         let mut app = rebuild_app(app, None, None, None, Some(selection)).unwrap();
-        let result = app.synchronize_extension_provider_catalog_for_request();
-        if result.is_ok() {
-            transferred.push(transition);
-        } else {
-            assert_eq!(app.model.endpoint.id, first, "{transition}");
-            assert_eq!(app.agent.model().endpoint.id, first, "{transition}");
-        }
+        assert_ne!(app.model.endpoint.id, first, "{transition}");
+        app.synchronize_extension_provider_catalog_for_request()
+            .unwrap_or_else(|error| panic!("{transition}: {error}"));
+        assert_bound_to_live_route(&app);
         app.executable_extensions.shutdown().await;
     }
-    assert!(
-        transferred.is_empty(),
-        "retired selection transferred on {transferred:?}"
-    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_changed_declaration_keeps_the_route_fence_across_new_resume_and_fork_sessions() {
+    for transition in ["new", "resume", "fork", "same-session-resume"] {
+        let directory = tempfile::tempdir().unwrap();
+        let app = provider_app(directory.path());
+        let first = app.model.endpoint.id.clone();
+        set_variant(directory.path(), "limits");
+        let selection = session_selection(&app, transition);
+        let mut app = rebuild_app(app, None, None, None, Some(selection)).unwrap();
+        let error = app
+            .synchronize_extension_provider_catalog_for_request()
+            .unwrap_err();
+        assert!(
+            error.to_string().contains("route changed"),
+            "{transition}: {error}"
+        );
+        assert_eq!(app.model.endpoint.id, first, "{transition}");
+        assert_eq!(app.agent.model().endpoint.id, first, "{transition}");
+        app.executable_extensions.shutdown().await;
+    }
+}
+
+fn session_selection(app: &App, transition: &str) -> SessionSelection {
+    let current = app.agent.session().path().to_owned();
+    match transition {
+        "new" => SessionSelection::CreateNew(app.sessions.new_path("new-provider")),
+        "resume" => {
+            let path = app.sessions.new_path("resume-provider");
+            drop(Session::create(&path).unwrap());
+            SessionSelection::OpenExisting(path)
+        }
+        "fork" => {
+            let destination = app.sessions.new_path("fork-provider");
+            let path = fork_session_into(&app.sessions, &current, destination).unwrap();
+            SessionSelection::Forked(path)
+        }
+        _ => SessionSelection::OpenExisting(current),
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

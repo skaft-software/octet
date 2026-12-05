@@ -485,6 +485,16 @@ impl Default for ExtensionProviderRuntime {
 }
 
 impl ExtensionProviderRuntime {
+    /// Extension (name, manifest path) whose provider currently projects `model_id`.
+    pub(crate) fn projected_extension(&self, model_id: &str) -> Option<(String, PathBuf)> {
+        self.projection
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .facts
+            .get(model_id)
+            .map(|route| route.extension.clone())
+    }
+
     pub(crate) fn bind_native_provider_catalog(&self, catalog: &ModelCatalog, _client: &AiClient) {
         let projection = self.projection.lock().unwrap_or_else(|p| p.into_inner());
         let models = catalog
