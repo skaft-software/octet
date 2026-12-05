@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Run turns on Pi extension providers such as `pi-claude-code` while Codemode is enabled, instead of failing every turn at the request.
+
 ### Changed
 
 - Refresh the bundled model prices, names and capabilities from models.dev: 132 new models, and models.dev no longer lists 141 old ones.

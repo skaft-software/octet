@@ -181,6 +181,28 @@ test('a none constraint with declared tools is refused before custom stream exec
   assert.equal(value.frames.some(frame => frame.method === 'provider/event'), false);
 });
 
+test('a tool with constrained sampling reaches the custom stream instead of failing the turn', async () => {
+  // Pi's transcript context carries `constrainedSampling` on a tool (shims/pi-1.0.2/ai/transcript.mjs:97); a
+  // provider uses or ignores it. Refusing the request failed every turn while octet-codemode was enabled.
+  let observed;
+  const value = await registered((model, context) => { observed = context; return []; });
+  const input = params(value), sampling = { type: 'grammar', strict: 'prefer' };
+  input.request.tools = [{ name: 'codemode', description: 'run code', parameters: { type: 'object' }, async: false, constrained_sampling: sampling }];
+  assert.deepEqual(await prepareProviderStream(value.runtime, input, value.store), { stream_id: 'stream-1', accepted: true });
+  startProviderStream(value.runtime, 'stream-1');
+  await until(() => observed !== undefined);
+  const declared = JSON.stringify(observed);
+  assert.match(declared, /"name":"codemode"/);
+  assert.match(declared, /"constrainedSampling":\{"type":"grammar","strict":"prefer"\}/);
+});
+
+test('an async tool is still refused because the provider cannot be told it is deferred', async () => {
+  const value = await registered(() => { assert.fail('async tools cannot enter a custom callback'); });
+  const input = params(value);
+  input.request.tools = [{ name: 'later', description: 'deferred', parameters: { type: 'object' }, async: true }];
+  await assert.rejects(prepareProviderStream(value.runtime, input, value.store), /async/);
+});
+
 test('oversized native payload becomes a contiguous terminal error, not an invalid wire frame', async () => {
   const value = await registered(() => (async function* () {
     const partial = {content:[{type:'text',text:''}]};

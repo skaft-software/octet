@@ -385,13 +385,17 @@ export function startProviderRegistration(runtime) {
 function requestContext(request, runtime, entry, model) {
   if ((request.tool_choice !== 'auto' && !(request.tool_choice === 'none' && !request.tools?.length)) || request.stop?.length || request.responses != null || request.output_format?.type !== 'text' || (request.reasoning_mode !== undefined && request.reasoning_mode !== 'standard')) unsupported('provider request', 'tool constraints, stop sequences, Responses replay and structured output are not supported by streamSimple');
   const tools = (request.tools || []).map(tool => {
-    if (tool.async || tool.constrained_sampling != null) unsupported('provider tool', 'async/constrained sampling cannot be dropped');
+    // Pi's Tool has no scheduling field, so an async declaration cannot be passed on.
+    if (tool.async) unsupported('provider tool', 'async tools cannot be dropped');
     // A Pi extension's own tool reaches the package's stream as Pi passes it:
     // the definition the extension registered (JSON round-trip, as Pi's
     // toToolDeclaration), not the host's normalized copy of its schema.
     const own = runtime?.tools?.get(tool.name)?.definition;
     if (own) return { name: tool.name, description: own.description, parameters: JSON.parse(JSON.stringify(own.parameters)) };
-    return { name: tool.name, description: tool.description, parameters: tool.parameters };
+    // Pi's context carries `constrainedSampling` on a tool (shims/pi-1.0.2/ai/transcript.mjs:97) and the
+    // provider uses or ignores it; same pass-through as lib/provider-context.mjs.
+    return { name: tool.name, description: tool.description, parameters: tool.parameters,
+      ...(tool.constrained_sampling == null ? {} : { constrainedSampling: plainJSON(tool.constrained_sampling, 'constrained sampling') }) };
   });
   // Pi's agent hands providers a transcript context (the system prompt and tools
   // ride in a leading system message). Use the pinned pure helper, not an
