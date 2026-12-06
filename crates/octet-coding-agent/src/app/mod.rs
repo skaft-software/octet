@@ -619,6 +619,15 @@ impl PreparedAppSubmission {
     }
 }
 
+/// The provider's display label, or its endpoint id when it has none. Extension
+/// providers have generated endpoint ids that mean nothing to a person. A free
+/// function over two fields, so it can be called while `app.agent` is borrowed.
+pub(crate) fn provider_label<'a>(catalog: &'a ModelCatalog, model: &'a Model) -> &'a str {
+    catalog
+        .endpoint_label(&model.endpoint.id)
+        .unwrap_or(&model.endpoint.id.0)
+}
+
 impl App {
     pub(crate) fn prepare_submission(
         &mut self,

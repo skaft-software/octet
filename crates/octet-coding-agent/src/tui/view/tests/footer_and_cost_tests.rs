@@ -141,6 +141,22 @@ fn footer_provider_badge_fits_without_shortening_the_model_label() {
 }
 
 #[test]
+fn footer_names_the_provider_not_its_generated_endpoint_id() {
+    let catalog = octet_ai::ModelCatalog::builtin().unwrap();
+    let model = catalog
+        .resolve(&octet_ai::ModelId("gpt-6-astra".into()))
+        .unwrap();
+    let mut shell = InteractiveShell::test_shell();
+    shell.set_model_inventory(&catalog);
+    // An extension provider's endpoint id is generated; its label is the name.
+    shell.set_identity("claude-code", &model.spec.id.0, "high");
+    shell.set_model_theme(&model);
+    let footer = plain_footer(&shell, 100, Instant::now());
+    assert!(footer.contains("(claude-code) gpt-6-astra"), "{footer:?}");
+    assert!(!footer.contains("(openai)"), "{footer:?}");
+}
+
+#[test]
 fn default_footer_groups_live_metadata_and_right_aligns_workspace() {
     let mut shell = InteractiveShell::test_shell();
     shell.set_workspace(PathBuf::from("/work/octet"));

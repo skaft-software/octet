@@ -2559,6 +2559,14 @@ pub struct ActiveRunInspection {
 }
 
 impl ActiveRunInspection {
+    /// The provider's display label, falling back to its endpoint id. Extension
+    /// providers have generated endpoint ids that mean nothing to a person.
+    fn provider_label(&self) -> &str {
+        self.catalog
+            .endpoint_label(&self.model.endpoint.id)
+            .unwrap_or(&self.model.endpoint.id.0)
+    }
+
     /// Whether this run's catalog is missing providers the launch deferred.
     ///
     /// Test-only observation of the capture above; the production picker opens
@@ -2840,7 +2848,7 @@ fn settle_active_thinking(
             format!("{label} (queued)")
         };
         shell.set_identity(
-            &inspection.model.endpoint.id.0,
+            inspection.provider_label(),
             &inspection.model.spec.id.0,
             &display,
         );
@@ -4272,7 +4280,7 @@ where
                             let label = reasoning_label(&reasoning);
                             if selected_reasoning == reasoning && announce {
                                 shell.set_identity(
-                                    &inspection.model.endpoint.id.0,
+                                    inspection.provider_label(),
                                     &inspection.model.spec.id.0,
                                     &format!("{label} (queued)"),
                                 );
@@ -4292,7 +4300,7 @@ where
                                 label
                             };
                             shell.set_identity(
-                                &inspection.model.endpoint.id.0,
+                                inspection.provider_label(),
                                 &inspection.model.spec.id.0,
                                 &display,
                             );
@@ -4596,7 +4604,7 @@ where
                                         continue;
                                     }
                                     selected_reasoning = reasoning.clone();
-                                    shell.set_identity(&inspection.model.endpoint.id.0, &inspection.model.spec.id.0,
+                                    shell.set_identity(inspection.provider_label(), &inspection.model.spec.id.0,
                                         &format!("{} (queued)", reasoning_label(&reasoning)));
                                 } else if let Some(surface) = codex_context_surface(&inspection.model) {
                                     open_active_codex_context(shell, &surface);
@@ -4888,7 +4896,7 @@ where
                                         continue;
                                     }
                                     selected_reasoning = reasoning.clone();
-                                    shell.set_identity(&inspection.model.endpoint.id.0, &inspection.model.spec.id.0,
+                                    shell.set_identity(inspection.provider_label(), &inspection.model.spec.id.0,
                                         &format!("{} (queued)", reasoning_label(&reasoning)));
                                     pending_reasoning = Some(reasoning);
                                     pending_reasoning_announce = true;
@@ -4898,7 +4906,7 @@ where
                                 Ok((level, reasoning)) => {
                                     if stage_idle_thinking(pending_actions, level) {
                                         selected_reasoning = reasoning.clone();
-                                        shell.set_identity(&inspection.model.endpoint.id.0, &inspection.model.spec.id.0,
+                                        shell.set_identity(inspection.provider_label(), &inspection.model.spec.id.0,
                                             &format!("{} (queued)", reasoning_label(&reasoning)));
                                         shell.notice(format!("thinking: {} · next turn", reasoning_label(&reasoning)));
                                     } else {
@@ -5070,7 +5078,7 @@ where
                                         pending_reasoning = Some(reasoning.clone());
                                         pending_reasoning_announce = false;
                                     }
-                                    shell.set_identity(&inspection.model.endpoint.id.0, &inspection.model.spec.id.0,
+                                    shell.set_identity(inspection.provider_label(), &inspection.model.spec.id.0,
                                         &format!("{} (queued)", reasoning_label(&reasoning)));
                                 } else {
                                     shell.error("command queue is full; thinking unchanged".into());
@@ -5118,7 +5126,7 @@ where
                                 } else {
                                     format!("{} (queued)", reasoning_label(&selected_reasoning))
                                 };
-                                shell.set_identity(&inspection.model.endpoint.id.0, &inspection.model.spec.id.0, &display);
+                                shell.set_identity(inspection.provider_label(), &inspection.model.spec.id.0, &display);
                                 if model_controls::acknowledge_response_boundary(pending_actions, &reasoning) {
                                     executable_extensions.refresh_host_state(&session, &inspection.model, &reasoning, &inspection.sessions);
                                     shell.set_pending_controls(model_controls::queue_labels(pending_actions));
@@ -14137,7 +14145,7 @@ async fn run_interactive_once(
                             shell.restore_composed(retry_composed);
                             let error = octet_agent::public_error_diagnostic(
                                 &error,
-                                &app.model.endpoint.id.0,
+                                crate::app::provider_label(&app.catalog, &app.model),
                                 &app.model.spec.id.0,
                             );
                             shell.error(format!("prompt was not saved: {error}"));
@@ -14151,7 +14159,7 @@ async fn run_interactive_once(
                     .commit_prompt_context(pending_context_count);
                 prepare_prompt(&mut shell);
                 shell.on_composed_prompt_submitted(&retry_composed);
-                let run_id = shell.begin_run(&app.model.endpoint.id.0);
+                let run_id = shell.begin_run(crate::app::provider_label(&app.catalog, &app.model));
                 // Working from the moment the prompt is accepted, before any
                 // provider event: Pi reports `working` on `agent_start`.
                 shell.herdr_run_started(pane_session_id);

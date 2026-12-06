@@ -322,7 +322,7 @@ async fn run_prompt(
             // prompt recomposes from `app.system` before touching the Agent.
             let reason = octet_agent::public_error_diagnostic(
                 &error,
-                &app.model.endpoint.id.0,
+                crate::app::provider_label(&app.catalog, &app.model),
                 &app.model.spec.id.0,
             );
             let outcome = tracker.fail(run_id, reason.clone()).expect("active run");

@@ -9714,7 +9714,12 @@ impl InteractiveShell {
         let price_display = PriceDisplay::from_pricing(model.spec.pricing.as_ref());
         let mut state = self.state.borrow_mut();
         state.model_display = metadata.name;
-        state.provider = model.spec.endpoint.0.clone();
+        // `set_identity` already stored the provider's display name. Only fall
+        // back to the endpoint id when nothing named it, so a generated id such
+        // as an extension provider's never replaces the name.
+        if state.provider.is_empty() {
+            state.provider = model.spec.endpoint.0.clone();
+        }
         state.price_display = price_display;
         state.prompt_color = Some(prompt_color);
         welcome_card::restart_welcome_animation(&mut state);
