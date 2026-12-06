@@ -196,6 +196,26 @@ test('a tool with constrained sampling reaches the custom stream instead of fail
   assert.match(declared, /"constrainedSampling":\{"type":"grammar","strict":"prefer"\}/);
 });
 
+test('octet-codemode\'s real tool declaration reaches the custom stream', async () => {
+  // The exact shape and grammar text octet-codemode publishes (extensions/octet-codemode/src/extension/boundaries.rs
+  // `negotiated tools`): a grammar-variant table, not a bare flag. The model-facing tool must survive the adapter.
+  const { CODEMODE_SOURCE_GRAMMAR } = await import(pathToFileURL(join(import.meta.dirname, '../../octet-codemode/vendor/pi-codemode/dist/source.js')).href);
+  assert.ok(CODEMODE_SOURCE_GRAMMAR.length > 100, 'the real grammar is read, not a stub');
+  let observed;
+  const value = await registered((model, context) => { observed = context; return []; });
+  const input = params(value);
+  input.request.tools = [{ name: 'codemode', description: 'Run JavaScript that calls the other tools.', async: false,
+    parameters: { type: 'object', properties: { code: { type: 'string', maxLength: 65536 } }, required: ['code'], additionalProperties: false },
+    constrained_sampling: { type: 'grammar', variants: { openai_lark: CODEMODE_SOURCE_GRAMMAR } } }];
+  assert.deepEqual(await prepareProviderStream(value.runtime, input, value.store), { stream_id: 'stream-1', accepted: true });
+  startProviderStream(value.runtime, 'stream-1');
+  await until(() => observed !== undefined);
+  const tool = observed.messages.flatMap(message => message.toolsAdded ?? []).find(candidate => candidate.name === 'codemode');
+  assert.ok(tool, 'the tool reaches the provider callback');
+  assert.equal(tool.constrainedSampling.variants.openai_lark, CODEMODE_SOURCE_GRAMMAR);
+  assert.deepEqual(tool.parameters.required, ['code']);
+});
+
 test('an async tool is still refused because the provider cannot be told it is deferred', async () => {
   const value = await registered(() => { assert.fail('async tools cannot enter a custom callback'); });
   const input = params(value);
