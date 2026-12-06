@@ -356,19 +356,19 @@ async fn a_bulk_late_registration_notice_stays_bounded() {
     assert!(wait_for_extension_provider(&runtime, "bulk", "bulk-model-0").await);
 
     let notices = runtime.synchronize(&mut catalog, &client, &processes);
-    assert_eq!(
-        notices
-            .iter()
-            .filter(|notice| notice.contains("is now live"))
-            .count(),
-        MAX_LIVE_REGISTRATION_NOTICES,
-        "live-registration notices must stay bounded: {notices:?}"
+    // A dozen models from one provider are one line, with no raw model ids.
+    let summaries = notices
+        .iter()
+        .filter(|notice| notice.contains("available for the next request"))
+        .collect::<Vec<_>>();
+    assert_eq!(summaries.len(), 1, "one line per provider: {notices:?}");
+    assert!(
+        summaries[0].contains("12 models"),
+        "the line counts the models: {notices:?}"
     );
     assert!(
-        notices.iter().any(
-            |notice| notice.contains("more model(s) registered while this session was running")
-        ),
-        "the overflow must be summarized: {notices:?}"
+        !notices.iter().any(|notice| notice.contains("bulk-model-")),
+        "raw model ids stay out of the notice: {notices:?}"
     );
     assert!(catalog
         .resolve(&ModelId("bulk/bulk-model-11".into()))

@@ -184,9 +184,6 @@ const LIFECYCLE_NOTIFY_DEADLINE: Duration = Duration::from_millis(250);
 /// batch (including zero providers); this remains a bounded fail-closed wait
 /// for older extensions that do not negotiate the additive notification.
 const PROVIDER_REGISTRATION_BARRIER: Duration = Duration::from_millis(500);
-/// Upper bound on live-registration notices emitted by one catalog
-/// synchronization, so a late bulk registration cannot flood the transcript.
-const MAX_LIVE_REGISTRATION_NOTICES: usize = 8;
 /// Total per-extension deadline for the typed post-mutation hook. A timeout
 /// drops only that extension's rescan request after the host mutation settled.
 const POST_MUTATION_RPC_DEADLINE: Duration = Duration::from_millis(250);

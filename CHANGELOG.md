@@ -8,6 +8,7 @@
 
 ### Changed
 
+- Report models an extension provider adds while a session runs as one line per provider, such as "claude-code: 14 models available", not one per model.
 - Refresh the bundled model prices, names and capabilities from models.dev: 132 new models, and models.dev no longer lists 141 old ones.
 
 ### Fixed

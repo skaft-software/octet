@@ -932,7 +932,7 @@ impl ExtensionProviderRuntime {
                     process.provider_stream_transport(route.clone()),
                 );
                 if live_change && !previously_projected.contains(&model_id.0) {
-                    newly_live.push(model_id.0.clone());
+                    newly_live.push((entry.provider.label.clone(), model_id.0.clone()));
                 }
                 let descriptor = process.descriptor();
                 projection.facts.insert(
@@ -953,19 +953,26 @@ impl ExtensionProviderRuntime {
         projection.revision = Some(revision);
         projection.desired = desired;
         projection.problems = diagnostics.clone();
-        let mut details = Vec::new();
-        for (index, model) in newly_live.iter().enumerate() {
-            if index == MAX_LIVE_REGISTRATION_NOTICES {
-                details.push(format!(
-                    "extension provider: {} more model(s) registered while this session was running",
-                    newly_live.len().saturating_sub(MAX_LIVE_REGISTRATION_NOTICES)
-                ));
-                break;
+        // One line per provider: a bulk registration (a provider that lists a
+        // dozen models) must not print a dozen lines of raw model ids. A single
+        // new model is still named.
+        let mut summary: Vec<(String, Vec<String>)> = Vec::new();
+        for (label, model) in newly_live {
+            match summary.iter_mut().find(|(known, _)| *known == label) {
+                Some((_, models)) => models.push(model),
+                None => summary.push((label, vec![model])),
             }
-            details.push(format!(
-                "extension provider model {model:?} is now live; it is available for the next request"
-            ));
         }
+        let details = summary
+            .into_iter()
+            .map(|(label, models)| match models.as_slice() {
+                [model] => format!("{label}: model {model:?} available for the next request"),
+                _ => format!(
+                    "{label}: {} models available for the next request",
+                    models.len()
+                ),
+            })
+            .collect();
         ProviderCatalogReport {
             checked: true,
             problems: diagnostics,
