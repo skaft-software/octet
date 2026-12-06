@@ -164,6 +164,17 @@ tools = ["probe_{name}"]
         .clone();
     for process in [&alpha, &beta] {
         assert!(process.negotiated_features().contains("event_bus"));
+        // The host binds each peer to the bus with a lifecycle notification
+        // after startup. A raw bus call sent before it carries an empty binding
+        // and is rejected, so wait for the binding like the other tests do.
+        let state = probe(process, "sdk/state", json!({"revision": 1})).await;
+        assert!(
+            state["binding_revision"]
+                .as_u64()
+                .is_some_and(|revision| revision >= 1),
+            "{} was never bound to the bus: {state}",
+            process.descriptor().manifest.name
+        );
     }
     for (process, method, params) in [
         (
@@ -187,7 +198,11 @@ tools = ["probe_{name}"]
             )
             .await
             .unwrap();
-        assert!(output.structured_content.unwrap().get("result").is_some());
+        let reply = output.structured_content.unwrap();
+        assert!(
+            reply.get("result").is_some(),
+            "{method} from {name} did not return a result: {reply}"
+        );
     }
     let output = beta
         .call_tool(
