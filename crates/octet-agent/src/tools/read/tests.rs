@@ -856,3 +856,17 @@ async fn local_video_read_preserves_original_bytes_after_source_removal() {
     assert!(output.text.contains("read=video"));
     assert!(!output.text.contains("AAAA"));
 }
+
+#[test]
+fn default_line_limit_is_500_unless_a_positive_override_is_set() {
+    assert_eq!(default_line_limit(None), 500);
+    assert_eq!(default_line_limit(Some("2000")), 2000);
+    assert_eq!(default_line_limit(Some(" 2000 ")), 2000);
+    for ignored in ["", "0", "-1", "lots", "1e3"] {
+        assert_eq!(
+            default_line_limit(Some(ignored)),
+            500,
+            "override {ignored:?}"
+        );
+    }
+}

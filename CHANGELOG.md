@@ -4,6 +4,7 @@
 
 ### Added
 
+- Set how many lines `read` returns by default with `OCTET_READ_DEFAULT_LIMIT`.
 - Keep why a Pi extension provider turn failed in a private `provider-errors.log` beside the adapter cache, so a failed Claude Code turn can be diagnosed.
 
 ### Changed

@@ -23,6 +23,19 @@ use crate::tools::{
 const MAX_LINE_CHARS: usize = 2000;
 /// Default number of lines returned when `limit` is omitted.
 const DEFAULT_LIMIT: usize = 500;
+const DEFAULT_LIMIT_ENV: &str = "OCTET_READ_DEFAULT_LIMIT";
+
+fn default_line_limit(override_value: Option<&str>) -> usize {
+    override_value
+        .and_then(|value| value.trim().parse::<usize>().ok())
+        .filter(|&limit| limit > 0)
+        .unwrap_or(DEFAULT_LIMIT)
+}
+
+fn configured_line_limit() -> usize {
+    static LIMIT: OnceLock<usize> = OnceLock::new();
+    *LIMIT.get_or_init(|| default_line_limit(std::env::var(DEFAULT_LIMIT_ENV).ok().as_deref()))
+}
 /// Conservative inline-image cap shared across supported provider paths.
 const MAX_IMAGE_BYTES: usize = 5 * 1024 * 1024;
 /// Local cap on raw inline-audio bytes, not a provider request allowance.
@@ -122,7 +135,7 @@ impl Tool for ReadTool {
                     "limit": {
                         "type": "integer",
                         "minimum": 1,
-                        "description": "Maximum lines to return (default 500)."
+                        "description": format!("Maximum lines to return (default {}).", configured_line_limit())
                     }
                 },
                 "required": ["path"],
@@ -1060,7 +1073,7 @@ fn text_output(
     let hash = content_hash(bytes);
     let text = String::from_utf8_lossy(bytes);
     let offset = args.offset.unwrap_or(1).max(1);
-    let limit = args.limit.unwrap_or(DEFAULT_LIMIT).max(1);
+    let limit = args.limit.unwrap_or_else(configured_line_limit).max(1);
 
     // Reserve some budget for the header/footer lines. Count and render in one
     // pass so newline-dense files do not allocate one fat reference per line.

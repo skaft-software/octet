@@ -108,6 +108,7 @@ baseline. Executable sampling is separate from these resource-tree limits.
 | `OCTET_MAX_TURNS` | Turn limit. |
 | `OCTET_COMPACTION_MODE`, `OCTET_COMPACTION_THRESHOLD_FRACTION`, `OCTET_COMPACTION_MAX_ACTIVE_TOKENS` | Compaction. |
 | `OCTET_SHELL_PATH`, `OCTET_BASH_TIMEOUT_SECS`, `OCTET_MAX_OUTPUT_BYTES` | Shell and command limits. |
+| `OCTET_READ_DEFAULT_LIMIT` | Lines `read` returns when the model gives no `limit`. Defaults to 500; `OCTET_MAX_OUTPUT_BYTES` still caps each read. |
 | `OCTET_OFFLINE` | Skip optional discovery and the background models.dev metadata refresh. Not network isolation. |
 | `OCTET_TELEMETRY` | Telemetry path. |
 | `OCTET_ALLOW_*` | The capability switches. `OCTET_ALLOW_REMOTE_READ=true` allows remote media reads unless offline. |
