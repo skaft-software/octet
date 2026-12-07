@@ -183,6 +183,7 @@ octet --resume [SESSION_ID]
 octet --fork [ID|PATH]
 octet --session FILE.jsonl
 octet --session-dir PATH
+octet --no-session  # also with -p, --mode json or --mode rpc
 
 octet sessions list [--query TEXT]
 octet sessions inspect ID
@@ -205,6 +206,8 @@ file: the first run creates it there (and any missing parent directories) and
 later runs resume it, outside the workspace store. A Pi v3 session file is never
 modified: each launch imports it as a new session in this workspace (as `octet
 sessions import` does) and resumes that copy.
+`--no-session` keeps the conversation out of the session store in any frontend,
+including the TUI: octet records only accounting and discards the transcript on exit.
 
 `list` and `inspect` are read-only. `delete` moves to a recoverable trash.
 `repair` backs up first, then removes only a torn final append. `export` redacts

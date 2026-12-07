@@ -913,22 +913,11 @@ fn no_session_discards_the_transcript_but_keeps_durable_accounting() {
     );
 }
 
-/// 5.4 — `--no-session` is refused where it cannot be honoured, and a run that
-/// never started records no accounting.
+/// 5.4 — `--no-session` cannot name a session, and a run that never started
+/// records no accounting.
 #[test]
-fn no_session_fails_closed_for_an_interactive_frontend_and_records_nothing() {
+fn no_session_cannot_name_a_session_and_records_nothing() {
     let fixture = Fixture::new(None);
-    let interactive = fixture.run(&["--no-session"]);
-    assert!(
-        !interactive.status.success(),
-        "a TUI run cannot be ephemeral"
-    );
-    let stderr = stderr_of(&interactive);
-    assert!(
-        stderr.contains("--no-session requires a headless frontend"),
-        "diagnostic: {stderr}"
-    );
-
     let named = fixture.run(&["--no-session", "--print", "--name", "ephemeral", "hello"]);
     assert!(
         !named.status.success(),
@@ -946,6 +935,27 @@ fn no_session_fails_closed_for_an_interactive_frontend_and_records_nothing() {
         stdout_of(&accounting).contains("No ephemeral runs recorded"),
         "nothing was recorded: {}",
         stdout_of(&accounting)
+    );
+}
+
+/// A terminal frontend accepts `--no-session` and keeps its transcript out of
+/// the session list, as Pi does (pi-coding-agent 1.5.2 dist/main.js:331-332).
+#[test]
+fn no_session_is_accepted_by_the_terminal_frontend_and_lists_no_session() {
+    let api = LoopbackApi::start();
+    let fixture = Fixture::new(Some(&api.url));
+    let run = fixture.run(&["--no-session", "--model", "custom/probe"]);
+    let stderr = stderr_of(&run);
+    assert!(
+        !stderr.contains("requires a headless frontend"),
+        "the terminal frontend refused --no-session: {stderr}"
+    );
+    let sessions = fixture.run(&["sessions", "list"]);
+    assert_success(&sessions);
+    assert!(
+        stdout_of(&sessions).contains("No matching sessions"),
+        "an ephemeral terminal run is not listed: {}",
+        stdout_of(&sessions)
     );
 }
 

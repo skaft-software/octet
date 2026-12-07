@@ -16,6 +16,7 @@
 
 ### Fixed
 
+- Run the TUI with `--no-session`, as Pi does: the transcript is discarded on exit and only accounting is kept.
 - Print only the final answer with `-p`, as Pi does, instead of the text of every tool turn.
 - Run turns on Pi extension providers such as `pi-claude-code` while Codemode is enabled, instead of failing every turn at the request.
 - Show a Pi extension provider's name, such as `claude-code`, in the status bar and failed-turn messages instead of its generated `extension-provider-…` id.

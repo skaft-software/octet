@@ -8,7 +8,7 @@ use octet_ai::{Media, Modality, ModelId};
 
 use super::Cli;
 use crate::codex_context::{CodexContextOverride, CODEX_CONTEXT_OVERRIDE_MIN_TOKENS};
-use crate::config::{Config, Mode, ResumeSelector};
+use crate::config::{Config, ResumeSelector};
 use crate::session_store::SessionStore;
 
 const MAX_INPUT_BYTES: u64 = 20 * 1024 * 1024;
@@ -29,7 +29,7 @@ pub struct ParityOptions {
     /// Set the selected session's display name (must not be empty).
     #[arg(long, short = 'n', value_name = "NAME")]
     pub name: Option<String>,
-    /// Discard the headless transcript after persisting accounting-only usage.
+    /// Discard the transcript after persisting accounting-only usage.
     #[arg(long, conflicts_with_all = ["continue_", "resume_picker", "resume", "fork", "session_id", "session"])]
     pub no_session: bool,
     /// Comma-separated model patterns (`provider/*`, `sonnet:high`) that scope
@@ -135,29 +135,6 @@ impl ParityOptions {
         Ok(())
     }
 
-    /// `--no-session` is headless-only, and the frontend must be chosen
-    /// explicitly.
-    ///
-    /// A bare `octet --no-session` in a terminal would be interactive, and piped
-    /// stdin promotes a bare invocation to print mode (`prepare_input`), so the
-    /// requirement is checked against the flags the operator actually typed
-    /// before stdin is consumed. The ephemeral transcript lives in a temporary
-    /// store whose lifetime is one non-interactive run.
-    pub fn require_headless_frontend(&self, cli: &Cli) -> anyhow::Result<()> {
-        if !self.no_session {
-            return Ok(());
-        }
-        let explicit_mode_is_headless = cli.mode.as_deref().is_some_and(|mode| {
-            mode.eq_ignore_ascii_case("json") || mode.eq_ignore_ascii_case("rpc")
-        });
-        if !cli.print && !explicit_mode_is_headless {
-            anyhow::bail!(
-                "--no-session requires a headless frontend (--print, --mode json, or --mode rpc)"
-            );
-        }
-        Ok(())
-    }
-
     pub fn select_session(&self, config: &mut Config) -> anyhow::Result<()> {
         if self.no_session {
             return self.begin_ephemeral(config);
@@ -217,11 +194,6 @@ impl ParityOptions {
     /// The real session directory is captured so the post-run hook can append an
     /// accounting-only record there and then discard the temporary transcript.
     fn begin_ephemeral(&self, config: &mut Config) -> anyhow::Result<()> {
-        if matches!(config.mode, Mode::Interactive) {
-            anyhow::bail!(
-                "--no-session requires a headless frontend (--print, --mode json, or --mode rpc)"
-            );
-        }
         let accounting_session_dir = config.session_dir.clone();
         let nonce = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
