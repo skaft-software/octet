@@ -1079,3 +1079,12 @@ fn session_cache_writes_include_one_hour_subset_once() {
         );
     }
 }
+
+#[test]
+fn quit_is_a_builtin_alias_for_exit() {
+    assert_eq!(parse("/quit"), Command::Exit);
+    assert!(slash_commands()
+        .iter()
+        .any(|command| command.name == "quit"));
+    assert!(matches!(parse("/quit now"), Command::Unknown(_)));
+}

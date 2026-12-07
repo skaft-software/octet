@@ -471,6 +471,8 @@ const SLASH_COMMANDS: &[SlashCommandSuggestion] = &[
         "inspect or manage Pi compatibility and reviewed setup",
         true
     ),
+    // Pi lists /quit as a built-in (pi-coding-agent 1.5.2 dist/core/slash-commands.js:26).
+    slash!("quit", "/quit", "quit octet", false),
     slash!("exit", "/exit", "exit octet", false),
 ];
 
@@ -1093,7 +1095,7 @@ pub fn parse(input: &str) -> Command {
         "update" if argument.is_none() => Command::Update,
         "changelog" if argument.is_none() => Command::Changelog,
         "share" if argument.is_none() => Command::Share,
-        "exit" if argument.is_none() => Command::Exit,
+        "exit" | "quit" if argument.is_none() => Command::Exit,
         "debug" if argument.is_none() => Command::Debug,
         _ => Command::Unknown(input.to_owned()),
     }

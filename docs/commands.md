@@ -69,6 +69,7 @@ control](design/octet-agent.md#commit-and-cancellation-invariants).
 | `/scoped-models [all\|clear\|enable\|disable\|toggle\|move]` | Manage the ordered model-cycling scope. Changes apply to Ctrl+P at once and persist as an exact ordered pattern list (`models` in the user config). `move <id> <up\|down\|top\|bottom>` reorders it. |
 | `/help [command]` | Help for a command. |
 | `/exit` | Exit octet. |
+| `/quit` | Exit octet, as `/exit` does. |
 
 Type `/log…` or `/setu…` to see both `/login` and `/setup` in the suggestions,
 then pick one with Up and Down. Tab inserts the highlighted name without running
