@@ -22,7 +22,8 @@ use crate::tools::{
 /// Display cap for a single line.
 const MAX_LINE_CHARS: usize = 2000;
 /// Default number of lines returned when `limit` is omitted.
-const DEFAULT_LIMIT: usize = 500;
+// Pi's read default (pi-coding-agent 1.5.2 dist/core/tools/truncate.js:10, DEFAULT_MAX_LINES).
+const DEFAULT_LIMIT: usize = 2000;
 const DEFAULT_LIMIT_ENV: &str = "OCTET_READ_DEFAULT_LIMIT";
 
 fn default_line_limit(override_value: Option<&str>) -> usize {
