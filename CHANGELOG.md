@@ -15,6 +15,7 @@
 
 ### Fixed
 
+- Print only the final answer with `-p`, as Pi does, instead of the text of every tool turn.
 - Run turns on Pi extension providers such as `pi-claude-code` while Codemode is enabled, instead of failing every turn at the request.
 - Show a Pi extension provider's name, such as `claude-code`, in the status bar and failed-turn messages instead of its generated `extension-provider-…` id.
 - Keep using a Pi extension provider model such as Claude Code after `/new`, `/resume` or `/fork`, instead of refusing the next prompt.

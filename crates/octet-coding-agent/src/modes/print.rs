@@ -32,6 +32,20 @@ pub fn classify_finish(outcome: HostRunOutcome) -> anyhow::Result<()> {
     }
 }
 
+fn write_final_answer(answer: &str) -> anyhow::Result<()> {
+    if answer.is_empty() {
+        return Ok(());
+    }
+    let terminal = std::io::stdout().is_terminal();
+    let mut output = std::io::stdout().lock();
+    write!(output, "{}", terminal_safe_output(answer, terminal))?;
+    if !answer.ends_with('\n') {
+        writeln!(output)?;
+    }
+    output.flush()?;
+    Ok(())
+}
+
 fn terminal_safe_output(text: &str, terminal: bool) -> std::borrow::Cow<'_, str> {
     if terminal {
         sexy_tui_rs::sanitize_text(text, sexy_tui_rs::SanitizeOptions::default())
@@ -74,12 +88,17 @@ pub(crate) async fn run_invocation(
     if json {
         JsonEventStream::header(&app)?;
     }
+    // Pi prints the last assistant message once, after every prompt has run
+    // (pi-coding-agent 1.5.2 dist/modes/print-mode.js:114-137).
     let result = async {
-        run_prompt(&mut app, prompt, media, json).await?;
+        let mut answer = run_prompt(&mut app, prompt, media, json).await?;
         for prompt in remaining {
-            run_prompt(&mut app, prompt, Vec::new(), json).await?;
+            let next = run_prompt(&mut app, prompt, Vec::new(), json).await?;
+            if !next.is_empty() {
+                answer = next;
+            }
         }
-        Ok(())
+        write_final_answer(&answer)
     }
     .await;
     app.executable_extensions.shutdown().await;
@@ -104,12 +123,12 @@ async fn run_prompt(
     prompt: String,
     media: Vec<Media>,
     json: bool,
-) -> anyhow::Result<()> {
+) -> anyhow::Result<String> {
     app.refresh_resource_paths_headless().await?;
     if app.config.prompt_template.is_none() {
         crate::commands::reject_tui_changelog(&prompt)?;
         if crate::commands::handle_cache_warming_input(app, &prompt)? {
-            return Ok(());
+            return Ok(String::new());
         }
     }
     app.executable_extensions.refresh_host_state(
@@ -132,7 +151,7 @@ async fn run_prompt(
         )
         .await?
     else {
-        return Ok(());
+        return Ok(String::new());
     };
     let prompt = input.text;
     let media = input.images.unwrap_or_default();
@@ -214,9 +233,8 @@ async fn run_prompt(
     app.executable_extensions
         .commit_prompt_context(pending_context_count);
     let control = run.control();
-    let stdout_is_terminal = std::io::stdout().is_terminal();
-    let mut output = std::io::stdout();
     let mut pending_output = String::new();
+    let mut final_output = String::new();
     let mut limit_reached = false;
     let mut last_run_cost = 0u64;
     let mut response_text = String::new();
@@ -348,13 +366,7 @@ async fn run_prompt(
             } => {
                 response_text.clear();
                 response_text.push_str(&crate::extensions::assistant_text(&message));
-                write!(
-                    output,
-                    "{}",
-                    terminal_safe_output(&pending_output, stdout_is_terminal)
-                )?;
-                output.flush()?;
-                pending_output.clear();
+                final_output = std::mem::take(&mut pending_output);
                 let turn_cost = run_cost_microdollars.saturating_sub(last_run_cost);
                 if app
                     .config
@@ -413,10 +425,8 @@ async fn run_prompt(
         )
         .await;
         octet_agent::extension_process::force_kill_registered_process_groups();
-        output.flush()?;
-        return Ok(());
+        return Ok(final_output);
     }
-    output.flush()?;
     // A tool error is model-visible and may be recovered by a later turn; the
     // final run outcome, not an intermediate attempt, determines exit status.
     if limit_reached {
@@ -427,7 +437,7 @@ async fn run_prompt(
             )
         ))
     } else {
-        classify_finish(outcome)
+        classify_finish(outcome).map(|()| final_output)
     }
 }
 
