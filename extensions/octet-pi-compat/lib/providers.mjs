@@ -504,6 +504,18 @@ export function cancelProviderStream(runtime, id, owner) {
   for (const [key, job] of state.jobs) if ((id === undefined || id === key) && (owner === undefined || job.store.state === owner)) job.controller.abort();
   if (id === undefined && owner === undefined) for (const entry of state.desired.values()) abortProviderEntry(entry);
 }
+// The host shows only provider and stage, so say once per provider where the
+// redacted reason went. The notice carries the path, never the provider's text.
+function pointToProviderErrorLog(runtime, name, path) {
+  const state = providers(runtime);
+  state.errorLogPointed ??= new Set();
+  if (!path || state.errorLogPointed.has(name) || runtime.stopping || runtime.transport.closed) return;
+  state.errorLogPointed.add(name);
+  const source = runtime.features?.has('notification_source_v1') ? 'Pi extensions' : undefined;
+  runtime.transport.notify('notification', {
+    level: 'warning', message: `${name} ended a turn with an error. The provider's reason is in ${path}`, ...(source ? { source } : {}),
+  }).catch(() => {});
+}
 export function startProviderStream(runtime, id) {
   const state = providers(runtime), job = state.jobs.get(id); if (!job) return;
   const emit = (kind, payload) => {
@@ -555,7 +567,8 @@ export function startProviderStream(runtime, id) {
         const event = next.value;
         if (event.partial?.content?.some(rejectsOpaque)) unsupported('provider opaque replay signatures');
         if (event.type === 'error') {
-          recordProviderError(job.entry.name, event.error?.errorMessage ?? event.error?.message);
+          const logged = recordProviderError(job.entry.name, event.error?.errorMessage ?? event.error?.message);
+          pointToProviderErrorLog(runtime, job.entry.name, logged);
           throw rpcError(-32002, 'custom provider returned an error');
         }
         if (event.type === 'start') {

@@ -6,7 +6,7 @@
 
 - Quit with `/quit`, as in Pi, as well as `/exit`.
 - Set how many lines `read` returns by default with `OCTET_READ_DEFAULT_LIMIT`.
-- Keep why a Pi extension provider turn failed in a private `provider-errors.log` beside the adapter cache, so a failed Claude Code turn can be diagnosed.
+- Keep why a Pi extension provider turn failed in a private `provider-errors.log`, and give its path when a provider first fails.
 
 ### Changed
 

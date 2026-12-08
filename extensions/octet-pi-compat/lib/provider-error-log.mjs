@@ -19,11 +19,12 @@ export function redactProviderError(value) {
     .replace(/\s+/g, ' ').trim().slice(0, messageChars);
 }
 
+// Returns the log path when a line was written, so the caller can point to it.
 export function recordProviderError(provider, message) {
   try {
     const directory = startupCacheDirectory();
     const text = redactProviderError(message);
-    if (!directory || !text) return;
+    if (!directory || !text) return undefined;
     const path = join(directory, providerErrorLogName);
     appendFileSync(path, `${new Date().toISOString()} ${redactProviderError(String(provider)).slice(0, 80)} ${text}\n`, { mode: 0o600 });
     if (statSync(path).size > limitBytes) {
@@ -31,7 +32,9 @@ export function recordProviderError(provider, message) {
       const tail = readFileSync(path).subarray(-keepBytes).toString('utf8');
       writeFileSync(path, tail.slice(tail.indexOf('\n') + 1), { mode: 0o600 });
     }
+    return path;
   } catch {
     // Diagnostics only.
+    return undefined;
   }
 }

@@ -244,6 +244,30 @@ test('a provider error is kept in a private local log, redacted, while the host 
   }
 });
 
+test('the first provider error tells the user where the reason was logged, once per provider', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'octet-provider-error-hint-')), previous = process.env.OCTET_PI_COMPAT_CACHE;
+  process.env.OCTET_PI_COMPAT_CACHE = directory;
+  try {
+    const value = await registered(() => (async function* () {
+      yield { type: 'error', reason: 'error', error: { errorMessage: 'secret upstream detail sk-live-0123456789abcdef0123' } };
+    })());
+    for (const id of ['stream-1', 'stream-2']) {
+      await prepareProviderStream(value.runtime, params(value, id), value.store);
+      startProviderStream(value.runtime, id);
+      await until(() => value.frames.some(frame => frame.params?.stream_id === id && frame.params.kind === 'error'));
+    }
+    const notices = value.frames.filter(frame => frame.method === 'notification');
+    assert.equal(notices.length, 1);
+    assert.equal(notices[0].params.level, 'warning');
+    assert.ok(notices[0].params.message.includes(join(directory, 'provider-errors.log')));
+    assert.match(notices[0].params.message, /pi-local-provider/);
+    assert.doesNotMatch(notices[0].params.message, /secret upstream detail|sk-live/);
+  } finally {
+    if (previous === undefined) delete process.env.OCTET_PI_COMPAT_CACHE; else process.env.OCTET_PI_COMPAT_CACHE = previous;
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test('oversized native payload becomes a contiguous terminal error, not an invalid wire frame', async () => {
   const value = await registered(() => (async function* () {
     const partial = {content:[{type:'text',text:''}]};
