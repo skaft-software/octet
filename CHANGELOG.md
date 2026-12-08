@@ -19,7 +19,7 @@
 - Run the TUI with `--no-session`, as Pi does: the transcript is discarded on exit and only accounting is kept.
 - Print only the final answer with `-p`, as Pi does, instead of the text of every tool turn.
 - Run turns on Pi extension providers such as `pi-claude-code` while Codemode is enabled, instead of failing every turn at the request.
-- Show a Pi extension provider's name, such as `claude-code`, in the status bar and failed-turn messages instead of its generated `extension-provider-…` id.
+- Name Pi extension provider models as Pi does, such as `claude-code/claude-opus-4-5`, in the status bar, startup note and failed turns, not by generated ids.
 - Keep using a Pi extension provider model such as Claude Code after `/new`, `/resume` or `/fork`, instead of refusing the next prompt.
 
 ## [0.10.8] - 2026-12-04

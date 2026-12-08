@@ -245,7 +245,10 @@ async fn run_prompt(
     };
     present_prompt(output, theme, &display_prompt, presentation)?;
     let run_id = tracker
-        .begin_for_model(&app.model.endpoint.id.0, &app.model.spec.id.0)
+        .begin_for_model(
+            crate::app::provider_label(&app.catalog, &app.model),
+            crate::app::model_reference(&app.catalog, &app.model),
+        )
         .expect("fresh tracker cannot have an active run");
 
     if let Some(limit) = app.config.max_cost_microdollars {
@@ -323,7 +326,7 @@ async fn run_prompt(
             let reason = octet_agent::public_error_diagnostic(
                 &error,
                 crate::app::provider_label(&app.catalog, &app.model),
-                &app.model.spec.id.0,
+                crate::app::model_reference(&app.catalog, &app.model),
             );
             let outcome = tracker.fail(run_id, reason.clone()).expect("active run");
             writeln!(output, "{}", style_log(theme, &outcome_text(&outcome)))?;
@@ -584,8 +587,8 @@ async fn run_prompt(
                     AgentEvent::RunFinished { reason, .. } => {
                         let outcome = HostRunOutcome::from_finish_reason(
                             reason,
-                            &app.model.endpoint.id.0,
-                            &app.model.spec.id.0,
+                            crate::app::provider_label(&app.catalog, &app.model),
+                            crate::app::model_reference(&app.catalog, &app.model),
                         );
                         if let Some(outcome) = update.outcome {
                             write_log(output, &mut response_open, theme, &outcome_text(&outcome))?;

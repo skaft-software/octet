@@ -134,7 +134,7 @@ pub(crate) async fn run_request(
             octet_agent::public_error_diagnostic(
                 &error,
                 crate::app::provider_label(&app.catalog, &app.model),
-                &app.model.spec.id.0,
+                crate::app::model_reference(&app.catalog, &app.model),
             )
         ),
     };

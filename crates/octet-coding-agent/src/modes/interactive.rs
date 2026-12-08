@@ -14146,7 +14146,7 @@ async fn run_interactive_once(
                             let error = octet_agent::public_error_diagnostic(
                                 &error,
                                 crate::app::provider_label(&app.catalog, &app.model),
-                                &app.model.spec.id.0,
+                                crate::app::model_reference(&app.catalog, &app.model),
                             );
                             shell.error(format!("prompt was not saved: {error}"));
                             shell.render();

@@ -8348,7 +8348,12 @@ fn build_app_with_consumer(
     crate::output::checked_diagnostics(
         crate::output::DiagnosticComponent::Bootstrap("pi-model".into()),
         crate::output::tui_diagnostics_active()
-            .then(|| crate::cli::pi_model_notice(&config))
+            .then(|| {
+                crate::cli::pi_model_notice(
+                    &config,
+                    &crate::app::qualified_model_reference(&catalog, &model),
+                )
+            })
             .flatten()
             .into_iter()
             .map(|notice| format!("note: {notice}"))

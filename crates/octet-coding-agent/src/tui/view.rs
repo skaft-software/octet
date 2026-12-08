@@ -5090,7 +5090,7 @@ impl InteractiveShell {
         state.run_price_display = Some(state.price_display);
         state.run_context_estimate = state.context_estimate;
         let provider_status = crate::presentation::provider_status_name(provider);
-        let model = state.model.clone();
+        let model = state.model_labels.reference(&state.model);
         let id = state
             .run
             .begin_route(&provider_status, provider, model)

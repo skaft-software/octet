@@ -1080,3 +1080,26 @@ fn footer_cost_attribution_follows_usage_not_the_selected_model() {
         }
     }
 }
+
+#[test]
+fn a_failed_run_names_an_extension_model_by_its_api_name() {
+    let mut catalog = octet_ai::ModelCatalog::builtin().unwrap();
+    let base = catalog
+        .resolve(&octet_ai::ModelId("gpt-6-astra".into()))
+        .unwrap();
+    let mut spec = (*base.spec).clone();
+    spec.id = octet_ai::ModelId("claude-code/m-0123456789abcdef0123456789abcdef".into());
+    spec.api_name = "claude-opus-4-5".into();
+    catalog.register_model(spec.clone()).unwrap();
+    catalog
+        .set_endpoint_label(spec.endpoint.clone(), "claude-code")
+        .unwrap();
+    let mut shell = InteractiveShell::test_shell();
+    shell.set_model_inventory(&catalog);
+    shell.set_identity("claude-code", &spec.id.0, "high");
+    shell.begin_run("claude-code");
+    assert_eq!(
+        shell.current_run_route(),
+        Some(("claude-code".to_owned(), "claude-opus-4-5".to_owned()))
+    );
+}

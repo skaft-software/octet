@@ -222,7 +222,7 @@ async fn run_prompt(
             octet_agent::public_error_diagnostic(
                 &error,
                 crate::app::provider_label(&app.catalog, &app.model),
-                &app.model.spec.id.0,
+                crate::app::model_reference(&app.catalog, &app.model),
             )
         ),
     };
@@ -276,9 +276,11 @@ async fn run_prompt(
             }
             continue;
         }
-        if let Some(outcome) =
-            HostRunOutcome::from_event(&event, &app.model.endpoint.id.0, &app.model.spec.id.0)
-        {
+        if let Some(outcome) = HostRunOutcome::from_event(
+            &event,
+            crate::app::provider_label(&app.catalog, &app.model),
+            crate::app::model_reference(&app.catalog, &app.model),
+        ) {
             break outcome;
         }
         match event {

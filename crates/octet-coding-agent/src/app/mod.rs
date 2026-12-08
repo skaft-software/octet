@@ -628,6 +628,26 @@ pub(crate) fn provider_label<'a>(catalog: &'a ModelCatalog, model: &'a Model) ->
         .unwrap_or(&model.endpoint.id.0)
 }
 
+/// The model's name for people. A labelled provider (an extension or configured
+/// provider) names its models by API name, because their catalog ids are
+/// generated, such as `claude-code/m-<hash>`. Other models keep their catalog id.
+pub(crate) fn model_reference<'a>(catalog: &'a ModelCatalog, model: &'a Model) -> &'a str {
+    if catalog.endpoint_label(&model.endpoint.id).is_some() && !model.spec.api_name.is_empty() {
+        &model.spec.api_name
+    } else {
+        &model.spec.id.0
+    }
+}
+
+/// `provider/model` as a person would type it in `/model`: a labelled
+/// provider's name and API model name, otherwise the catalog id.
+pub(crate) fn qualified_model_reference(catalog: &ModelCatalog, model: &Model) -> String {
+    match catalog.endpoint_label(&model.endpoint.id) {
+        Some(label) => format!("{label}/{}", model_reference(catalog, model)),
+        None => model.spec.id.0.clone(),
+    }
+}
+
 impl App {
     pub(crate) fn prepare_submission(
         &mut self,
@@ -1003,6 +1023,57 @@ impl Drop for App {
 
 #[cfg(test)]
 mod tests {
+    /// A Pi extension provider's model: generated catalog id, real API name,
+    /// and an endpoint labelled with the provider's name.
+    fn extension_provider_catalog() -> (ModelCatalog, Model) {
+        let mut catalog = ModelCatalog::builtin().unwrap();
+        let base = catalog.resolve(&ModelId("gpt-6-astra".into())).unwrap();
+        let mut spec = (*base.spec).clone();
+        spec.id = ModelId("claude-code/m-0123456789abcdef0123456789abcdef".into());
+        spec.api_name = "claude-opus-4-5".into();
+        spec.display_name = None;
+        catalog.register_model(spec.clone()).unwrap();
+        catalog
+            .set_endpoint_label(spec.endpoint.clone(), "claude-code")
+            .unwrap();
+        let model = catalog.resolve(&spec.id).unwrap();
+        (catalog, model)
+    }
+
+    #[test]
+    fn a_labelled_provider_model_is_named_by_its_api_name_not_its_generated_id() {
+        let (catalog, model) = extension_provider_catalog();
+        assert_eq!(model_reference(&catalog, &model), "claude-opus-4-5");
+        assert_eq!(
+            qualified_model_reference(&catalog, &model),
+            "claude-code/claude-opus-4-5"
+        );
+        let labels = crate::presentation::ModelLabels::from_catalog(&catalog);
+        assert_eq!(labels.reference(&model.spec.id.0), "claude-opus-4-5");
+
+        let builtin = ModelCatalog::builtin().unwrap();
+        let plain = builtin.resolve(&ModelId("gpt-6-astra".into())).unwrap();
+        assert_eq!(model_reference(&builtin, &plain), "gpt-6-astra");
+        assert_eq!(qualified_model_reference(&builtin, &plain), plain.spec.id.0);
+    }
+
+    #[test]
+    fn pi_model_notice_names_an_extension_model_as_pi_does_and_stays_quiet_when_it_matches() {
+        let (catalog, model) = extension_provider_catalog();
+        let shown = qualified_model_reference(&catalog, &model);
+        let same = serde_json::json!({"defaultProvider": "claude-code", "defaultModel": "claude-opus-4-5"});
+        assert_eq!(
+            crate::cli::pi_model_notice_for(Some(&shown), Some(&same)),
+            None
+        );
+        let other =
+            serde_json::json!({"defaultProvider": "openai-codex", "defaultModel": "gpt-6.2-sol"});
+        assert_eq!(
+            crate::cli::pi_model_notice_for(Some(&shown), Some(&other)).as_deref(),
+            Some("using octet's model claude-code/claude-opus-4-5 (your Pi default is openai-codex/gpt-6.2-sol); switch with /model")
+        );
+    }
+
     #[test]
     fn pi_default_thinking_clamps_up_first_then_down() {
         use ThinkingLevel::*;

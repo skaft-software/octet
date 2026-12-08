@@ -42,12 +42,15 @@ pub fn provider_lifecycle_label(provider: &str, lifecycle: &ProviderLifecycle) -
 #[derive(Clone, Debug, Default)]
 pub struct ModelLabels {
     labels: std::sync::Arc<std::collections::HashMap<String, String>>,
+    /// Catalog id to the name a failure line uses, only where they differ.
+    references: std::sync::Arc<std::collections::HashMap<String, String>>,
     provider_count: usize,
 }
 
 impl ModelLabels {
     pub fn from_catalog(catalog: &octet_ai::ModelCatalog) -> Self {
         let mut labels = std::collections::HashMap::new();
+        let mut references = std::collections::HashMap::new();
         let mut providers = std::collections::HashSet::new();
         for spec in catalog.models() {
             let name = ModelDisplayMetadata::resolve(spec).name;
@@ -57,9 +60,16 @@ impl ModelLabels {
                 .entry(format!("{}/{}", spec.endpoint.0, spec.id.0))
                 .or_insert(name);
             providers.insert(spec.endpoint.0.clone());
+            if catalog.endpoint_label(&spec.endpoint).is_some()
+                && !spec.api_name.is_empty()
+                && spec.api_name != spec.id.0
+            {
+                references.insert(spec.id.0.clone(), spec.api_name.clone());
+            }
         }
         Self {
             labels: std::sync::Arc::new(labels),
+            references: std::sync::Arc::new(references),
             provider_count: providers.len(),
         }
     }
@@ -69,6 +79,14 @@ impl ModelLabels {
             .get(id)
             .cloned()
             .unwrap_or_else(|| resolve_model_display_name(None, id, id))
+    }
+
+    /// The model's name in failure lines; see `crate::app::model_reference`.
+    pub fn reference(&self, id: &str) -> String {
+        self.references
+            .get(id)
+            .cloned()
+            .unwrap_or_else(|| id.to_owned())
     }
 
     pub fn provider_count(&self) -> usize {

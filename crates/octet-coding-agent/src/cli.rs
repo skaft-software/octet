@@ -873,7 +873,7 @@ fn pi_default_tools(
 
 /// One line saying octet's own model is in use when the Pi adapter is on and
 /// Pi's default differs, so a Pi user is never surprised by the model shown.
-pub(crate) fn pi_model_notice(config: &Config) -> Option<String> {
+pub(crate) fn pi_model_notice(config: &Config, shown_model: &str) -> Option<String> {
     if !config
         .enabled_extensions
         .iter()
@@ -883,10 +883,7 @@ pub(crate) fn pi_model_notice(config: &Config) -> Option<String> {
     }
     let global =
         pi_agent_dir().and_then(|agent_dir| read_pi_settings(&agent_dir.join("settings.json")));
-    pi_model_notice_for(
-        config.model.as_ref().map(|model| model.0.as_str()),
-        global.as_ref(),
-    )
+    pi_model_notice_for(Some(shown_model), global.as_ref())
 }
 
 pub(crate) fn pi_model_notice_for(
