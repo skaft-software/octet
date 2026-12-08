@@ -327,6 +327,8 @@ pub(crate) use self::process_group::process_group_registered_for_test;
 #[cfg(all(test, unix))]
 pub(crate) use self::process_group::process_is_live_for_test;
 pub use self::process_group::sanitized_subprocess_environment;
+#[cfg(unix)]
+pub use self::process_group::start_in_own_session;
 pub use self::process_group::terminate_bash_process_groups;
 #[cfg(unix)]
 pub use self::process_group::wait_for_bash_process;

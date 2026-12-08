@@ -199,6 +199,26 @@ async fn every_command_uses_bash_semantics() {
     );
 }
 
+#[cfg(unix)]
+#[tokio::test]
+async fn commands_run_in_their_own_session_so_they_cannot_take_the_terminal() {
+    // #648: a command in octet's session can open /dev/tty and make itself the
+    // terminal's foreground group; when it exits, octet is left in the
+    // background and its next terminal read stops it with SIGTTIN.
+    let f = fixture();
+    let host_session = unsafe { libc::getsid(0) };
+    let out = BashTool
+        .execute(
+            json!({"command": format!(
+                "python3 -c 'import os; print(\"session\", \"own\" if os.getsid(0) != {host_session} else \"host\")'"
+            )}),
+            &f.ctx(),
+        )
+        .await
+        .unwrap();
+    assert!(out.text.contains("session own"), "{}", out.text);
+}
+
 #[tokio::test]
 async fn explicit_shell_path_takes_precedence() {
     use std::os::unix::fs::PermissionsExt;

@@ -9869,7 +9869,7 @@ where
         .stdin(std::process::Stdio::null())
         .kill_on_drop(true);
     #[cfg(unix)]
-    process.process_group(0);
+    octet_agent::extension_process::start_in_own_session(&mut process);
     #[cfg(unix)]
     let launch = match BashProcessLaunch::prepare(&mut process, command) {
         Ok(launch) => launch,

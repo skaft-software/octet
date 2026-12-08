@@ -104,7 +104,7 @@ pub(super) async fn spawn_connection(
         command.env("PYTHONDONTWRITEBYTECODE", "1");
     }
     #[cfg(unix)]
-    command.process_group(0);
+    super::start_in_own_session(&mut command);
     #[cfg(windows)]
     let process_launch = WindowsProcessLaunch::extension(&mut command).map_err(|error| {
         ExtensionRuntimeError::Spawn {

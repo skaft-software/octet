@@ -1183,6 +1183,24 @@ pub(super) const BASH_HANDOFF_READY: u8 = b'H';
 #[cfg(unix)]
 pub(super) const BASH_HANDOFF_ACK: u8 = b'A';
 
+/// Start a child as the leader of a new session, with no controlling terminal.
+/// It also leads its own process group, so group signals still reach its tree,
+/// and it can never make itself the terminal's foreground group. A child left
+/// in front of octet when it exits stops octet's next terminal read with
+/// SIGTTIN (#648). The terminal belongs to the host.
+#[cfg(unix)]
+pub fn start_in_own_session(command: &mut tokio::process::Command) {
+    // SAFETY: `setsid` is async-signal-safe and touches no parent state.
+    unsafe {
+        command.pre_exec(|| {
+            if libc::setsid() == -1 {
+                return Err(std::io::Error::last_os_error());
+            }
+            Ok(())
+        });
+    }
+}
+
 /// POSIX `sh` implementations commonly support only single-digit redirections.
 #[cfg(unix)]
 pub(super) const BASH_CONTROL_FD: RawFd = 9;

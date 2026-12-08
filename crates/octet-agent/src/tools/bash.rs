@@ -341,10 +341,10 @@ impl BashTool {
             .stderr(Stdio::piped())
             .kill_on_drop(true);
         environment.apply(&mut command)?;
-        // Put the child in its own process group so cancellation and timeouts
-        // can terminate the whole tree, not just the direct child.
+        // Its own session (and so its own process group): cancellation and
+        // timeouts terminate the whole tree, and it cannot take the terminal.
         #[cfg(unix)]
-        command.process_group(0);
+        crate::extension_process::start_in_own_session(&mut command);
         let launch = BashProcessLaunch::prepare(&mut command, &args.command).map_err(|error| {
             ToolError::new(format!(
                 "error spawn\nfailed to prepare shell {} for lifecycle supervision: {error}",

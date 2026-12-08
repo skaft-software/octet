@@ -16,6 +16,7 @@
 
 ### Fixed
 
+- Run tool commands and extensions without access to octet's terminal, so a command that grabs the terminal can't leave octet stopped by "tty input".
 - Open the model picker filtered by the term when `/model <term>` names no model exactly, as Pi does, instead of an "Unknown model" error.
 - Run the TUI with `--no-session`, as Pi does: the transcript is discarded on exit and only accounting is kept.
 - Print only the final answer with `-p`, as Pi does, instead of the text of every tool turn.

@@ -210,8 +210,8 @@ async fn execute_with_frontend(
             .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())
-            .kill_on_drop(true)
-            .process_group(0);
+            .kill_on_drop(true);
+        octet_agent::extension_process::start_in_own_session(&mut command);
         let mut child = match command.spawn() {
             Ok(child) => child,
             Err(_) => {

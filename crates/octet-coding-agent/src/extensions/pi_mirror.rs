@@ -187,7 +187,7 @@ pub(super) async fn prepare_admitted(
         }
     }
     #[cfg(unix)]
-    command.process_group(0);
+    octet_agent::extension_process::start_in_own_session(&mut command);
     #[cfg(windows)]
     let launch = octet_agent::extension_process::WindowsProcessLaunch::extension(&mut command)?;
     let mut child = command
