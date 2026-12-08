@@ -438,7 +438,7 @@ async fn model_picker_cancel_keeps_the_narrowed_launch_catalog() {
         .await
         .unwrap();
     let mut input = tokio_stream::wrappers::ReceiverStream::new(receiver);
-    assert!(open_model_picker(&mut app, &mut shell, &mut input)
+    assert!(open_model_picker(&mut app, &mut shell, &mut input, "")
         .await
         .unwrap()
         .is_none());

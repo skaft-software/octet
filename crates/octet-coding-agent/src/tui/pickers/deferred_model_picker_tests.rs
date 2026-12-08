@@ -28,7 +28,8 @@ async fn deferred_model_picker_applies_ready_catalog_before_later_input() {
     let mut input = ReceiverStream::new(receiver);
     let mut shell = InteractiveShell::test_shell();
     {
-        let future = optional_model_picker_live(&mut shell, &mut input, &mut app, Some(pending));
+        let future =
+            optional_model_picker_live(&mut shell, &mut input, &mut app, Some(pending), "");
         tokio::pin!(future);
         assert!(matches!(
             futures_util::poll!(future.as_mut()),
@@ -80,7 +81,7 @@ async fn deferred_model_picker_accepts_input_and_escape_before_inventory_finishe
         .unwrap();
     assert!(tokio::time::timeout(
         std::time::Duration::from_millis(500),
-        optional_model_picker_live(&mut shell, &mut input, &mut app, Some(pending)),
+        optional_model_picker_live(&mut shell, &mut input, &mut app, Some(pending), ""),
     )
     .await
     .expect("picker input must not wait for discovery")
@@ -105,7 +106,8 @@ async fn deferred_model_picker_failure_keeps_current_routes_and_stays_cancellabl
     let mut input = ReceiverStream::new(receiver);
     let mut shell = InteractiveShell::test_shell();
     {
-        let future = optional_model_picker_live(&mut shell, &mut input, &mut app, Some(pending));
+        let future =
+            optional_model_picker_live(&mut shell, &mut input, &mut app, Some(pending), "");
         tokio::pin!(future);
         assert!(matches!(
             futures_util::poll!(future.as_mut()),
@@ -123,4 +125,29 @@ async fn deferred_model_picker_failure_keeps_current_routes_and_stays_cancellabl
     assert!(!app.readiness.is_fleet());
     assert_eq!(app.catalog.models().count(), initial);
     assert!(!shell.has_panel());
+}
+
+#[tokio::test]
+async fn model_picker_opens_filtered_by_a_search_term_and_selects_its_first_match() {
+    // Pi 1.0.2 interactive-mode.js handleModelCommand: a /model term that names
+    // no model exactly opens the selector filtered by that term.
+    let (_directory, mut app) = crate::compaction::tests::app_for_estimate();
+    let (sender, receiver) = tokio::sync::mpsc::channel(1);
+    let mut input = ReceiverStream::new(receiver);
+    let mut shell = InteractiveShell::test_shell();
+    let future = optional_model_picker_live(&mut shell, &mut input, &mut app, None, "sonnet");
+    tokio::pin!(future);
+    assert!(matches!(
+        futures_util::poll!(future.as_mut()),
+        std::task::Poll::Pending
+    ));
+    sender
+        .send(Ok(Event::Key(KeyEvent::new(
+            KeyCode::Enter,
+            KeyModifiers::NONE,
+        ))))
+        .await
+        .unwrap();
+    let selected = future.await.unwrap().expect("a filtered model is selected");
+    assert!(selected.0.contains("sonnet"), "{selected:?}");
 }

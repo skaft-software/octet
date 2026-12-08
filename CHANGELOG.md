@@ -16,6 +16,7 @@
 
 ### Fixed
 
+- Open the model picker filtered by the term when `/model <term>` names no model exactly, as Pi does, instead of an "Unknown model" error.
 - Run the TUI with `--no-session`, as Pi does: the transcript is discarded on exit and only accounting is kept.
 - Print only the final answer with `-p`, as Pi does, instead of the text of every tool turn.
 - Run turns on Pi extension providers such as `pi-claude-code` while Codemode is enabled, instead of failing every turn at the request.

@@ -444,7 +444,7 @@ pub enum ConfigError {
     #[error("Unknown endpoint referenced: {0:?}")]
     UnknownEndpoint(crate::types::EndpointId),
     /// Model resolution failure.
-    #[error("Unknown model: {0:?}")]
+    #[error("Unknown model: {}", .0.0)]
     UnknownModel(crate::types::ModelId),
     /// Image-generation model resolution failure.
     #[error("Unknown image model: {provider}/{model}")]

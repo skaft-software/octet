@@ -9091,7 +9091,10 @@ async fn apply_pending_actions(
                     }
                 }
             }
-            PendingIdleAction::ChangeModel(id) => {
+            PendingIdleAction::ChangeModel(term) => {
+                let Some(id) = model_for_term(&mut app, shell, input, term.0).await? else {
+                    continue;
+                };
                 let target = id.clone();
                 app = transition(app, shell, input, Reconfig::Model(id)).await?;
                 if app.model.spec.id == target {
@@ -9207,7 +9210,7 @@ async fn apply_pending_actions(
                 }
             }
             PendingIdleAction::PickModel => {
-                if let Some(model) = open_model_picker(&mut app, shell, input).await? {
+                if let Some(model) = open_model_picker(&mut app, shell, input, "").await? {
                     app = transition(app, shell, input, Reconfig::Model(model)).await?;
                 }
             }
@@ -9628,6 +9631,7 @@ async fn open_model_picker<S>(
     app: &mut App,
     shell: &mut InteractiveShell,
     input: &mut S,
+    filter: &str,
 ) -> anyhow::Result<Option<ModelId>>
 where
     S: futures_util::Stream<Item = std::io::Result<Event>> + Unpin,
@@ -9644,7 +9648,39 @@ where
             )
         })
     });
-    pickers::optional_model_picker_live(shell, input, app, pending).await
+    pickers::optional_model_picker_live(shell, input, app, pending, filter).await
+}
+
+/// `/model <term>`: the model the term names exactly, or the picker filtered by
+/// it. Pi 1.0.2 interactive-mode.js handleModelCommand does the same; an exact
+/// match is a catalog id, `provider/model` as shown, or a unique API name.
+async fn model_for_term<S>(
+    app: &mut App,
+    shell: &mut InteractiveShell,
+    input: &mut S,
+    term: String,
+) -> anyhow::Result<Option<ModelId>>
+where
+    S: futures_util::Stream<Item = std::io::Result<Event>> + Unpin,
+{
+    if let Some(id) = exact_model_for_term(&app.catalog, &term) {
+        return Ok(Some(id));
+    }
+    open_model_picker(app, shell, input, &term).await
+}
+
+fn exact_model_for_term(catalog: &octet_ai::ModelCatalog, term: &str) -> Option<ModelId> {
+    let id = ModelId(term.to_owned());
+    if catalog.resolve(&id).is_ok() {
+        return Some(id);
+    }
+    let mut named = catalog.models().filter_map(|spec| {
+        let model = catalog.resolve(&spec.id).ok()?;
+        (crate::app::qualified_model_reference(catalog, &model) == term || spec.api_name == term)
+            .then(|| spec.id.clone())
+    });
+    let first = named.next()?;
+    named.next().is_none().then_some(first)
 }
 
 /// Whether the active branch ends in an assistant tool call that has no
@@ -11225,11 +11261,13 @@ async fn run_idle_command_inner(
             app = boxed_idle_app_action(app, |app| clone_session(app, shell, input)).await?;
         }
         Command::Fast(requested) => apply_fast_command(&mut app, shell, requested),
-        Command::Model(Some(id)) => {
-            app = boxed_idle_app_action(app, |app| {
-                transition(app, shell, input, Reconfig::Model(ModelId(id)))
-            })
-            .await?;
+        Command::Model(Some(term)) => {
+            if let Some(model) = model_for_term(&mut app, shell, input, term).await? {
+                app = boxed_idle_app_action(app, |app| {
+                    transition(app, shell, input, Reconfig::Model(model))
+                })
+                .await?;
+            }
         }
         Command::Theme(requested) => {
             let app = &mut *app;
@@ -11258,7 +11296,7 @@ async fn run_idle_command_inner(
             write_debug_report(shell, app.agent.session(), None, rendered).await;
         }
         Command::Model(None) => {
-            if let Some(model) = open_model_picker(&mut app, shell, input).await? {
+            if let Some(model) = open_model_picker(&mut app, shell, input, "").await? {
                 app = boxed_idle_app_action(app, |app| {
                     transition(app, shell, input, Reconfig::Model(model))
                 })

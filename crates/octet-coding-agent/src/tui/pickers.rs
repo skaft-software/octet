@@ -1610,6 +1610,7 @@ pub(crate) async fn optional_model_picker_live<S>(
     input: &mut S,
     app: &mut App,
     mut pending: Option<DeferredModelCatalog>,
+    filter: &str,
 ) -> anyhow::Result<Option<ModelId>>
 where
     S: futures_util::Stream<Item = std::io::Result<Event>> + Unpin,
@@ -1639,7 +1640,7 @@ where
         items: presentation.labels,
         descriptions: presentation.descriptions,
         selected: 0,
-        filter: String::new(),
+        filter: filter.to_owned(),
         action: PanelAction::SelectGroupedModel {
             models: presentation.ids,
             providers: presentation.providers,
