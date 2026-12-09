@@ -11,7 +11,9 @@ import { startupCacheDirectory } from './startup-cache.mjs';
 
 export const providerErrorLogName = 'provider-errors.log';
 const limitBytes = 128 * 1024, keepBytes = 64 * 1024, messageChars = 600;
-const secrets = /(\bbearer\s+)[^\s"']+|\b(?:sk|pk|key|tok|ghp|gho)[-_][A-Za-z0-9_-]{12,}|((?:api[_-]?key|token|authorization|password|secret)["']?\s*[:=]\s*)["']?[^\s"',}]+/gi;
+// An HTTP scheme word (`Bearer`, `Basic`) stays and the credential after it goes,
+// including after a credential-named key, whose value may start with a scheme.
+const secrets = /(\b(?:bearer|basic)\s+)[^\s"',;]+|\b(?:sk|pk|key|tok|ghp|gho)[-_][A-Za-z0-9_-]{12,}|((?:api[_-]?key|token|authorization|password|secret|cookie)["']?\s*[:=]\s*["']?(?:(?:bearer|basic)\s+)?)[^\s"',;}]+/gi;
 
 export function redactProviderError(value) {
   const text = typeof value === 'string' ? value : '';

@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { launch } from './helper.mjs';
+import { redactProviderError } from '../lib/provider-error-log.mjs';
 import { currentModel, modelView, scopedModels, modelRegistry, registerProvider, unregisterProvider, startProviderRegistration, validateProviderInitialization, prepareProviderStream, startProviderStream, cancelProviderStream } from '../lib/providers.mjs';
 
 const definition = streamSimple => ({ baseUrl: 'http://127.0.0.1:9/local/', apiKey: 'explicit-local-dummy', api: 'openai-completions',
@@ -265,6 +266,24 @@ test('the first provider error tells the user where the reason was logged, once 
   } finally {
     if (previous === undefined) delete process.env.OCTET_PI_COMPAT_CACHE; else process.env.OCTET_PI_COMPAT_CACHE = previous;
     await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('the provider error log never keeps a credential, whatever its shape', () => {
+  const secrets = ['eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.c2lnbmF0dXJl', 'abcdefghijklmnopqrstuvwxyz0123', 'QWxhZGRpbjpvcGVuIHNlc2FtZQ', 'AbCdEf0123456789xyz', 'sk-ant-oat01-0123456789abcdef'];
+  const lines = [
+    `Authorization: Bearer ${secrets[0]}`,
+    `{"authorization":"Bearer ${secrets[1]}"}`,
+    `authorization: Basic ${secrets[2]}`,
+    `cookie: session=${secrets[3]}`,
+    `set-cookie: sid=${secrets[3]}; Path=/`,
+    `proxy-authorization: Bearer ${secrets[1]}`,
+    `token ${secrets[4]}`,
+  ];
+  for (const line of lines) {
+    const redacted = redactProviderError(`upstream rejected the request; ${line}`);
+    for (const secret of secrets) assert.ok(!redacted.includes(secret), `${line} -> ${redacted}`);
+    assert.match(redacted, /upstream rejected the request/);
   }
 });
 
