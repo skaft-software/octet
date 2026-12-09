@@ -1,0 +1,56 @@
+# Local proposal only. Not in the release tree; requires explicit permission
+# for a verification-only public ref. No PR, main push, tag, draft or publish.
+name: Verify 0.10.9 source before main
+'on':
+  push:
+    branches: [verify/0.10.9-ccf57290]
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Check disposable build space
+        shell: bash
+        run: |
+          set -euo pipefail
+          df -h "$RUNNER_TEMP"
+          available=$(df -Pk -- "$RUNNER_TEMP" | awk 'END {print $4}')
+          (( available >= 32 * 1024 * 1024 )) || { echo 'Gate not run: provision a Linux host with 32 GiB free.'; exit 3; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ccf57290ae9fc8eb7c3d03fb80e6758d45f20a68
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@599c45df1a24c1c63ae1129a7e59f46654b8fb66
+        with:
+          components: rustfmt, clippy
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '22.19.0'
+          package-manager-cache: false
+      - name: Prepare the disposable runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.90.0 --profile minimal
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ripgrep ffmpeg tmux
+      - name: Run the unmodified full gate on the final commit, not the workflow commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha=ccf57290ae9fc8eb7c3d03fb80e6758d45f20a68
+          tree=4cb1f070c44729a18fd62b4a4798ecf48b45c612
+          base=1d210afde5e237c9dc7b4493e7479847fca55383
+          test "$(git rev-parse HEAD)" = "$sha"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$tree"
+          test "$(git rev-parse origin/main)" = "$base"; git merge-base --is-ancestor "$base" HEAD
+          test -z "$(git status --porcelain --untracked-files=all)"
+          echo 'ad36bac850fc3faa4721b6c3c078c11a0fe4443e20fbb097d7d86c71bbec92de  scripts/gate.sh' | sha256sum -c
+          git rev-parse HEAD 'HEAD^{tree}'; git log --format='%H %P %an <%ae> %s' "$base..HEAD"; rustc +1.89.0 -vV; cargo +1.89.0 fmt --version; cargo +1.89.0 clippy -V; cargo +1.90.0 -V; test "$(node -v)" = v22.19.0; python3 -V; df -h "$RUNNER_TEMP"
+          scratch=$(mktemp -d "$RUNNER_TEMP/gate.XXXXXXXX"); mkdir "$scratch"/{home,tmp,cargo,npm,target}
+          env -i PATH="$PATH" HOME="$scratch/home" TMPDIR="$scratch/tmp" RUSTUP_HOME="$(rustup show home)" RUSTUP_TOOLCHAIN=1.89.0 CARGO_HOME="$scratch/cargo" CARGO_TARGET_DIR="$scratch/target" CARGO_BUILD_JOBS=3 npm_config_cache="$scratch/npm" LANG=C.UTF-8 GIT_TERMINAL_PROMPT=0 ./scripts/gate.sh 2>&1 | tee "$scratch/gate.log"
+          test "$(tail -1 "$scratch/gate.log")" = 'GATE: 28 PASS, 0 FAIL'
+          test -z "$(git status --porcelain --untracked-files=all)"; sha256sum "$scratch/gate.log"
