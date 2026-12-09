@@ -25,6 +25,7 @@
 - Keep using a Pi extension provider model such as Claude Code after `/new`, `/resume` or `/fork`, instead of refusing the next prompt.
 - Show extension warnings from a failed turn in `-p`, plain, RPC and host mode, such as where a Pi provider logged why it failed.
 - Switch models from the `/model` picker without restarting Pi extensions, so Claude Code keeps its name, and save `/model <name>` as Pi does.
+- Keep a Claude Code turn going when an MCP server connects mid-turn, instead of failing the next request on its new tools.
 
 ## [0.10.8] - 2026-12-04
 

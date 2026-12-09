@@ -197,6 +197,31 @@ test('a tool with constrained sampling reaches the custom stream instead of fail
   assert.match(declared, /"constrainedSampling":\{"type":"grammar","strict":"prefer"\}/);
 });
 
+test('a tool result announcing tools added mid-turn reaches the custom stream with those tools callable', async () => {
+  // An MCP server that finishes connecting during a turn adds tools; octet marks the next tool
+  // result with `added_tool_names` and sends the full new tool list with the request. Pi's
+  // context has no such field (its tools ride in context.tools), so the request must not be refused.
+  let observed;
+  const value = await registered((model, context) => { observed = context; return []; });
+  const input = params(value);
+  input.request.messages = [
+    { User: { content: [{ Text: 'read the README' }] } },
+    { Assistant: { model: 'virtual/model', protocol: 'extension_stream', content: [{ ToolCall: { id: 'call-1', name: 'read', arguments_json: '{"path":"README.md"}' } }] } },
+    { User: { content: [{ ToolResult: { tool_call_id: 'call-1', content: [{ Text: 'hello' }], is_error: false, added_tool_names: ['mcp_search'] } }] } },
+  ];
+  input.request.tools = [
+    { name: 'read', description: 'read a file', parameters: { type: 'object' }, async: false },
+    { name: 'mcp_search', description: 'search code', parameters: { type: 'object' }, async: false },
+  ];
+  assert.deepEqual(await prepareProviderStream(value.runtime, input, value.store), { stream_id: 'stream-1', accepted: true });
+  startProviderStream(value.runtime, 'stream-1');
+  await until(() => observed !== undefined);
+  const context = JSON.stringify(observed);
+  assert.match(context, /"name":"mcp_search"/, 'the added tool is callable in this request');
+  assert.match(context, /"role":"toolResult","toolCallId":"call-1","toolName":"read"/);
+  assert.doesNotMatch(context, /added_tool_names|addedToolNames/);
+});
+
 test('octet-codemode\'s real tool declaration reaches the custom stream', async () => {
   // The exact shape and grammar text octet-codemode publishes (extensions/octet-codemode/src/extension/boundaries.rs
   // `negotiated tools`): a grammar-variant table, not a bare flag. The model-facing tool must survive the adapter.

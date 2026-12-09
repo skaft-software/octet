@@ -402,7 +402,7 @@ function requestContext(request, runtime, entry, model) {
   // ride in a leading system message). Use the pinned pure helper, not an
   // installed runtime. Projection is O(B + M + T) time/space for payload bytes,
   // messages and tools; normalization adds only O(M) message references.
-  const messages = canonicalToPi(request.messages);
+  const messages = canonicalToPi(request.messages, new Map(), { request: true });
   if (model.wire.protocol === 'extension_stream') {
     const route = `${entry.name}/${model.wire.id}`;
     for (const message of messages) if (message.role === 'assistant' && message.api === 'extension-stream' && message.model === route) {

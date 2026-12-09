@@ -77,7 +77,7 @@ function copyContext(messages) {
   });
 }
 
-export function canonicalToPi(messages, calls = new Map(), { observation = false, replay = false } = {}) {
+export function canonicalToPi(messages, calls = new Map(), { observation = false, replay = false, request = false } = {}) {
   const output = [];
   for (const message of array(messages, 'canonical messages')) {
     const start = output.length;
@@ -178,8 +178,11 @@ export function canonicalToPi(messages, calls = new Map(), { observation = false
         else if (kind === 'ToolResult') {
           flush(); record(value, ['tool_call_id', 'content', 'is_error', 'added_tool_names', 'tool_name'], 'canonical tool result');
           // Read-only observations report result content, not native registry changes.
-          // Context rewrites still cannot replay or discard that host-owned metadata.
-          if (!observation && value.added_tool_names != null) unsupported('context tool registry metadata');
+          // A provider request carries the added tools' schemas in its own tool list
+          // (octet-agent turn_loop.rs rebuilds it per tool revision), and Pi's context
+          // has no announcement field, so the request drops it. Context rewrites still
+          // cannot replay or discard that host-owned metadata.
+          if (!observation && !request && value.added_tool_names != null) unsupported('context tool registry metadata');
           const id = name(value.tool_call_id), toolName = calls.get(id);
           if (!toolName) invalid('canonical tool result has no preceding call');
           if (typeof value.is_error !== 'boolean') invalid('tool result error flag');
