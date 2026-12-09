@@ -224,19 +224,14 @@ pub(crate) async fn run_request(
             }),
         )
         .await?;
-    if outcome.allows_after_response() {
-        for notification in app
-            .executable_extensions
-            .after_response(&final_output)
-            .await
-        {
-            emitter
-                .emit(
-                    "extension_notification",
-                    serde_json::json!({"message": events::clip_text(&notification, 16 * 1024)}),
-                )
-                .await?;
-        }
+    let completed = outcome.allows_after_response().then_some(&*final_output);
+    for notification in app.executable_extensions.turn_end_notices(completed).await {
+        emitter
+            .emit(
+                "extension_notification",
+                serde_json::json!({"message": events::clip_text(&notification, 16 * 1024)}),
+            )
+            .await?;
     }
     app.executable_extensions.shutdown().await;
     emitter

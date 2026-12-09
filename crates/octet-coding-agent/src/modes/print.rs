@@ -407,14 +407,9 @@ async fn run_prompt(
         .settle_turn(extension_turn, &outcome)
         .await;
     app.agent.set_system_prompt(app.system.clone());
-    if outcome.allows_after_response() && !limit_reached {
-        for notification in app
-            .executable_extensions
-            .after_response(&response_text)
-            .await
-        {
-            crate::output::stderr_multiline(format!("extension: {notification}"));
-        }
+    let completed = (outcome.allows_after_response() && !limit_reached).then_some(&*response_text);
+    for notification in app.executable_extensions.turn_end_notices(completed).await {
+        crate::output::stderr_multiline(format!("extension: {notification}"));
     }
     let presentation = app.executable_extensions.presentation_text();
     if !presentation.is_empty() {

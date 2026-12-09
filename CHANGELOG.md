@@ -23,6 +23,7 @@
 - Run turns on Pi extension providers such as `pi-claude-code` while Codemode is enabled, instead of failing every turn at the request.
 - Name Pi extension provider models as Pi does, such as `claude-code/claude-opus-4-5`, in the status bar, startup note and failed turns, not by generated ids.
 - Keep using a Pi extension provider model such as Claude Code after `/new`, `/resume` or `/fork`, instead of refusing the next prompt.
+- Show extension warnings from a failed turn in `-p`, plain, RPC and host mode, such as where a Pi provider logged why it failed.
 
 ## [0.10.8] - 2026-12-04
 

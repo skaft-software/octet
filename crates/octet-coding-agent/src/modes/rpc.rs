@@ -2142,16 +2142,12 @@ async fn run_rpc_loop_inner(
         if let Some(event) = translator.pending_retry_end.take() {
             output.send(event)?;
         }
-        if finish.allows_after_response() {
-            for notification in app
-                .executable_extensions
-                .after_response(&translator.last_assistant_text)
-                .await
-            {
-                crate::output::stderr_line(format!("extension: {notification}"));
-            }
+        let completed = finish
+            .allows_after_response()
+            .then_some(&*translator.last_assistant_text);
+        for notification in app.executable_extensions.turn_end_notices(completed).await {
+            crate::output::stderr_line(format!("extension: {notification}"));
         }
-        let _ = app.executable_extensions.drain_events();
         app.synchronize_extension_provider_catalog();
         let extension_presentations = app.executable_extensions.presentation_views();
         output.send(json!({

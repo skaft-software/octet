@@ -50,6 +50,8 @@ mod deferred_startup;
 #[cfg(unix)]
 mod executable_process_startup;
 #[cfg(unix)]
+mod failed_turn_notices;
+#[cfg(unix)]
 mod late_provider_registration;
 #[cfg(unix)]
 mod mcp_bridge_wire;

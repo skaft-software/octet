@@ -1140,6 +1140,17 @@ impl ExecutableExtensions {
         messages.extend(self.drain_events());
         messages
     }
+
+    /// Notices to show when a headless turn ends. A completed turn runs the
+    /// `after_response` hooks with its text; a failed one runs no hooks but
+    /// still shows what extensions said during it, such as a provider naming
+    /// where it logged the reason the turn failed.
+    pub async fn turn_end_notices(&mut self, completed_response: Option<&str>) -> Vec<String> {
+        match completed_response {
+            Some(response) => self.after_response(response).await,
+            None => self.drain_events(),
+        }
+    }
 }
 
 fn current_session_snapshot_owners(
