@@ -75,6 +75,11 @@ thread_local! {
 pub(super) struct EventTranslator {
     pub(super) endpoint: String,
     pub(super) model: Model,
+    /// How a failed turn's message names the provider and model: the provider
+    /// label and API name for a Pi extension provider, as Pi does. The
+    /// `provider` and `model` fields keep the catalog ids clients send back.
+    pub(super) failure_provider: String,
+    pub(super) failure_model: String,
     pub(super) api: String,
     pub(super) partial_text: String,
     pub(super) partial_reasoning: String,
@@ -125,6 +130,8 @@ impl EventTranslator {
         Self {
             endpoint: app.model.endpoint.id.0.clone(),
             model: app.model.clone(),
+            failure_provider: crate::app::provider_label(&app.catalog, &app.model).to_owned(),
+            failure_model: crate::app::model_reference(&app.catalog, &app.model).to_owned(),
             api: protocol_name(&app.model.spec.protocol).to_owned(),
             partial_text: String::new(),
             partial_reasoning: String::new(),
@@ -684,8 +691,8 @@ impl EventTranslator {
             AgentEvent::RunFinished { reason, .. } => {
                 let outcome = HostRunOutcome::from_finish_reason(
                     &reason,
-                    &self.model.endpoint.id.0,
-                    &self.model.spec.id.0,
+                    &self.failure_provider,
+                    &self.failure_model,
                 );
                 self.settle(outcome.clone(), output)?;
                 return Ok(Some(outcome));

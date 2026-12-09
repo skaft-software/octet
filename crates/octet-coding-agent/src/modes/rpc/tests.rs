@@ -1167,6 +1167,8 @@ fn rpc_settled_turn_cost_beats_mapper_catalog_and_matches_durable_replay() {
         );
         let mut translator = EventTranslator {
             endpoint: model.endpoint.id.0.clone(),
+            failure_provider: model.endpoint.id.0.clone(),
+            failure_model: model.spec.id.0.clone(),
             api: protocol_name(&model.spec.protocol).into(),
             model,
             partial_text: String::new(),
@@ -1261,6 +1263,8 @@ fn repeated_network_waits_preserve_rpc_history_without_finite_retry_budget() {
     ];
     let mut translator = EventTranslator {
         endpoint: model.endpoint.id.0.clone(),
+        failure_provider: model.endpoint.id.0.clone(),
+        failure_model: model.spec.id.0.clone(),
         api: protocol_name(&model.spec.protocol).into(),
         model,
         partial_text: String::new(),
@@ -1423,10 +1427,65 @@ fn rpc_failure_diagnostic_includes_safe_operational_details() {
         retryable: false,
     }));
 
-    let diagnostic = rpc_error_diagnostic(&model, &error);
+    let diagnostic = rpc_error_diagnostic(&model.endpoint.id.0, &model.spec.id.0, &error);
     assert!(diagnostic.contains("status=400 (bad request)"));
     assert!(diagnostic.contains("code=invalid_request"));
     assert!(diagnostic.contains("request_id=req-400"));
+}
+
+#[test]
+fn a_failed_turn_names_an_extension_model_by_provider_and_api_name_in_rpc() {
+    let (_directory, mut app) = crate::compaction::tests::app_for_estimate();
+    let base = app.catalog.resolve(&ModelId("gpt-6-astra".into())).unwrap();
+    let mut spec = (*base.spec).clone();
+    spec.id = ModelId("claude-code/m-0123456789abcdef0123456789abcdef".into());
+    spec.api_name = "claude-opus-4-5".into();
+    app.catalog.register_model(spec.clone()).unwrap();
+    app.catalog
+        .set_endpoint_label(spec.endpoint.clone(), "claude-code")
+        .unwrap();
+    app.model = app.catalog.resolve(&spec.id).unwrap();
+    let capture = RpcCapture::default();
+    let mut output = capture.output(false);
+    let mut translator = EventTranslator::new(&app, json!({"role": "user", "content": []}));
+
+    translator
+        .observe(
+            AgentEvent::RunFinished {
+                head: octet_agent::EntryId("entry-1".into()),
+                reason: octet_agent::FinishReason::Failed(AgentError::Ai(octet_ai::AiError::Http(
+                    octet_ai::HttpError {
+                        status: http::StatusCode::BAD_GATEWAY,
+                        request_id: None,
+                        retry_after: None,
+                        provider_code: None,
+                        body_snippet: None,
+                        retryable: false,
+                    },
+                ))),
+            },
+            &mut output,
+            &mut QueueState::default(),
+        )
+        .unwrap();
+
+    let failure = capture
+        .frames()
+        .into_iter()
+        .find_map(|frame| frame["message"]["errorMessage"].as_str().map(str::to_owned))
+        .expect("a failed turn carries an error message");
+    assert!(
+        failure.contains("provider=claude-code model=claude-opus-4-5"),
+        "{failure}"
+    );
+    assert!(!failure.contains("m-0123"), "{failure}");
+    // Clients send these fields back, so they stay catalog ids.
+    let message = capture
+        .frames()
+        .into_iter()
+        .find(|frame| frame["type"] == "message_end")
+        .unwrap();
+    assert_eq!(message["message"]["model"], spec.id.0);
 }
 
 #[test]

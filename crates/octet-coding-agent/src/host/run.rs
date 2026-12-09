@@ -168,8 +168,8 @@ pub(crate) async fn run_request(
             event,
             &mut event_state,
             emitter,
-            &app.model.endpoint.id.0,
-            &app.model.spec.id.0,
+            crate::app::provider_label(&app.catalog, &app.model),
+            crate::app::model_reference(&app.catalog, &app.model),
         )
         .await?
         {

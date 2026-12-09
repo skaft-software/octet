@@ -142,8 +142,12 @@ fn run_translates_with_disjoint_metadata_before_dropping_the_live_run() {
     let translation = run.find("events::translate(").unwrap();
     let translation_await = translation + run[translation..].find(".await?").unwrap();
     let arguments = &run[translation..translation_await];
-    assert!(arguments.contains("&app.model.endpoint.id.0"));
-    assert!(arguments.contains("&app.model.spec.id.0"));
+    // Diagnostic names come from disjoint fields only, never the agent the
+    // live run borrows or the whole app.
+    assert!(arguments.contains("crate::app::provider_label(&app.catalog, &app.model)"));
+    assert!(arguments.contains("crate::app::model_reference(&app.catalog, &app.model)"));
+    assert!(!arguments.contains("app.agent"));
+    assert!(!arguments.contains("&app,") && !arguments.contains("&app)"));
     let release = run.find("drop(run)").unwrap();
     let settlement = run.find(".settle_turn(extension_turn, &outcome)").unwrap();
     assert!(preparation < prompt);

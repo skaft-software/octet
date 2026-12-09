@@ -41,7 +41,7 @@ use octet_agent::{
 use octet_agent::OutputChannel;
 #[cfg(test)]
 use octet_ai::{AssistantMessage, Cost, Protocol, StopReason};
-use octet_ai::{AssistantPart, Media, Message, Model, ModelId, Usage, UserMessage, UserPart};
+use octet_ai::{AssistantPart, Media, Message, ModelId, Usage, UserMessage, UserPart};
 use serde_json::{json, Map, Value};
 use tokio::sync::mpsc;
 
@@ -766,8 +766,8 @@ async fn prepare_prompt(
     )))
 }
 
-fn rpc_error_diagnostic(model: &Model, error: &AgentError) -> String {
-    octet_agent::public_error_diagnostic(error, &model.endpoint.id.0, &model.spec.id.0)
+fn rpc_error_diagnostic(provider: &str, model: &str, error: &AgentError) -> String {
+    octet_agent::public_error_diagnostic(error, provider, model)
 }
 fn parse_queue_mode(mode: &str) -> anyhow::Result<QueueDeliveryMode> {
     match mode {
@@ -2085,7 +2085,11 @@ async fn run_rpc_loop_inner(
                 output.error(
                     id.as_deref(),
                     "prompt",
-                    rpc_error_diagnostic(&translator.model, &error),
+                    rpc_error_diagnostic(
+                        &translator.failure_provider,
+                        &translator.failure_model,
+                        &error,
+                    ),
                 )?;
                 continue;
             }
