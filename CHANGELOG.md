@@ -24,6 +24,7 @@
 - Name Pi extension provider models as Pi does, such as `claude-code/claude-opus-4-5`, in the status bar, startup note and failed turns in every mode.
 - Keep using a Pi extension provider model such as Claude Code after `/new`, `/resume` or `/fork`, instead of refusing the next prompt.
 - Show extension warnings from a failed turn in `-p`, plain, RPC and host mode, such as where a Pi provider logged why it failed.
+- Switch models from the `/model` picker without restarting Pi extensions, so Claude Code keeps its name, and save `/model <name>` as Pi does.
 
 ## [0.10.8] - 2026-12-04
 

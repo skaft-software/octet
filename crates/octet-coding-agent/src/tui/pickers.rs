@@ -1730,11 +1730,8 @@ where
                 }
                 _ => None,
             };
-            if let Some(id) = &selected {
-                if let Err(error) = crate::cli::persist_model(&id.0) {
-                    shell.error(format!("failed to save model preference: {error}"));
-                }
-            }
+            // The idle loop saves the choice after switching, announced to
+            // extensions; an unannounced config write reloads the Pi adapter.
             return Ok(selected);
         }
         if !matches!(event, Event::Mouse(_)) {

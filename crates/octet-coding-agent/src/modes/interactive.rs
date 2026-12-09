@@ -5788,6 +5788,39 @@ async fn observe_configuration_commit(
     true
 }
 
+/// Switch to `target` and, once it is active, save it as the default model, as
+/// Pi's `setModel` does for every model change (pi-coding-agent 1.5.0
+/// dist/core/agent-session.js:2026-2035). The session acknowledges its own
+/// write, as a thinking change does. Otherwise
+/// the config watcher reloads extensions: the Pi adapter restarts, renames every
+/// Pi provider route, and the status bar shows a generated id until a later turn.
+async fn switch_and_save_model<S>(
+    app: App,
+    shell: &mut InteractiveShell,
+    input: &mut S,
+    target: ModelId,
+    reload: &mut crate::reload::ReloadSupervisor,
+) -> anyhow::Result<(App, bool)>
+where
+    S: Stream<Item = std::io::Result<Event>> + Unpin,
+{
+    let mut app = transition(app, shell, input, Reconfig::Model(target.clone())).await?;
+    if app.model.spec.id != target {
+        return Ok((app, false));
+    }
+    if let Err(error) = persist_configuration(Some(&mut app.executable_extensions), || {
+        if let Some(receipt) = crate::cli::persist_model_selection(&target.0)? {
+            reload.acknowledge_applied_write(&receipt);
+        }
+        Ok(())
+    })
+    .await
+    {
+        shell.error(format!("failed to save model preference: {error}"));
+    }
+    Ok((app, true))
+}
+
 async fn persist_configuration<T>(
     extensions: Option<&mut crate::extensions::ExecutableExtensions>,
     persist: impl FnOnce() -> anyhow::Result<T>,
@@ -9095,17 +9128,9 @@ async fn apply_pending_actions(
                 let Some(id) = model_for_term(&mut app, shell, input, term.0).await? else {
                     continue;
                 };
-                let target = id.clone();
-                app = transition(app, shell, input, Reconfig::Model(id)).await?;
-                if app.model.spec.id == target {
-                    if let Err(error) =
-                        persist_configuration(Some(&mut app.executable_extensions), || {
-                            crate::cli::persist_model(&target.0)
-                        })
-                        .await
-                    {
-                        shell.error(format!("failed to save model preference: {error}"));
-                    }
+                let applied;
+                (app, applied) = switch_and_save_model(app, shell, input, id, reload).await?;
+                if applied {
                     shell.notice("model change applied at the idle boundary");
                 } else {
                     shell.notice("queued model change was not applied");
@@ -9211,7 +9236,7 @@ async fn apply_pending_actions(
             }
             PendingIdleAction::PickModel => {
                 if let Some(model) = open_model_picker(&mut app, shell, input, "").await? {
-                    app = transition(app, shell, input, Reconfig::Model(model)).await?;
+                    (app, _) = switch_and_save_model(app, shell, input, model, reload).await?;
                 }
             }
             PendingIdleAction::PickThinking => {
@@ -11263,8 +11288,10 @@ async fn run_idle_command_inner(
         Command::Fast(requested) => apply_fast_command(&mut app, shell, requested),
         Command::Model(Some(term)) => {
             if let Some(model) = model_for_term(&mut app, shell, input, term).await? {
-                app = boxed_idle_app_action(app, |app| {
-                    transition(app, shell, input, Reconfig::Model(model))
+                let (shell, input, reload) = (&mut *shell, &mut *input, &mut *reload);
+                app = boxed_idle_app_action(app, |app| async move {
+                    let (app, _) = switch_and_save_model(app, shell, input, model, reload).await?;
+                    Ok(app)
                 })
                 .await?;
             }
@@ -11297,8 +11324,10 @@ async fn run_idle_command_inner(
         }
         Command::Model(None) => {
             if let Some(model) = open_model_picker(&mut app, shell, input, "").await? {
-                app = boxed_idle_app_action(app, |app| {
-                    transition(app, shell, input, Reconfig::Model(model))
+                let (shell, input, reload) = (&mut *shell, &mut *input, &mut *reload);
+                app = boxed_idle_app_action(app, |app| async move {
+                    let (app, _) = switch_and_save_model(app, shell, input, model, reload).await?;
+                    Ok(app)
                 })
                 .await?;
             }

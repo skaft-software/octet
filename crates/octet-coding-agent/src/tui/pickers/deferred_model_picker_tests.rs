@@ -151,3 +151,36 @@ async fn model_picker_opens_filtered_by_a_search_term_and_selects_its_first_matc
     let selected = future.await.unwrap().expect("a filtered model is selected");
     assert!(selected.0.contains("sonnet"), "{selected:?}");
 }
+
+#[tokio::test]
+async fn choosing_in_the_live_model_picker_leaves_saving_to_the_switch() {
+    // A write to config.toml that the session did not announce reloads the Pi
+    // adapter, which renames every Pi provider route. The idle loop switches
+    // first and then saves through `persist_configuration`, as `/model <id>`
+    // does, so the picker itself must not write the choice.
+    let (_directory, mut app) = crate::compaction::tests::app_for_estimate();
+    let config = crate::cli::global_config_path().expect("test HOME is absolute");
+    std::fs::create_dir_all(config.parent().unwrap()).unwrap();
+    std::fs::write(&config, "# picker probe\n").unwrap();
+    let before = std::fs::read(&config).ok();
+    let (sender, receiver) = tokio::sync::mpsc::channel(1);
+    let mut input = ReceiverStream::new(receiver);
+    let mut shell = InteractiveShell::test_shell();
+    let future = optional_model_picker_live(&mut shell, &mut input, &mut app, None, "sonnet");
+    tokio::pin!(future);
+    assert!(futures_util::poll!(future.as_mut()).is_pending());
+    sender
+        .send(Ok(Event::Key(KeyEvent::new(
+            KeyCode::Enter,
+            KeyModifiers::NONE,
+        ))))
+        .await
+        .unwrap();
+    let selected = future.await.unwrap().expect("a filtered model is selected");
+    assert_eq!(
+        std::fs::read(&config).ok(),
+        before,
+        "the picker saved {} before the switch",
+        selected.0
+    );
+}

@@ -437,6 +437,25 @@ async fn new_resume_and_fork_sessions_resolve_the_chosen_provider_model_again() 
     }
 }
 
+/// Choosing an extension provider model restarts the session's extensions, so
+/// its route is rebuilt. The status bar reads the provider's name from the
+/// rebuilt catalog right away, not its generated endpoint id until a later turn.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_chosen_extension_provider_model_is_named_by_its_provider_right_after_the_switch() {
+    let directory = tempfile::tempdir().unwrap();
+    let app = provider_app(directory.path());
+    let chosen = app.catalog.resolve(&ModelId(MODEL_ID.into())).unwrap();
+    let mut app = rebuild_app(app, Some(chosen), None, None, None).unwrap();
+    assert_eq!(
+        crate::app::provider_label(&app.catalog, &app.model),
+        "fixture provider",
+        "endpoint {}",
+        app.model.endpoint.id.0
+    );
+    assert_bound_to_live_route(&app);
+    app.executable_extensions.shutdown().await;
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_changed_declaration_keeps_the_route_fence_across_new_resume_and_fork_sessions() {
     for transition in ["new", "resume", "fork", "same-session-resume"] {

@@ -1114,6 +1114,18 @@ pub(crate) fn user_cache_warming_policy() -> anyhow::Result<(octet_agent::CacheW
     }
 }
 
+/// Save the default model from a live session and return the checked write, so
+/// the session acknowledges its own edit. Unacknowledged, the config watcher
+/// reloads resources and extensions, and the Pi adapter renames its routes.
+pub(crate) fn persist_model_selection(
+    model: &str,
+) -> anyhow::Result<Option<crate::reload::AppliedConfigWrite>> {
+    let path = global_config_path().ok_or_else(|| {
+        anyhow::anyhow!("cannot persist model: user home directory is unavailable")
+    })?;
+    persist_keys_to_path(&[("model", model)], &path, true)
+}
+
 pub fn persist_model(model: &str) -> anyhow::Result<()> {
     let path = global_config_path().ok_or_else(|| {
         anyhow::anyhow!("cannot persist model: user home directory is unavailable")
