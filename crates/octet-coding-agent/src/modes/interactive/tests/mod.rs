@@ -26,6 +26,7 @@ mod codex_context_window_tests;
 mod compaction_ui_pump_tests;
 mod delegated_session_presentation_tests;
 mod dialog_and_message_lifecycle_tests;
+mod ephemeral_session_exit_tests;
 mod extension_lifecycle_progress_tests;
 mod fast_commands_and_compaction_tests;
 mod goal_command_tests;

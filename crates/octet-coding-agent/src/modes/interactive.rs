@@ -8021,7 +8021,16 @@ where
 /// `agent_session_path`, and octet deliberately does not — its transcript path
 /// never leaves the process.
 fn herdr_session_id(app: &App) -> Option<String> {
-    terminal_goal_session_id(app.agent.session()).ok()
+    resumable_session_id(app.agent.session(), &app.config.session_dir)
+}
+
+/// The id `octet --resume` accepts, or `None` for a `--no-session` transcript:
+/// it is deleted when octet exits, so nothing may offer to resume it.
+fn resumable_session_id(session: &Session, session_dir: &Path) -> Option<String> {
+    if crate::session_store::is_ephemeral_transcript_root(session_dir) {
+        return None;
+    }
+    terminal_goal_session_id(session).ok()
 }
 
 /// A restored lookup needs the same store root and workspace as the live App;
@@ -11611,7 +11620,7 @@ fn rendered_shell_captures(
 }
 
 fn resume_command_for_session(session: &Session, config: &crate::config::Config) -> Option<String> {
-    let id = crate::app::bootstrap::terminal_goal_session_id(session).ok()?;
+    let id = resumable_session_id(session, &config.session_dir)?;
     let mut command = format!("octet --resume {}", posix_shell_quote(&id));
 
     let session_dir = absolute_resume_path(&config.session_dir, &config.invocation_cwd);
