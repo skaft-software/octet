@@ -31,3 +31,23 @@ fn an_ephemeral_session_offers_no_resume_command_or_restore_id() {
         "Herdr was given a deleted session to restore"
     );
 }
+
+#[test]
+fn a_forced_restart_of_an_ephemeral_session_is_refused_with_a_reason() {
+    let _exclusive_ephemeral = crate::session_store::EPHEMERAL_TEST_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let (_directory, app) = crate::compaction::tests::app_for_estimate();
+    assert!(restart_session_id(&app).is_ok());
+
+    let accounting = tempfile::tempdir().unwrap();
+    crate::session_store::begin_ephemeral_run(
+        app.config.session_dir.clone(),
+        accounting.path().to_path_buf(),
+        app.config.workspace.clone(),
+    );
+    let restart = restart_session_id(&app);
+    let _ = crate::session_store::finish_ephemeral_run();
+    let reason = restart.expect_err("a restart would resume a deleted transcript");
+    assert!(reason.contains("--no-session"), "{reason}");
+}

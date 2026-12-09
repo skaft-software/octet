@@ -6169,16 +6169,9 @@ where
             "reload failed: restart executable capture; repair the octet installation, then retry /reload --force".into(),
         )));
     };
-    let session_id = match crate::app::bootstrap::terminal_goal_session_id(app.agent.session()) {
+    let session_id = match restart_session_id(&app) {
         Ok(id) => id,
-        Err(_) => {
-            return Ok((
-                app,
-                HostReloadResult::Problem(
-                    "reload failed: restart session identity; save this session before retrying /reload --force".into(),
-                ),
-            ));
-        }
+        Err(reason) => return Ok((app, HostReloadResult::Problem(reason))),
     };
     reexec.set_session_id(session_id);
     // Resolve the executable *now*. An update commonly retargets a symlink or
@@ -8022,6 +8015,18 @@ where
 /// never leaves the process.
 fn herdr_session_id(app: &App) -> Option<String> {
     resumable_session_id(app.agent.session(), &app.config.session_dir)
+}
+
+/// The session a forced restart resumes in the new process. A `--no-session`
+/// transcript lives in a store the new process cannot see and is deleted by this
+/// one's exit handling, which `exec` would skip, so that restart is refused.
+fn restart_session_id(app: &App) -> Result<String, String> {
+    if crate::session_store::is_ephemeral_transcript_root(&app.config.session_dir) {
+        return Err("reload failed: a --no-session run keeps no session to resume; quit and start octet again to restart".into());
+    }
+    terminal_goal_session_id(app.agent.session()).map_err(|_| {
+        "reload failed: restart session identity; save this session before retrying /reload --force".to_owned()
+    })
 }
 
 /// The id `octet --resume` accepts, or `None` for a `--no-session` transcript:
