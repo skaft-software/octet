@@ -268,6 +268,25 @@ test('the first provider error tells the user where the reason was logged, once 
   }
 });
 
+test('a request the adapter refuses before the provider runs is logged and pointed to like a provider error', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'octet-provider-refusal-log-')), previous = process.env.OCTET_PI_COMPAT_CACHE;
+  process.env.OCTET_PI_COMPAT_CACHE = directory;
+  try {
+    const value = await registered(() => { assert.fail('a refused request never reaches the provider'); });
+    const input = params(value);
+    input.request.tools = [{ name: 'later', description: 'deferred', parameters: { type: 'object' }, async: true }];
+    await assert.rejects(prepareProviderStream(value.runtime, input, value.store), /async/);
+    const logged = readFileSync(join(directory, 'provider-errors.log'), 'utf8');
+    assert.match(logged, /pi-local-provider .*async/);
+    const notices = value.frames.filter(frame => frame.method === 'notification');
+    assert.equal(notices.length, 1);
+    assert.ok(notices[0].params.message.includes(join(directory, 'provider-errors.log')));
+  } finally {
+    if (previous === undefined) delete process.env.OCTET_PI_COMPAT_CACHE; else process.env.OCTET_PI_COMPAT_CACHE = previous;
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test('oversized native payload becomes a contiguous terminal error, not an invalid wire frame', async () => {
   const value = await registered(() => (async function* () {
     const partial = {content:[{type:'text',text:''}]};

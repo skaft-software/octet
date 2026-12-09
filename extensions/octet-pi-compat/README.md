@@ -70,8 +70,8 @@ startup hooks. `OCTET_PI_COMPAT_CACHE` explicitly overrides the location; keep i
 outside watched extension/resource trees. Generated manifests pin capture's cache
 location for runtime reuse.
 
-When a Pi extension provider such as `pi-claude-code` ends a turn with an error, octet shows only the
-provider and stage. The adapter keeps the provider's own message, redacted and cut to 600 characters, as
+When a Pi extension provider such as `pi-claude-code` ends a turn with an error, or the adapter refuses
+its request before it runs, octet shows only the provider and stage. The adapter keeps the message, redacted and cut to 600 characters, as
 one line in `provider-errors.log` in that same private cache; the file is capped at 128 KiB and holds the
 newest lines. The first failure from each provider adds a warning that gives the log's path.
 

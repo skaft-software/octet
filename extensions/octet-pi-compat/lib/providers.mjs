@@ -472,7 +472,18 @@ function providerRequestCallbacks(runtime, id, controller) {
     },
   };
 }
+// A request refused here fails the turn before the provider runs, so keep its
+// reason in the same private log as a provider's own error.
 export async function prepareProviderStream(runtime, params, store) {
+  try {
+    return await prepareAcceptedProviderStream(runtime, params, store);
+  } catch (error) {
+    const name = runtime.features?.has('provider_proxy_v1') ? providers(runtime).committed.get(params?.provider_id)?.name : undefined;
+    if (name) pointToProviderErrorLog(runtime, name, recordProviderError(name, error?.message));
+    throw error;
+  }
+}
+async function prepareAcceptedProviderStream(runtime, params, store) {
   runtime.require('provider_proxy_v1');
   fields(params, ['stream_id', 'provider_id', 'model_id', 'request', 'authorization_lease', 'request_hooks'], 'provider stream');
   bounded(params.stream_id, 'provider stream id', 256);
