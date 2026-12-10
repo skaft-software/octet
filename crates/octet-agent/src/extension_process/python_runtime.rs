@@ -940,8 +940,10 @@ async fn probe_python(
         .env_clear()
         .envs(super::sanitized_subprocess_environment())
         .kill_on_drop(true);
+    // Like every other tool and extension child, the probe gets no
+    // controlling terminal (#648).
     #[cfg(unix)]
-    command.process_group(0);
+    super::start_in_own_session(&mut command);
     #[cfg(windows)]
     let launch = super::WindowsProcessLaunch::extension(&mut command)?;
     let mut child = match command.spawn() {
