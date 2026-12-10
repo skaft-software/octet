@@ -10141,6 +10141,8 @@ impl sexy_tui_rs::Terminal for TestTerminal {
 /// desktops (Wayland compositors such as Hyprland, and X11) get their own
 /// helper the way macOS gets `pbcopy`. An environment that declares no display
 /// gets no helper at all.
+// Test builds replace the caller, and only the Linux test calls this directly.
+#[cfg_attr(all(test, any(target_os = "macos", windows)), allow(dead_code))]
 fn native_clipboard_writers(
     has_env: impl Fn(&str) -> bool,
 ) -> Vec<(&'static str, &'static [&'static str])> {
