@@ -312,6 +312,29 @@ test('the provider error log never keeps a credential, whatever its shape', () =
   }
 });
 
+test('the provider error log drops keys in URLs, bare tokens, vendor key formats and every cookie', () => {
+  const cases = [
+    ['GET https://generativelanguage.googleapis.com/v1beta/models/x:generate?alt=sse&key=AIzaSyA1234567890abcdefghijklmnopqrs failed', 'AIzaSyA1234567890'],
+    ['POST /v1/x?access_token=ya29.a0Abc123def456ghi789 returned 401', 'ya29.a0Abc123'],
+    ['token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.c2lnbmF0dXJl is expired', 'eyJhbGciOiJIUzI1NiJ9'],
+    ['invalid credential github_pat_11ABCDEFG0123456789_abcdefghijklmnop', 'github_pat_11ABCDEFG'],
+    ['AWS key AKIAIOSFODNN7EXAMPLE is not authorized', 'AKIAIOSFODNN7EXAMPLE'],
+    ['could not reach https://user:hunter2pass@proxy.example/v1', 'hunter2pass'],
+    ['Cookie: a=first; other=second-value; third=third-value', 'second-value'],
+    ['Cookie: a=first; other=second-value; third=third-value', 'third-value'],
+    ['slack xoxb-1234567890-abcdefghijkl rejected', 'xoxb-1234567890'],
+  ];
+  for (const [line, secret] of cases) {
+    const redacted = redactProviderError(line);
+    assert.ok(!redacted.includes(secret), `${line} -> ${redacted}`);
+    assert.match(redacted, /\[redacted\]/, line);
+  }
+  // Ordinary error words stay readable.
+  for (const plain of ['rate limit for model claude-sonnet-4-5: token budget exceeded', 'the key is missing from the request body', '{"error":{"message":"Invalid API key"}}']) {
+    assert.equal(redactProviderError(plain), plain);
+  }
+});
+
 test('a request the adapter refuses before the provider runs is logged and pointed to like a provider error', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'octet-provider-refusal-log-')), previous = process.env.OCTET_PI_COMPAT_CACHE;
   process.env.OCTET_PI_COMPAT_CACHE = directory;

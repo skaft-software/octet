@@ -11,14 +11,32 @@ import { startupCacheDirectory } from './startup-cache.mjs';
 
 export const providerErrorLogName = 'provider-errors.log';
 const limitBytes = 128 * 1024, keepBytes = 64 * 1024, messageChars = 600;
-// An HTTP scheme word (`Bearer`, `Basic`) stays and the credential after it goes,
-// including after a credential-named key, whose value may start with a scheme.
-const secrets = /(\b(?:bearer|basic)\s+)[^\s"',;]+|\b(?:sk|pk|key|tok|ghp|gho)[-_][A-Za-z0-9_-]{12,}|((?:api[_-]?key|token|authorization|password|secret|cookie)["']?\s*[:=]\s*["']?(?:(?:bearer|basic)\s+)?)[^\s"',;}]+/gi;
+// Each rule keeps its first capture group (a scheme word, key name or URL user)
+// and replaces the credential after it. Rules run in order; a whole cookie
+// header goes first so no later rule leaves a cookie value behind.
+const redactions = [
+  // Every cookie in a Cookie or Set-Cookie header, up to a quote, brace or end.
+  /(\b(?:set-)?cookie["']?\s*[:=]\s*["']?)[^"'}]+/gi,
+  // The password in a URL's user information: //user:password@host.
+  /(\/\/[^\s/:@]+:)[^\s/@]+(?=@)/g,
+  // A credential in a query string, such as Gemini's ?key=.
+  /([?&](?:key|api[_-]?key|access_token|token|auth|sig|signature|password)=)[^&\s"'#]+/gi,
+  // An HTTP scheme word stays and the credential after it goes; a bare `token`
+  // counts only before something token-shaped, so "token budget" stays.
+  /(\b(?:bearer|basic)\s+)[^\s"',;]+/gi,
+  /(\btoken\s+)[A-Za-z0-9._~+/=-]{16,}/gi,
+  // Vendor key formats recognizable without a key name.
+  /()\b(?:sk|pk|key|tok|ghp|gho|ghu|ghs|ghr|github_pat|glpat|xox[abprs])[-_][A-Za-z0-9_-]{10,}/gi,
+  /()\b(?:AIza[0-9A-Za-z_-]{30,}|(?:AKIA|ASIA)[0-9A-Z]{16})\b/g,
+  /()\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+/g,
+  // A credential-named key, whose value may start with a scheme word.
+  /((?:api[_-]?key|token|authorization|password|secret)["']?\s*[:=]\s*["']?(?:(?:bearer|basic)\s+)?)[^\s"',;}]+/gi,
+];
 
 export function redactProviderError(value) {
-  const text = typeof value === 'string' ? value : '';
-  return text.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(secrets, (_, bearer, assigned) => `${bearer ?? assigned ?? ''}[redacted]`)
-    .replace(/\s+/g, ' ').trim().slice(0, messageChars);
+  let text = (typeof value === 'string' ? value : '').replace(/[\u0000-\u001f\u007f]+/g, ' ');
+  for (const rule of redactions) text = text.replace(rule, (_, kept) => `${kept ?? ''}[redacted]`);
+  return text.replace(/\s+/g, ' ').trim().slice(0, messageChars);
 }
 
 // Returns the log path when a line was written, so the caller can point to it.

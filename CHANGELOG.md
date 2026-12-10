@@ -6,7 +6,7 @@
 
 - Quit with `/quit`, as in Pi, as well as `/exit`.
 - Set how many lines `read` returns by default with `OCTET_READ_DEFAULT_LIMIT`.
-- Keep why a Pi extension provider turn failed, or why the adapter refused it, in a private `provider-errors.log`, and give its path on first failure.
+- Keep why a Pi extension provider turn failed, or why the adapter refused it, in a private `provider-errors.log` with credentials removed, and give its path.
 
 ### Changed
 
