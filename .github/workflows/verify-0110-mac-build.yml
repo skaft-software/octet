@@ -1,0 +1,25 @@
+name: Build a macOS octet binary for local checking
+on:
+  push:
+    branches: [verify/0110-mac-build]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: a0829ff4521267e4171c8834e31dfcb8ef5c6fad
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@599c45df1a24c1c63ae1129a7e59f46654b8fb66
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo build -p octet-coding-agent --bin octet --bin octet-host --profile ci-test --locked
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: octet-a0829ff4-aarch64-apple-darwin
+          path: |
+            target/ci-test/octet
+            target/ci-test/octet-host
+          retention-days: 3
