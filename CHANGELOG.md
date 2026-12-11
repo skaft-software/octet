@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Keep extension status and widgets out of `-p` and JSON output, as Pi does, so stderr shows only warnings and errors.
+
 ## [0.10.9] - 2026-12-11
 
 ### Added

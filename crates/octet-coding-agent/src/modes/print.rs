@@ -411,10 +411,12 @@ async fn run_prompt(
     for notification in app.executable_extensions.turn_end_notices(completed).await {
         crate::output::stderr_multiline(format!("extension: {notification}"));
     }
-    let presentation = app.executable_extensions.presentation_text();
-    if !presentation.is_empty() {
-        crate::output::stderr!("extension state:\n{presentation}");
-    }
+    // Pi's print mode binds extensions with a no-op UI context, so status,
+    // widgets and other presentation go nowhere (pi
+    // packages/coding-agent/src/core/extensions/runner.ts noOpUIContext,
+    // bound without a UI by modes/print-mode.ts bindExtensions). Drain pending
+    // events without rendering a headless presentation fallback.
+    let _ = app.executable_extensions.drain_events();
     if outcome.shutdown_requested() {
         let _ = tokio::time::timeout(
             std::time::Duration::from_millis(1400),
