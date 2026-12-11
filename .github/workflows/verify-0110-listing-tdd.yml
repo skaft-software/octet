@@ -1,0 +1,42 @@
+name: Verify print-mode presentation test fails before and passes after the fix
+on:
+  push:
+    branches: [verify/0110-listing-tdd]
+permissions:
+  contents: read
+jobs:
+  tdd:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - sha: ec48dd82ca74e18b749a159265e45b432a9a10f9
+            expect: fail
+          - sha: a0829ff4521267e4171c8834e31dfcb8ef5c6fad
+            expect: pass
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@599c45df1a24c1c63ae1129a7e59f46654b8fb66
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: "22.19.0"
+      - name: Install reviewed Pi adapter test dependencies
+        run: npm ci --prefix extensions/octet-pi-compat --ignore-scripts --no-audit --no-fund
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Run the print-mode presentation test
+        run: |
+          set +e -uo pipefail
+          test "$(git rev-parse HEAD)" = "${{ matrix.sha }}"
+          cargo test -p octet-coding-agent --test extension_provider_listing --profile ci-test --locked -- --nocapture 2>&1 | tee test.log
+          rc=${PIPESTATUS[0]}
+          echo "exit=$rc expect=${{ matrix.expect }}"
+          if [ "${{ matrix.expect }}" = fail ]; then
+            [ "$rc" -ne 0 ] && grep -q 'extension model missing from --list-models' test.log
+          else
+            [ "$rc" -eq 0 ]
+          fi
