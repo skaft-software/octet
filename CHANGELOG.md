@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-## [0.10.9] - 2026-12-10
+## [0.10.9] - 2026-12-11
 
 ### Added
 
@@ -28,6 +28,7 @@
 - Show extension warnings from a failed turn in `-p`, plain, RPC and host mode, such as where a Pi provider logged why it failed.
 - Switch models from the `/model` picker without restarting Pi extensions, so `pi-claude-code` models keep their names, and save `/model <name>` as Pi does.
 - Keep a `pi-claude-code` turn going when an MCP server connects mid-turn, instead of failing the next request on its new tools.
+- Parse JSON with serde_json 1.0.157, which fixes three security advisories, including a stack overflow on deeply nested input.
 
 ## [0.10.8] - 2026-12-04
 
