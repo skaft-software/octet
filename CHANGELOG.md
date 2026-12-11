@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- List models that extension providers such as `pi-claude-code` add in `--list-models` and `doctor`, as Pi does.
 - Keep extension status and widgets out of `-p` and JSON output, as Pi does, so stderr shows only warnings and errors.
 
 ## [0.10.9] - 2026-12-11

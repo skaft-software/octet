@@ -379,8 +379,9 @@ remain disabled; the appearance selector is not a theme loader. See
 - `/status`, `/exit` — product status and lifecycle controls.
 
 The top-level `octet doctor` command performs read-mostly prerequisite, provider,
-and model-visibility checks without constructing an Agent or starting executable
-extensions. `--telemetry PATH` is an explicit opt-in for machine-readable
+and model-visibility checks without constructing an Agent. Like `--list-models`,
+it starts enabled provider extensions headlessly, as `-p` does, so models they
+register (such as `pi-claude-code`'s) are visible. `--telemetry PATH` is an explicit opt-in for machine-readable
 request/tool/compaction measurements; it is not part of the durable session
 schema and is not rendered as one transcript row per event.
 

@@ -1,19 +1,19 @@
 //! Lightweight local setup diagnostics.
 //!
 //! `doctor` is intentionally a read-mostly command. It performs the same
-//! provider catalog construction as startup (including optional discovery), but
-//! does not create an Agent, open a model session, or start extensions.
+//! provider catalog construction as startup (including optional discovery) and
+//! starts enabled provider extensions headlessly, as `-p` does, so models they
+//! register are visible. It does not create an Agent or open a model session.
 
 use std::collections::BTreeMap;
 use std::net::IpAddr;
 use std::process::Command;
 
-use crate::app::bootstrap::model_catalog_with_offline;
 use crate::config::Config;
 
 /// Print local prerequisites and provider/model visibility.
 pub fn run(config: &Config) -> anyhow::Result<()> {
-    let catalog = model_catalog_with_offline(config.offline)?;
+    let catalog = crate::app::bootstrap::bootstrap(config.clone())?.selectable_catalog()?;
     let mut lines = vec![
         format!("octet doctor {}", env!("CARGO_PKG_VERSION")),
         format!(
@@ -45,7 +45,9 @@ pub fn run(config: &Config) -> anyhow::Result<()> {
         let Ok(model) = catalog.resolve(&spec.id) else {
             continue;
         };
-        let key = model.endpoint.id.0.clone();
+        let key = catalog
+            .endpoint_label(&model.endpoint.id)
+            .map_or_else(|| model.endpoint.id.0.clone(), str::to_owned);
         let summary = endpoints.entry(key).or_insert_with(|| EndpointSummary {
             display: endpoint_display(&model.endpoint.base_url),
             local: is_local_endpoint(&model.endpoint.base_url),
@@ -88,10 +90,16 @@ pub fn run(config: &Config) -> anyhow::Result<()> {
         );
     }
     if let Some(model) = config.model.as_ref() {
+        // `provider/api_name` names an extension model as the picker does.
+        let model = crate::app::bootstrap::resolve_launch_extension_alias(&catalog, model.clone());
+        let model = &model;
         match catalog.resolve(model) {
             Ok(resolved) => lines.push(format!(
                 "selected model: {} via {}",
-                resolved.spec.id.0, resolved.endpoint.id.0
+                crate::app::qualified_model_reference(&catalog, &resolved),
+                catalog
+                    .endpoint_label(&resolved.endpoint.id)
+                    .unwrap_or(&resolved.endpoint.id.0)
             )),
             Err(_) => issues.push(format!(
                 "configured model `{}` is not visible; check credentials, offline mode, and model metadata",

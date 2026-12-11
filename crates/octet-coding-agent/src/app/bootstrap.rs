@@ -237,6 +237,16 @@ impl Bootstrap {
         catalog
     }
 
+    /// The full selectable catalog: every configured provider plus the models
+    /// enabled provider extensions register, started headlessly as `-p` starts
+    /// them. Pi lists models only after its runtime binds extensions
+    /// (pi packages/coding-agent/src/main.ts, `listModels` after the runtime).
+    pub(crate) fn selectable_catalog(&mut self) -> anyhow::Result<ModelCatalog> {
+        self.enrich_catalog()?;
+        self.preflight_extension_providers()?;
+        Ok(self.catalog_with_extension_providers())
+    }
+
     /// Supply an already-open session for the next launch.
     ///
     /// Hosts use this to keep authorization bound to a caller-opened file
@@ -7736,7 +7746,7 @@ pub async fn resolve_launch_interactive(
 }
 
 /// Resolve provider/model aliases against already-admitted extension routes.
-fn resolve_launch_extension_alias(catalog: &ModelCatalog, id: ModelId) -> ModelId {
+pub(crate) fn resolve_launch_extension_alias(catalog: &ModelCatalog, id: ModelId) -> ModelId {
     if catalog.resolve(&id).is_ok() {
         return id;
     }

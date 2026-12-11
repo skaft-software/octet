@@ -612,23 +612,32 @@ fn expand_input(args: &[String], stdin: &str, cwd: &Path) -> anyhow::Result<Invo
 }
 
 pub(crate) fn list_models(config: &Config, search: &str) -> anyhow::Result<()> {
-    let catalog = crate::app::bootstrap::model_catalog_with_offline(config.offline)?;
+    // Includes models enabled provider extensions register, as Pi's
+    // `--list-models` runs after its runtime binds extensions.
+    let catalog = crate::app::bootstrap::bootstrap(config.clone())?.selectable_catalog()?;
+    // Extension routes have generated endpoint and model ids; name them by the
+    // provider label and API name the picker shows.
+    let named = |spec: &octet_ai::ModelSpec| match catalog.endpoint_label(&spec.endpoint) {
+        Some(label) if !spec.api_name.is_empty() => (label.to_owned(), spec.api_name.clone()),
+        _ => (spec.endpoint.0.clone(), spec.id.0.clone()),
+    };
     let mut models = catalog
         .models()
-        .filter(|spec| fuzzy_match(search, &format!("{} {}", spec.endpoint.0, spec.id.0)))
+        .map(|spec| (named(spec), spec))
+        .filter(|((provider, id), _)| fuzzy_match(search, &format!("{provider} {id}")))
         .collect::<Vec<_>>();
-    models.sort_by(|a, b| (&a.endpoint.0, &a.id.0).cmp(&(&b.endpoint.0, &b.id.0)));
+    models.sort_by(|(a, _), (b, _)| a.cmp(b));
     if models.is_empty() {
         crate::output::stdout_line("No matching available models.");
         return Ok(());
     }
     let mut table = vec!["PROVIDER\tMODEL\tCONTEXT\tMAX-OUT\tTHINKING\tIMAGES".to_owned()];
-    for model in models {
+    for ((provider, id), model) in models {
         let terminal = crate::output::stdout_is_terminal();
         table.push(format!(
             "{}\t{}\t{}\t{}\t{}\t{}",
-            crate::output::table_field(&model.endpoint.0, terminal),
-            crate::output::table_field(&model.id.0, terminal),
+            crate::output::table_field(&provider, terminal),
+            crate::output::table_field(&id, terminal),
             model.limits.context_window,
             model.limits.max_output_tokens,
             model.capabilities.reasoning.is_some(),
