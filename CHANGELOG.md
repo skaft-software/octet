@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.10.9] - 2026-12-10
+
 ### Added
 
 - Quit with `/quit`, as in Pi, as well as `/exit`.
