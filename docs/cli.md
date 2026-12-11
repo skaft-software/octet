@@ -314,8 +314,8 @@ octet extension list
 ```
 
 The six executable bundles are pinned exactly to the
-running host: 0.10.8 bundles require `=0.10.8`. See the
-[0.10.8 release notes](releases/v0.10.8.md) and the version-pinned GitHub release
+running host: 0.10.9 bundles require `=0.10.9`. See the
+[0.10.9 release notes](releases/v0.10.9.md) and the version-pinned GitHub release
 for published assets. Catalog installs need verified published assets that
 match the running host version:
 

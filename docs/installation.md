@@ -4,19 +4,19 @@
 
 <a id="binary-availability"></a>
 
-## octet 0.10.8
+## octet 0.10.9
 
-The commands below install the published octet **0.10.8** release. The **0.10.9 release candidate** is source only.
+The commands below install the published octet **0.10.9** release.
 
 Install the native agent below, then
 [enable the optional Pi adapter](pi-compatibility.md). The
-[release notes](releases/v0.10.8.md) describe changes and known boundaries.
+[release notes](releases/v0.10.9.md) describe changes and known boundaries.
 
 ## Install native binaries
 
-Native v0.10.8 packages target macOS Apple silicon and Intel, GNU/Linux x86-64,
+Native v0.10.9 packages target macOS Apple silicon and Intel, GNU/Linux x86-64,
 and Windows x86-64 (MSVC, preview). Use the version-pinned
-[GitHub release](https://github.com/skaft-software/octet/releases/tag/v0.10.8)
+[GitHub release](https://github.com/skaft-software/octet/releases/tag/v0.10.9)
 for signed assets, exact-source CI and public-install receipts. Use only channels
 recorded as available there; unsigned development artifacts are not a release.
 
@@ -26,16 +26,16 @@ but does not independently verify its Sigstore signature. Native MSVC artifact
 qualification is separate from GNU test builds.
 
 ```powershell
-irm https://github.com/skaft-software/octet/releases/download/v0.10.8/install-octet.ps1 | iex
-octet --version   # octet 0.10.8
+irm https://github.com/skaft-software/octet/releases/download/v0.10.9/install-octet.ps1 | iex
+octet --version   # octet 0.10.9
 ```
 
 On macOS and GNU/Linux:
 
 ```sh
 curl --proto '=https' --tlsv1.2 -LsSf \
-  https://github.com/skaft-software/octet/releases/download/v0.10.8/install-octet.sh | sh
-octet --version   # octet 0.10.8
+  https://github.com/skaft-software/octet/releases/download/v0.10.9/install-octet.sh | sh
+octet --version   # octet 0.10.9
 ```
 
 On macOS and Linux, the updated installer keeps the verified signature checker in
@@ -51,10 +51,10 @@ registries remain separate, unpublished channels. CLI installation with Bun is u
 
 ## Install from npm
 
-**v0.10.8 is published to npm.** Pin the release rather than following a mutable dist-tag:
+**v0.10.9 is published to npm.** Pin the release rather than following a mutable dist-tag:
 
 ```sh
-npm install -g @skaft/octet@0.10.8
+npm install -g @skaft/octet@0.10.9
 octet --version
 ```
 
@@ -130,7 +130,7 @@ send the notes or the command to the model.
 
 ## Build from a checkout
 
-This checkout targets the octet 0.10.9 release candidate. Check `octet --version`,
+This checkout targets the octet 0.10.9 release. Check `octet --version`,
 and use matching source extension manifests from this checkout. A source build isn't a signed
 release artifact and doesn't replace an installed binary.
 
@@ -155,9 +155,9 @@ need Git for Windows or another Bash-compatible shell.
 
 ## Optional packages
 
-Executable extension bundles are pinned to the host version. The 0.10.8 catalog
+Executable extension bundles are pinned to the host version. The 0.10.9 catalog
 includes six optional bundles, including Pi. Older bundles need their matching
-host; do not reuse a 0.9.6 bundle with octet 0.10.8.
+host; do not reuse a 0.9.6 bundle with octet 0.10.9.
 
 ```sh
 octet extension install octet-web-search
