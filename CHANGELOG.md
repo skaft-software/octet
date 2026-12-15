@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Refresh the bundled model prices, names and capabilities from models.dev: 59 new models, including GPT-6.3 Astra, and models.dev no longer lists 29 old ones.
+
 ### Fixed
 
 - Keep extension status and widgets out of `-p` and JSON output, as Pi does, so stderr shows only warnings and errors.

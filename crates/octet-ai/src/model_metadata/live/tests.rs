@@ -80,23 +80,23 @@ fn catalog_with(openai_models: Value) -> Vec<u8> {
         .expect("catalog bytes")
 }
 
-/// `openai/gpt-5` is in the compiled snapshot at $1.25 / $10 per million.
+/// `openai/gpt-4.1` is in the compiled snapshot at $2 / $8 per million.
 #[test]
 fn live_prices_are_checked_against_the_snapshot_per_model() {
-    assert!(super::super::lookup_pricing_rates("openai/gpt-5").is_some());
+    assert!(super::super::lookup_pricing_rates("openai/gpt-4.1").is_some());
     let tool = |input: f64, output: f64| {
         serde_json::json!({"name": "Model", "tool_call": true,
                            "cost": {"input": input, "output": output}})
     };
     let (metadata, rejected) = live_metadata_from_models_dev(&catalog_with(serde_json::json!({
-        "gpt-5": tool(0.1, 10.0),
-        "gpt-5-mini": tool(0.25, 0.0),
+        "gpt-4.1": tool(0.1, 8.0),
+        "gpt-5.4-mini": tool(0.75, 0.0),
         "gpt-9-new": tool(0.0, 1.0),
         "gpt-9-priced": tool(1.0, 8.0),
     })))
     .unwrap();
     // A >10x drop and a new zero rate keep the built-in data or stay unpriced.
-    assert!(!metadata.pricing.contains_key("openai/gpt-5"));
+    assert!(!metadata.pricing.contains_key("openai/gpt-4.1"));
     assert!(!metadata.pricing.contains_key("openai/gpt-9-new"));
     assert_eq!(
         metadata.pricing["openai/gpt-9-priced"],
@@ -110,13 +110,14 @@ fn live_prices_are_checked_against_the_snapshot_per_model() {
     );
     assert!(rejected
         .iter()
-        .any(|line| line == "openai/gpt-5: input price dropped more than 10x"));
+        .any(|line| line == "openai/gpt-4.1: input price dropped more than 10x"));
     assert!(rejected
         .iter()
         .any(|line| line.starts_with("openai/gpt-9-new: a new model needs non-zero")));
-    if super::super::lookup_pricing_rates("openai/gpt-5-mini").is_some_and(|rates| rates.output > 0)
+    if super::super::lookup_pricing_rates("openai/gpt-5.4-mini")
+        .is_some_and(|rates| rates.output > 0)
     {
-        assert!(!metadata.pricing.contains_key("openai/gpt-5-mini"));
+        assert!(!metadata.pricing.contains_key("openai/gpt-5.4-mini"));
     }
 }
 

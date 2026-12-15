@@ -370,6 +370,13 @@
     "output": 600000,
     "reasoning": null
   },
+  "fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-1017-flex-spot": {
+    "cache_read": 1500,
+    "cache_write_5m": 0,
+    "input": 75000,
+    "output": 300000,
+    "reasoning": null
+  },
   "fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-1017-spot": {
     "cache_read": 3000,
     "cache_write_5m": 0,
@@ -391,6 +398,13 @@
     "output": 1800000,
     "reasoning": null
   },
+  "fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-1017-us-spot": {
+    "cache_read": 4500,
+    "cache_write_5m": 0,
+    "input": 225000,
+    "output": 900000,
+    "reasoning": null
+  },
   "fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-spot": {
     "cache_read": 3000,
     "cache_write_5m": 0,
@@ -403,6 +417,20 @@
     "cache_write_5m": 0,
     "input": 450000,
     "output": 1800000,
+    "reasoning": null
+  },
+  "fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-us-spot": {
+    "cache_read": 4500,
+    "cache_write_5m": 0,
+    "input": 225000,
+    "output": 900000,
+    "reasoning": null
+  },
+  "fireworks/accounts/fireworks/routers/ember-1-spot": {
+    "cache_read": 150000,
+    "cache_write_5m": 0,
+    "input": 1500000,
+    "output": 7500000,
     "reasoning": null
   },
   "fireworks/accounts/fireworks/routers/glm-5p3-fast": {
@@ -419,6 +447,20 @@
     "output": 250000,
     "reasoning": null
   },
+  "fireworks/accounts/fireworks/routers/glm-5p3-flash-flex-spot": {
+    "cache_read": 7500,
+    "cache_write_5m": 0,
+    "input": 37500,
+    "output": 125000,
+    "reasoning": null
+  },
+  "fireworks/accounts/fireworks/routers/glm-5p3-flash-spot": {
+    "cache_read": 15000,
+    "cache_write_5m": 0,
+    "input": 75000,
+    "output": 250000,
+    "reasoning": null
+  },
   "fireworks/accounts/fireworks/routers/glm-5p3-flash-us": {
     "cache_read": 45000,
     "cache_write_5m": 0,
@@ -426,11 +468,25 @@
     "output": 750000,
     "reasoning": null
   },
+  "fireworks/accounts/fireworks/routers/glm-5p3-flash-us-spot": {
+    "cache_read": 22500,
+    "cache_write_5m": 0,
+    "input": 112500,
+    "output": 375000,
+    "reasoning": null
+  },
   "fireworks/accounts/fireworks/routers/glm-5p3-flex": {
     "cache_read": 130000,
     "cache_write_5m": 0,
     "input": 700000,
     "output": 2200000,
+    "reasoning": null
+  },
+  "fireworks/accounts/fireworks/routers/glm-5p3-flex-spot": {
+    "cache_read": 65000,
+    "cache_write_5m": 0,
+    "input": 350000,
+    "output": 1100000,
     "reasoning": null
   },
   "fireworks/accounts/fireworks/routers/glm-5p3-spot": {
@@ -445,6 +501,13 @@
     "cache_write_5m": 0,
     "input": 2100000,
     "output": 6600000,
+    "reasoning": null
+  },
+  "fireworks/accounts/fireworks/routers/glm-5p3-us-spot": {
+    "cache_read": 195000,
+    "cache_write_5m": 0,
+    "input": 1050000,
+    "output": 3300000,
     "reasoning": null
   },
   "fireworks/accounts/fireworks/routers/glm-fast-latest": {
@@ -468,6 +531,20 @@
     "output": 4400000,
     "reasoning": null
   },
+  "fireworks/accounts/fireworks/routers/hy4-flash-spot": {
+    "cache_read": 1500,
+    "cache_write_5m": 0,
+    "input": 35000,
+    "output": 140500,
+    "reasoning": null
+  },
+  "fireworks/accounts/fireworks/routers/inkling-2-mini-spot": {
+    "cache_read": 7500,
+    "cache_write_5m": 0,
+    "input": 75000,
+    "output": 250000,
+    "reasoning": null
+  },
   "fireworks/accounts/fireworks/routers/kimi-fast-latest": {
     "cache_read": 450000,
     "cache_write_5m": 0,
@@ -483,10 +560,10 @@
     "reasoning": null
   },
   "fireworks/accounts/fireworks/routers/kimi-k3-spot": {
-    "cache_read": 210000,
+    "cache_read": 150000,
     "cache_write_5m": 0,
-    "input": 2100000,
-    "output": 10500000,
+    "input": 1500000,
+    "output": 7500000,
     "reasoning": null
   },
   "fireworks/accounts/fireworks/routers/kimi-k3-us": {
@@ -494,6 +571,20 @@
     "cache_write_5m": 0,
     "input": 4500000,
     "output": 22500000,
+    "reasoning": null
+  },
+  "fireworks/accounts/fireworks/routers/kimi-k3-us-spot": {
+    "cache_read": 225000,
+    "cache_write_5m": 0,
+    "input": 2250000,
+    "output": 11250000,
+    "reasoning": null
+  },
+  "fireworks/accounts/fireworks/routers/kimi-k3p1-pro-spot": {
+    "cache_read": 100000,
+    "cache_write_5m": 0,
+    "input": 1000000,
+    "output": 5000000,
     "reasoning": null
   },
   "fireworks/accounts/fireworks/routers/kimi-k3p1-pro-ultrafast": {
@@ -510,6 +601,13 @@
     "output": 12500000,
     "reasoning": null
   },
+  "fireworks/accounts/fireworks/routers/kimi-k3p1-pro-us-spot": {
+    "cache_read": 125000,
+    "cache_write_5m": 0,
+    "input": 1250000,
+    "output": 6250000,
+    "reasoning": null
+  },
   "fireworks/accounts/fireworks/routers/kimi-latest": {
     "cache_read": 200000,
     "cache_write_5m": 0,
@@ -524,11 +622,39 @@
     "output": 1200000,
     "reasoning": null
   },
+  "fireworks/accounts/fireworks/routers/muse-spark-open-spot": {
+    "cache_read": 75000,
+    "cache_write_5m": 0,
+    "input": 625000,
+    "output": 2125000,
+    "reasoning": null
+  },
+  "fireworks/accounts/fireworks/routers/nemotron-3-ultra-nvfp4-spot": {
+    "cache_read": 60000,
+    "cache_write_5m": 0,
+    "input": 300000,
+    "output": 1200000,
+    "reasoning": null
+  },
+  "fireworks/accounts/fireworks/routers/nemotron-lightning-3p5-30b-a3b-spot": {
+    "cache_read": 5000,
+    "cache_write_5m": 0,
+    "input": 25000,
+    "output": 100000,
+    "reasoning": null
+  },
   "fireworks/accounts/fireworks/routers/qwen-max-latest": {
     "cache_read": 250000,
     "cache_write_5m": 0,
     "input": 2000000,
     "output": 6000000,
+    "reasoning": null
+  },
+  "fireworks/accounts/fireworks/routers/qwen4-max-spot": {
+    "cache_read": 37500,
+    "cache_write_5m": 0,
+    "input": 750000,
+    "output": 2250000,
     "reasoning": null
   },
   "groq/allam-2-7b": {
@@ -581,17 +707,10 @@
     "reasoning": null
   },
   "huggingface/amazon-fmr/ergo": {
-    "cache_read": 30000,
+    "cache_read": 27000,
     "cache_write_5m": 0,
-    "input": 800000,
-    "output": 2500000,
-    "reasoning": null
-  },
-  "huggingface/anthracite-org/magnum-v4-72b": {
-    "cache_read": 2500000,
-    "cache_write_5m": 0,
-    "input": 2500000,
-    "output": 5000000,
+    "input": 750000,
+    "output": 2300000,
     "reasoning": null
   },
   "huggingface/bytedance-seed/ui-tars-1.5-7b": {
@@ -622,6 +741,13 @@
     "output": 890000,
     "reasoning": null
   },
+  "huggingface/deepseek-ai/deepseek-v3-0324": {
+    "cache_read": 20000,
+    "cache_write_5m": 0,
+    "input": 1000000,
+    "output": 2625000,
+    "reasoning": null
+  },
   "huggingface/deepseek-ai/deepseek-v3.1": {
     "cache_read": 130000,
     "cache_write_5m": 0,
@@ -637,17 +763,17 @@
     "reasoning": null
   },
   "huggingface/deepseek-ai/deepseek-v4-flash": {
-    "cache_read": 18000,
-    "cache_write_5m": 0,
-    "input": 90000,
-    "output": 180000,
-    "reasoning": null
-  },
-  "huggingface/deepseek-ai/deepseek-v4-flash-0731": {
     "cache_read": 14000,
     "cache_write_5m": 0,
     "input": 70000,
     "output": 140000,
+    "reasoning": null
+  },
+  "huggingface/deepseek-ai/deepseek-v4-flash-0731": {
+    "cache_read": 15000,
+    "cache_write_5m": 0,
+    "input": 60000,
+    "output": 180000,
     "reasoning": null
   },
   "huggingface/deepseek-ai/deepseek-v4-flash-vision-exp": {
@@ -658,31 +784,38 @@
     "reasoning": null
   },
   "huggingface/deepseek-ai/deepseek-v4-pro": {
-    "cache_read": 240000,
+    "cache_read": 290000,
     "cache_write_5m": 0,
-    "input": 280680,
-    "output": 1549700,
+    "input": 762212,
+    "output": 1562500,
     "reasoning": null
   },
   "huggingface/deepseek-ai/deepseek-v4-pro-0813": {
-    "cache_read": 100000,
+    "cache_read": 300000,
     "cache_write_5m": 0,
-    "input": 1300000,
-    "output": 2600000,
+    "input": 550000,
+    "output": 2000000,
     "reasoning": null
   },
   "huggingface/deepseek-ai/deepseek-v4.1-flash": {
-    "cache_read": 18000,
+    "cache_read": 20000,
     "cache_write_5m": 0,
-    "input": 50300,
-    "output": 480000,
+    "input": 150000,
+    "output": 200000,
     "reasoning": null
   },
   "huggingface/deepseek-ai/deepseek-v4.1-flash-1017": {
-    "cache_read": 2100,
+    "cache_read": 6000,
     "cache_write_5m": 0,
-    "input": 51000,
-    "output": 250000,
+    "input": 80000,
+    "output": 100000,
+    "reasoning": null
+  },
+  "huggingface/deepseek-ai/deepseek-v4.1-flash-1214": {
+    "cache_read": 13500,
+    "cache_write_5m": 0,
+    "input": 18000,
+    "output": 450000,
     "reasoning": null
   },
   "huggingface/dphn/dolphin-mistral-24b-venice-edition": {
@@ -721,10 +854,10 @@
     "reasoning": null
   },
   "huggingface/google/gemma-4-26b-a4b-it": {
-    "cache_read": 37500,
+    "cache_read": 30000,
     "cache_write_5m": 0,
-    "input": 67500,
-    "output": 225000,
+    "input": 60000,
+    "output": 260000,
     "reasoning": null
   },
   "huggingface/google/gemma-4-31b-it": {
@@ -763,10 +896,10 @@
     "reasoning": null
   },
   "huggingface/inclusionai/lingsante-3.1-air-vl": {
-    "cache_read": 12000,
+    "cache_read": 24000,
     "cache_write_5m": 0,
-    "input": 60000,
-    "output": 180000,
+    "input": 120000,
+    "output": 360000,
     "reasoning": null
   },
   "huggingface/liquidai/lfm2.5-24b-a2b": {
@@ -774,6 +907,13 @@
     "cache_write_5m": 0,
     "input": 50000,
     "output": 700000,
+    "reasoning": null
+  },
+  "huggingface/liquidai/lfm3-1.7b": {
+    "cache_read": 20000,
+    "cache_write_5m": 0,
+    "input": 80000,
+    "output": 200000,
     "reasoning": null
   },
   "huggingface/meta-llama/llama-3.1-70b-instruct": {
@@ -826,10 +966,10 @@
     "reasoning": null
   },
   "huggingface/meta-models/muse-glimmer-30b": {
-    "cache_read": 40000,
+    "cache_read": 20000,
     "cache_write_5m": 0,
-    "input": 300000,
-    "output": 1200000,
+    "input": 130000,
+    "output": 900000,
     "reasoning": null
   },
   "huggingface/meta-models/muse-spark-open-816b-a42b": {
@@ -868,10 +1008,10 @@
     "reasoning": null
   },
   "huggingface/minimaxai/minimax-m3.1-flash": {
-    "cache_read": 13500,
+    "cache_read": 7500,
     "cache_write_5m": 0,
-    "input": 135000,
-    "output": 540000,
+    "input": 90000,
+    "output": 450000,
     "reasoning": null
   },
   "huggingface/mistralai/mistral-large-4-1t-a52b": {
@@ -903,17 +1043,17 @@
     "reasoning": null
   },
   "huggingface/moonshotai/kimi-k3": {
-    "cache_read": 130000,
+    "cache_read": 300000,
     "cache_write_5m": 0,
-    "input": 276000,
-    "output": 9600000,
+    "input": 450000,
+    "output": 3500000,
     "reasoning": null
   },
   "huggingface/moonshotai/kimi-k3.1-pro": {
-    "cache_read": 134000,
+    "cache_read": 100000,
     "cache_write_5m": 0,
-    "input": 1340000,
-    "output": 6700000,
+    "input": 1000000,
+    "output": 5000000,
     "reasoning": null
   },
   "huggingface/nousresearch/hermes-4-405b": {
@@ -938,17 +1078,17 @@
     "reasoning": null
   },
   "huggingface/nvidia/nvidia-nemotron-3-ultra-550b-a55b-bf16": {
-    "cache_read": 100000,
+    "cache_read": 60000,
     "cache_write_5m": 0,
-    "input": 500000,
-    "output": 2150000,
+    "input": 300000,
+    "output": 1200000,
     "reasoning": null
   },
   "huggingface/nvidia/nvidia-nemotron-3.5-lightning-30b-a3b-bf16": {
-    "cache_read": 30000,
+    "cache_read": 5000,
     "cache_write_5m": 0,
-    "input": 60000,
-    "output": 160000,
+    "input": 25000,
+    "output": 100000,
     "reasoning": null
   },
   "huggingface/nvidia/nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": {
@@ -966,10 +1106,10 @@
     "reasoning": null
   },
   "huggingface/openai/gpt-oss-20b": {
-    "cache_read": 9000,
+    "cache_read": 30000,
     "cache_write_5m": 0,
-    "input": 18000,
-    "output": 90000,
+    "input": 30000,
+    "output": 130000,
     "reasoning": null
   },
   "huggingface/openai/gpt-oss-safeguard-20b": {
@@ -1134,10 +1274,10 @@
     "reasoning": null
   },
   "huggingface/qwen/qwen3.6-35b-a3b": {
-    "cache_read": 93000,
+    "cache_read": 35000,
     "cache_write_5m": 0,
-    "input": 103000,
-    "output": 775000,
+    "input": 100000,
+    "output": 890000,
     "reasoning": null
   },
   "huggingface/qwen/qwen3.8-2.4t-a95b": {
@@ -1204,17 +1344,17 @@
     "reasoning": null
   },
   "huggingface/tencent/hy4-flash": {
-    "cache_read": 3000,
+    "cache_read": 1500,
     "cache_write_5m": 0,
-    "input": 50000,
-    "output": 200000,
+    "input": 35000,
+    "output": 140500,
     "reasoning": null
   },
   "huggingface/thinkingmachines/inkling": {
-    "cache_read": 170000,
+    "cache_read": 270000,
     "cache_write_5m": 0,
-    "input": 1000000,
-    "output": 4050000,
+    "input": 1200000,
+    "output": 5000000,
     "reasoning": null
   },
   "huggingface/thinkingmachines/inkling-2-mini": {
@@ -1245,22 +1385,15 @@
     "output": 2625000,
     "reasoning": null
   },
-  "huggingface/undi95/remm-slerp-l2-13b": {
-    "cache_read": 200000,
-    "cache_write_5m": 0,
-    "input": 300000,
-    "output": 500000,
-    "reasoning": null
-  },
   "huggingface/xiaomimimo/mimo-v2.6-flash-mopd": {
-    "cache_read": 25000,
+    "cache_read": 50000,
     "cache_write_5m": 0,
-    "input": 250000,
-    "output": 500000,
+    "input": 500000,
+    "output": 1000000,
     "reasoning": null
   },
   "huggingface/xiaomimimo/mimo-v2.6-flash-rl": {
-    "cache_read": 3000,
+    "cache_read": 2800,
     "cache_write_5m": 0,
     "input": 140000,
     "output": 280000,
@@ -1274,10 +1407,10 @@
     "reasoning": null
   },
   "huggingface/zai-org/glm-4.6": {
-    "cache_read": 80000,
+    "cache_read": 100000,
     "cache_write_5m": 0,
-    "input": 430000,
-    "output": 1750000,
+    "input": 500000,
+    "output": 2000000,
     "reasoning": null
   },
   "huggingface/zai-org/glm-4.7": {
@@ -1320,6 +1453,13 @@
     "cache_write_5m": 0,
     "input": 35600,
     "output": 81500,
+    "reasoning": null
+  },
+  "minimax/deepseek-flash": {
+    "cache_read": 3000,
+    "cache_write_5m": 0,
+    "input": 150000,
+    "output": 600000,
     "reasoning": null
   },
   "minimax/minimax-m2": {
@@ -1383,6 +1523,13 @@
     "cache_write_5m": 0,
     "input": 800000,
     "output": 3100000,
+    "reasoning": null
+  },
+  "minimax/minimax-m4-highspeed": {
+    "cache_read": 100000,
+    "cache_write_5m": 0,
+    "input": 1600000,
+    "output": 6200000,
     "reasoning": null
   },
   "moonshotai/kimi-k2.6": {
@@ -1630,6 +1777,13 @@
     "output": 0,
     "reasoning": null
   },
+  "nvidia/thinkingmachines/inkling-2-mini": {
+    "cache_read": 0,
+    "cache_write_5m": 0,
+    "input": 0,
+    "output": 0,
+    "reasoning": null
+  },
   "nvidia/thinkingmachines/inkling-2-small": {
     "cache_read": 0,
     "cache_write_5m": 0,
@@ -1684,34 +1838,6 @@
     "cache_write_5m": 0,
     "input": 150000,
     "output": 600000,
-    "reasoning": null
-  },
-  "openai/gpt-5": {
-    "cache_read": 125000,
-    "cache_write_5m": 0,
-    "input": 1250000,
-    "output": 10000000,
-    "reasoning": null
-  },
-  "openai/gpt-5-mini": {
-    "cache_read": 25000,
-    "cache_write_5m": 0,
-    "input": 250000,
-    "output": 2000000,
-    "reasoning": null
-  },
-  "openai/gpt-5-nano": {
-    "cache_read": 5000,
-    "cache_write_5m": 0,
-    "input": 50000,
-    "output": 400000,
-    "reasoning": null
-  },
-  "openai/gpt-5-pro": {
-    "cache_read": 0,
-    "cache_write_5m": 0,
-    "input": 15000000,
-    "output": 120000000,
     "reasoning": null
   },
   "openai/gpt-5.1": {
@@ -1826,6 +1952,13 @@
     "output": 500000,
     "reasoning": null
   },
+  "openai/gpt-6-luna-healthcare": {
+    "cache_read": 10000,
+    "cache_write_5m": 125000,
+    "input": 100000,
+    "output": 500000,
+    "reasoning": null
+  },
   "openai/gpt-6-sol": {
     "cache_read": 200000,
     "cache_write_5m": 2500000,
@@ -1848,6 +1981,13 @@
     "reasoning": null
   },
   "openai/gpt-6.1-terra": {
+    "cache_read": 50000,
+    "cache_write_5m": 1250000,
+    "input": 1000000,
+    "output": 5000000,
+    "reasoning": null
+  },
+  "openai/gpt-6.1-terra-healthcare": {
     "cache_read": 50000,
     "cache_write_5m": 1250000,
     "input": 1000000,
@@ -1882,6 +2022,20 @@
     "output": 10000000,
     "reasoning": null
   },
+  "openai/gpt-6.3-astra": {
+    "cache_read": 400000,
+    "cache_write_5m": 10000000,
+    "input": 8000000,
+    "output": 40000000,
+    "reasoning": null
+  },
+  "openai/gpt-6.3-astra-healthcare": {
+    "cache_read": 400000,
+    "cache_write_5m": 10000000,
+    "input": 8000000,
+    "output": 40000000,
+    "reasoning": null
+  },
   "openai/gpt-daybreak-blue-latest": {
     "cache_read": 500000,
     "cache_write_5m": 6250000,
@@ -1894,20 +2048,6 @@
     "cache_write_5m": 15625000,
     "input": 12500000,
     "output": 75000000,
-    "reasoning": null
-  },
-  "openai/o3": {
-    "cache_read": 500000,
-    "cache_write_5m": 0,
-    "input": 2000000,
-    "output": 8000000,
-    "reasoning": null
-  },
-  "openai/o3-pro": {
-    "cache_read": 0,
-    "cache_write_5m": 0,
-    "input": 20000000,
-    "output": 80000000,
     "reasoning": null
   },
   "openai/text-embedding-3-large": {
@@ -2190,6 +2330,13 @@
     "output": 3100000,
     "reasoning": null
   },
+  "opencode-go/muse-ember-1.1-free": {
+    "cache_read": 0,
+    "cache_write_5m": 0,
+    "input": 0,
+    "output": 0,
+    "reasoning": null
+  },
   "opencode-go/muse-spark-1.2-contributor": {
     "cache_read": 2000,
     "cache_write_5m": 0,
@@ -2258,6 +2405,20 @@
     "cache_write_5m": 0,
     "input": 0,
     "output": 0,
+    "reasoning": null
+  },
+  "opencode-go/subq-savant-1.4-free": {
+    "cache_read": 0,
+    "cache_write_5m": 0,
+    "input": 0,
+    "output": 0,
+    "reasoning": null
+  },
+  "opencode/amazon-ergo-1.0": {
+    "cache_read": 33000,
+    "cache_write_5m": 1375000,
+    "input": 1100000,
+    "output": 3300000,
     "reasoning": null
   },
   "opencode/beam-free": {
@@ -2449,11 +2610,25 @@
     "output": 480000,
     "reasoning": null
   },
+  "opencode/deepseek-v4.1-flash-fast": {
+    "cache_read": 12000,
+    "cache_write_5m": 0,
+    "input": 600000,
+    "output": 2400000,
+    "reasoning": null
+  },
   "opencode/deepseek-v4.1-flash-free": {
     "cache_read": 0,
     "cache_write_5m": 0,
     "input": 0,
     "output": 0,
+    "reasoning": null
+  },
+  "opencode/deepseek-v4.1-flash-ultra-fast": {
+    "cache_read": 24000,
+    "cache_write_5m": 0,
+    "input": 1200000,
+    "output": 4800000,
     "reasoning": null
   },
   "opencode/exo-free": {
@@ -2471,6 +2646,13 @@
     "reasoning": null
   },
   "opencode/flint-40b-free": {
+    "cache_read": 0,
+    "cache_write_5m": 0,
+    "input": 0,
+    "output": 0,
+    "reasoning": null
+  },
+  "opencode/flint-v1.1-free": {
     "cache_read": 0,
     "cache_write_5m": 0,
     "input": 0,
@@ -2813,6 +2995,13 @@
     "output": 10000000,
     "reasoning": null
   },
+  "opencode/gpt-6.3-astra": {
+    "cache_read": 400000,
+    "cache_write_5m": 10000000,
+    "input": 8000000,
+    "output": 40000000,
+    "reasoning": null
+  },
   "opencode/grok-4.5": {
     "cache_read": 300000,
     "cache_write_5m": 0,
@@ -3107,6 +3296,13 @@
     "output": 500000,
     "reasoning": null
   },
+  "opencode/muse-ember-1.1-free": {
+    "cache_read": 0,
+    "cache_write_5m": 0,
+    "input": 0,
+    "output": 0,
+    "reasoning": null
+  },
   "opencode/muse-spark-1.2": {
     "cache_read": 150000,
     "cache_write_5m": 0,
@@ -3224,6 +3420,13 @@
     "cache_write_5m": 2500000,
     "input": 2000000,
     "output": 6000000,
+    "reasoning": null
+  },
+  "opencode/qwen3.8-omni-flash": {
+    "cache_read": 14000,
+    "cache_write_5m": 113000,
+    "input": 113000,
+    "output": 382000,
     "reasoning": null
   },
   "opencode/qwen4-max-free": {
@@ -3345,6 +3548,13 @@
     "output": 3000000,
     "reasoning": null
   },
+  "openrouter/amazon/ergo-1.0:tee": {
+    "cache_read": 21356,
+    "cache_write_5m": 0,
+    "input": 637500,
+    "output": 1987500,
+    "reasoning": null
+  },
   "openrouter/amazon/nova-2-lite-v1": {
     "cache_read": 0,
     "cache_write_5m": 0,
@@ -3364,13 +3574,6 @@
     "cache_write_5m": 0,
     "input": 35000,
     "output": 140000,
-    "reasoning": null
-  },
-  "openrouter/amazon/nova-premier-v1": {
-    "cache_read": 625000,
-    "cache_write_5m": 0,
-    "input": 2500000,
-    "output": 12500000,
     "reasoning": null
   },
   "openrouter/amazon/nova-pro-v1": {
@@ -3492,11 +3695,11 @@
     "output": 10000000,
     "reasoning": null
   },
-  "openrouter/baidu/ernie-5.5-flash-preview:free": {
-    "cache_read": 0,
+  "openrouter/baidu/ernie-5.5-flash-preview": {
+    "cache_read": 28000,
     "cache_write_5m": 0,
-    "input": 0,
-    "output": 0,
+    "input": 280000,
+    "output": 1130000,
     "reasoning": null
   },
   "openrouter/baidu/ernie-light-dt-1.0-intl": {
@@ -3579,8 +3782,8 @@
   "openrouter/deepseek/deepseek-chat": {
     "cache_read": 0,
     "cache_write_5m": 0,
-    "input": 257400,
-    "output": 1028700,
+    "input": 320000,
+    "output": 890000,
     "reasoning": null
   },
   "openrouter/deepseek/deepseek-chat-v3-0324": {
@@ -3612,10 +3815,10 @@
     "reasoning": null
   },
   "openrouter/deepseek/deepseek-v3.2": {
-    "cache_read": 140000,
+    "cache_read": 28000,
     "cache_write_5m": 0,
-    "input": 259000,
-    "output": 800000,
+    "input": 280000,
+    "output": 420000,
     "reasoning": null
   },
   "openrouter/deepseek/deepseek-v3.2-exp": {
@@ -3633,10 +3836,10 @@
     "reasoning": null
   },
   "openrouter/deepseek/deepseek-v4-flash-0731": {
-    "cache_read": 35000,
+    "cache_read": 15000,
     "cache_write_5m": 0,
-    "input": 45800,
-    "output": 270000,
+    "input": 60000,
+    "output": 180000,
     "reasoning": null
   },
   "openrouter/deepseek/deepseek-v4-flash-vision-exp": {
@@ -3647,31 +3850,31 @@
     "reasoning": null
   },
   "openrouter/deepseek/deepseek-v4-pro": {
-    "cache_read": 240000,
+    "cache_read": 290000,
     "cache_write_5m": 0,
-    "input": 270540,
-    "output": 1563800,
+    "input": 762212,
+    "output": 1562500,
     "reasoning": null
   },
   "openrouter/deepseek/deepseek-v4-pro-0813": {
-    "cache_read": 130000,
+    "cache_read": 300000,
     "cache_write_5m": 0,
-    "input": 130700,
-    "output": 4400000,
+    "input": 550000,
+    "output": 2000000,
     "reasoning": null
   },
   "openrouter/deepseek/deepseek-v4.1-flash": {
     "cache_read": 18000,
     "cache_write_5m": 0,
-    "input": 50300,
+    "input": 50000,
     "output": 480000,
     "reasoning": null
   },
   "openrouter/deepseek/deepseek-v4.1-flash-1017": {
-    "cache_read": 1000,
+    "cache_read": 1300,
     "cache_write_5m": 0,
-    "input": 20000,
-    "output": 200000,
+    "input": 26000,
+    "output": 260000,
     "reasoning": null
   },
   "openrouter/deepseek/deepseek-v4.1-flash-1017:tee": {
@@ -3679,6 +3882,13 @@
     "cache_write_5m": 0,
     "input": 300000,
     "output": 1200000,
+    "reasoning": null
+  },
+  "openrouter/deepseek/deepseek-v4.1-flash-1214": {
+    "cache_read": 3000,
+    "cache_write_5m": 0,
+    "input": 150000,
+    "output": 600000,
     "reasoning": null
   },
   "openrouter/elorian/glimpse": {
@@ -3856,6 +4066,13 @@
     "output": 7500000,
     "reasoning": null
   },
+  "openrouter/google/gemini-nano-banana-3": {
+    "cache_read": 0,
+    "cache_write_5m": 0,
+    "input": 1500000,
+    "output": 7500000,
+    "reasoning": null
+  },
   "openrouter/google/gemini-omni-1.1-flash": {
     "cache_read": 0,
     "cache_write_5m": 0,
@@ -3885,10 +4102,10 @@
     "reasoning": null
   },
   "openrouter/google/gemma-3-27b-it": {
-    "cache_read": 40000,
+    "cache_read": 0,
     "cache_write_5m": 0,
     "input": 80000,
-    "output": 450000,
+    "output": 160000,
     "reasoning": null
   },
   "openrouter/google/gemma-3-4b-it": {
@@ -3899,10 +4116,10 @@
     "reasoning": null
   },
   "openrouter/google/gemma-4-26b-a4b-it": {
-    "cache_read": 37500,
+    "cache_read": 45000,
     "cache_write_5m": 0,
-    "input": 67500,
-    "output": 225000,
+    "input": 90000,
+    "output": 270000,
     "reasoning": null
   },
   "openrouter/google/gemma-4-26b-a4b-it:free": {
@@ -3910,6 +4127,13 @@
     "cache_write_5m": 0,
     "input": 0,
     "output": 0,
+    "reasoning": null
+  },
+  "openrouter/google/gemma-4-26b-a4b-it:tee": {
+    "cache_read": 8640,
+    "cache_write_5m": 0,
+    "input": 32000,
+    "output": 117000,
     "reasoning": null
   },
   "openrouter/google/gemma-4-31b-it": {
@@ -3924,6 +4148,13 @@
     "cache_write_5m": 0,
     "input": 0,
     "output": 0,
+    "reasoning": null
+  },
+  "openrouter/google/gemma-4-31b-it:tee": {
+    "cache_read": 56640,
+    "cache_write_5m": 0,
+    "input": 96000,
+    "output": 296000,
     "reasoning": null
   },
   "openrouter/google/lyria-3-clip-preview": {
@@ -3982,11 +4213,18 @@
     "output": 1000000,
     "reasoning": null
   },
-  "openrouter/inclusionai/lingsante-3.1-air-vl": {
-    "cache_read": 12000,
+  "openrouter/inclusionai/ling-3.2-flash": {
+    "cache_read": 60000,
     "cache_write_5m": 0,
-    "input": 60000,
-    "output": 180000,
+    "input": 300000,
+    "output": 900000,
+    "reasoning": null
+  },
+  "openrouter/inclusionai/lingsante-3.1-air-vl": {
+    "cache_read": 24000,
+    "cache_write_5m": 0,
+    "input": 120000,
+    "output": 360000,
     "reasoning": null
   },
   "openrouter/inference-net/schematron-v2-small": {
@@ -4082,16 +4320,23 @@
   },
   "openrouter/meta/muse-ember": {
     "cache_read": 4000,
-    "cache_write_5m": 0,
+    "cache_write_5m": 125000,
     "input": 100000,
     "output": 500000,
     "reasoning": null
   },
-  "openrouter/meta/muse-glimmer-30b": {
-    "cache_read": 40000,
+  "openrouter/meta/muse-ember-1.1:free": {
+    "cache_read": 0,
     "cache_write_5m": 0,
-    "input": 300000,
-    "output": 1200000,
+    "input": 0,
+    "output": 0,
+    "reasoning": null
+  },
+  "openrouter/meta/muse-glimmer-30b": {
+    "cache_read": 20000,
+    "cache_write_5m": 0,
+    "input": 130000,
+    "output": 900000,
     "reasoning": null
   },
   "openrouter/meta/muse-spark-1.1": {
@@ -4192,13 +4437,6 @@
     "output": 900000,
     "reasoning": null
   },
-  "openrouter/mistralai/devstral-2512": {
-    "cache_read": 40000,
-    "cache_write_5m": 0,
-    "input": 400000,
-    "output": 2000000,
-    "reasoning": null
-  },
   "openrouter/mistralai/ministral-14b-2512": {
     "cache_read": 20000,
     "cache_write_5m": 0,
@@ -4218,20 +4456,6 @@
     "cache_write_5m": 0,
     "input": 150000,
     "output": 150000,
-    "reasoning": null
-  },
-  "openrouter/mistralai/mistral-large": {
-    "cache_read": 200000,
-    "cache_write_5m": 0,
-    "input": 2000000,
-    "output": 6000000,
-    "reasoning": null
-  },
-  "openrouter/mistralai/mistral-large-2407": {
-    "cache_read": 200000,
-    "cache_write_5m": 0,
-    "input": 2000000,
-    "output": 6000000,
     "reasoning": null
   },
   "openrouter/mistralai/mistral-large-2512": {
@@ -4262,13 +4486,6 @@
     "output": 30000,
     "reasoning": null
   },
-  "openrouter/mistralai/mistral-saba": {
-    "cache_read": 20000,
-    "cache_write_5m": 0,
-    "input": 200000,
-    "output": 600000,
-    "reasoning": null
-  },
   "openrouter/mistralai/mistral-small-24b-instruct-2501": {
     "cache_read": 0,
     "cache_write_5m": 0,
@@ -4297,13 +4514,6 @@
     "output": 200000,
     "reasoning": null
   },
-  "openrouter/mistralai/mixtral-8x22b-instruct": {
-    "cache_read": 200000,
-    "cache_write_5m": 0,
-    "input": 2000000,
-    "output": 6000000,
-    "reasoning": null
-  },
   "openrouter/mistralai/pixtral-large-2502": {
     "cache_read": 0,
     "cache_write_5m": 0,
@@ -4326,10 +4536,10 @@
     "reasoning": null
   },
   "openrouter/moonshotai/kimi-k2.6": {
-    "cache_read": 160000,
+    "cache_read": 150000,
     "cache_write_5m": 0,
-    "input": 950000,
-    "output": 4000000,
+    "input": 650000,
+    "output": 3410000,
     "reasoning": null
   },
   "openrouter/moonshotai/kimi-k2.7-code": {
@@ -4349,8 +4559,8 @@
   "openrouter/moonshotai/kimi-k3.1-pro": {
     "cache_read": 180000,
     "cache_write_5m": 0,
-    "input": 253000,
-    "output": 8800000,
+    "input": 210000,
+    "output": 8100000,
     "reasoning": null
   },
   "openrouter/morph/morph-v3-fast": {
@@ -4403,10 +4613,10 @@
     "reasoning": null
   },
   "openrouter/nvidia/nemotron-3-ultra-550b-a55b": {
-    "cache_read": 100000,
+    "cache_read": 60000,
     "cache_write_5m": 0,
-    "input": 500000,
-    "output": 2150000,
+    "input": 300000,
+    "output": 1200000,
     "reasoning": null
   },
   "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free": {
@@ -4417,10 +4627,10 @@
     "reasoning": null
   },
   "openrouter/nvidia/nemotron-3.5-lightning": {
-    "cache_read": 30000,
+    "cache_read": 6000,
     "cache_write_5m": 0,
-    "input": 60000,
-    "output": 160000,
+    "input": 30000,
+    "output": 150000,
     "reasoning": null
   },
   "openrouter/nvidia/nemotron-3.5-lightning:free": {
@@ -4442,27 +4652,6 @@
     "cache_write_5m": 0,
     "input": 0,
     "output": 0,
-    "reasoning": null
-  },
-  "openrouter/openai/gpt-3.5-turbo-0613": {
-    "cache_read": 0,
-    "cache_write_5m": 0,
-    "input": 1000000,
-    "output": 2000000,
-    "reasoning": null
-  },
-  "openrouter/openai/gpt-3.5-turbo-16k": {
-    "cache_read": 0,
-    "cache_write_5m": 0,
-    "input": 3000000,
-    "output": 4000000,
-    "reasoning": null
-  },
-  "openrouter/openai/gpt-4": {
-    "cache_read": 0,
-    "cache_write_5m": 0,
-    "input": 30000000,
-    "output": 60000000,
     "reasoning": null
   },
   "openrouter/openai/gpt-4.1": {
@@ -4535,32 +4724,18 @@
     "output": 10000000,
     "reasoning": null
   },
-  "openrouter/openai/gpt-5-image": {
-    "cache_read": 1250000,
-    "cache_write_5m": 0,
-    "input": 10000000,
-    "output": 10000000,
-    "reasoning": null
-  },
   "openrouter/openai/gpt-5-mini": {
-    "cache_read": 25000,
+    "cache_read": 30000,
     "cache_write_5m": 0,
     "input": 250000,
     "output": 2000000,
     "reasoning": null
   },
   "openrouter/openai/gpt-5-nano": {
-    "cache_read": 5000,
+    "cache_read": 10000,
     "cache_write_5m": 0,
     "input": 50000,
     "output": 400000,
-    "reasoning": null
-  },
-  "openrouter/openai/gpt-5-pro": {
-    "cache_read": 0,
-    "cache_write_5m": 0,
-    "input": 15000000,
-    "output": 120000000,
     "reasoning": null
   },
   "openrouter/openai/gpt-5.1": {
@@ -4808,6 +4983,13 @@
     "output": 10000000,
     "reasoning": null
   },
+  "openrouter/openai/gpt-6.3-astra": {
+    "cache_read": 400000,
+    "cache_write_5m": 10000000,
+    "input": 8000000,
+    "output": 40000000,
+    "reasoning": null
+  },
   "openrouter/openai/gpt-audio": {
     "cache_read": 0,
     "cache_write_5m": 0,
@@ -4837,10 +5019,10 @@
     "reasoning": null
   },
   "openrouter/openai/gpt-oss-20b": {
-    "cache_read": 90000,
+    "cache_read": 30000,
     "cache_write_5m": 0,
-    "input": 170000,
-    "output": 360000,
+    "input": 30000,
+    "output": 130000,
     "reasoning": null
   },
   "openrouter/openai/gpt-oss-safeguard-20b": {
@@ -4848,20 +5030,6 @@
     "cache_write_5m": 0,
     "input": 170000,
     "output": 360000,
-    "reasoning": null
-  },
-  "openrouter/openai/o3": {
-    "cache_read": 500000,
-    "cache_write_5m": 0,
-    "input": 2000000,
-    "output": 8000000,
-    "reasoning": null
-  },
-  "openrouter/openai/o3-pro": {
-    "cache_read": 0,
-    "cache_write_5m": 0,
-    "input": 20000000,
-    "output": 80000000,
     "reasoning": null
   },
   "openrouter/openrouter/free": {
@@ -4876,13 +5044,6 @@
     "cache_write_5m": 0,
     "input": 70000,
     "output": 500000,
-    "reasoning": null
-  },
-  "openrouter/particle-ai/particle-1:free": {
-    "cache_read": 0,
-    "cache_write_5m": 0,
-    "input": 0,
-    "output": 0,
     "reasoning": null
   },
   "openrouter/perceptron/perceptron-mk1": {
@@ -4984,10 +5145,10 @@
     "reasoning": null
   },
   "openrouter/qwen/qwen3-235b-a22b-2507": {
-    "cache_read": 50000,
+    "cache_read": 0,
     "cache_write_5m": 0,
-    "input": 140000,
-    "output": 800000,
+    "input": 90000,
+    "output": 550000,
     "reasoning": null
   },
   "openrouter/qwen/qwen3-30b-a3b": {
@@ -5021,8 +5182,8 @@
   "openrouter/qwen/qwen3-coder-30b-a3b-instruct": {
     "cache_read": 0,
     "cache_write_5m": 0,
-    "input": 70000,
-    "output": 280000,
+    "input": 150000,
+    "output": 600000,
     "reasoning": null
   },
   "openrouter/qwen/qwen3-coder-flash": {
@@ -5040,17 +5201,17 @@
     "reasoning": null
   },
   "openrouter/qwen/qwen3-next-80b-a3b-instruct": {
-    "cache_read": 70000,
+    "cache_read": 0,
     "cache_write_5m": 0,
-    "input": 100000,
+    "input": 90000,
     "output": 1100000,
     "reasoning": null
   },
   "openrouter/qwen/qwen3-vl-235b-a22b-instruct": {
-    "cache_read": 100000,
+    "cache_read": 110000,
     "cache_write_5m": 0,
-    "input": 210000,
-    "output": 1900000,
+    "input": 200000,
+    "output": 880000,
     "reasoning": null
   },
   "openrouter/qwen/qwen3-vl-30b-a3b-instruct": {
@@ -5081,6 +5242,13 @@
     "output": 2600000,
     "reasoning": null
   },
+  "openrouter/qwen/qwen3.5-27b:tee": {
+    "cache_read": 45000,
+    "cache_write_5m": 0,
+    "input": 180000,
+    "output": 1500000,
+    "reasoning": null
+  },
   "openrouter/qwen/qwen3.5-35b-a3b": {
     "cache_read": 50000,
     "cache_write_5m": 0,
@@ -5089,17 +5257,17 @@
     "reasoning": null
   },
   "openrouter/qwen/qwen3.5-397b-a17b": {
-    "cache_read": 300000,
+    "cache_read": 120000,
     "cache_write_5m": 0,
-    "input": 500000,
+    "input": 600000,
     "output": 3600000,
     "reasoning": null
   },
   "openrouter/qwen/qwen3.5-9b": {
-    "cache_read": 76500,
+    "cache_read": 71000,
     "cache_write_5m": 0,
-    "input": 85000,
-    "output": 125000,
+    "input": 79000,
+    "output": 116000,
     "reasoning": null
   },
   "openrouter/qwen/qwen3.5-flash-02-23": {
@@ -5124,17 +5292,24 @@
     "reasoning": null
   },
   "openrouter/qwen/qwen3.6-27b": {
-    "cache_read": 25000,
+    "cache_read": 0,
     "cache_write_5m": 0,
-    "input": 250000,
-    "output": 2000000,
+    "input": 320000,
+    "output": 3200000,
+    "reasoning": null
+  },
+  "openrouter/qwen/qwen3.6-27b:tee": {
+    "cache_read": 94620,
+    "cache_write_5m": 0,
+    "input": 249000,
+    "output": 2430000,
     "reasoning": null
   },
   "openrouter/qwen/qwen3.6-35b-a3b": {
-    "cache_read": 98000,
+    "cache_read": 108000,
     "cache_write_5m": 0,
-    "input": 109000,
-    "output": 815000,
+    "input": 120000,
+    "output": 900000,
     "reasoning": null
   },
   "openrouter/qwen/qwen3.6-flash": {
@@ -5180,22 +5355,29 @@
     "reasoning": null
   },
   "openrouter/qwen/qwen3.8-27b": {
-    "cache_read": 59000,
+    "cache_read": 17500,
+    "cache_write_5m": 0,
+    "input": 35000,
+    "output": 1500000,
+    "reasoning": null
+  },
+  "openrouter/qwen/qwen3.8-27b:tee": {
+    "cache_read": 16320,
     "cache_write_5m": 0,
     "input": 60000,
-    "output": 1960000,
+    "output": 1250000,
     "reasoning": null
   },
   "openrouter/qwen/qwen3.8-flash": {
     "cache_read": 16000,
-    "cache_write_5m": 0,
+    "cache_write_5m": 200000,
     "input": 150000,
     "output": 470000,
     "reasoning": null
   },
   "openrouter/qwen/qwen3.8-max-0902": {
     "cache_read": 250000,
-    "cache_write_5m": 0,
+    "cache_write_5m": 2500000,
     "input": 2000000,
     "output": 6000000,
     "reasoning": null
@@ -5215,10 +5397,17 @@
     "reasoning": null
   },
   "openrouter/qwen/qwen4-35b-a3b": {
-    "cache_read": 3000,
+    "cache_read": 1200,
     "cache_write_5m": 0,
-    "input": 60000,
-    "output": 360000,
+    "input": 24000,
+    "output": 144000,
+    "reasoning": null
+  },
+  "openrouter/qwen/qwen4-35b-a3b:tee": {
+    "cache_read": 1450,
+    "cache_write_5m": 0,
+    "input": 29000,
+    "output": 175000,
     "reasoning": null
   },
   "openrouter/qwen/qwen4-max": {
@@ -5243,9 +5432,9 @@
     "reasoning": null
   },
   "openrouter/reflection/beam-1.0-501b-a23b": {
-    "cache_read": 40000,
+    "cache_read": 50000,
     "cache_write_5m": 0,
-    "input": 300000,
+    "input": 250000,
     "output": 1000000,
     "reasoning": null
   },
@@ -5340,13 +5529,6 @@
     "output": 0,
     "reasoning": null
   },
-  "openrouter/stealth/tinsel-alpha": {
-    "cache_read": 0,
-    "cache_write_5m": 0,
-    "input": 0,
-    "output": 0,
-    "reasoning": null
-  },
   "openrouter/stepfun/step-3.7-flash": {
     "cache_read": 40000,
     "cache_write_5m": 0,
@@ -5382,18 +5564,11 @@
     "output": 295000,
     "reasoning": null
   },
-  "openrouter/tencent/hy3": {
-    "cache_read": 33000,
-    "cache_write_5m": 0,
-    "input": 132000,
-    "output": 528000,
-    "reasoning": null
-  },
   "openrouter/tencent/hy4": {
-    "cache_read": 42000,
+    "cache_read": 21000,
     "cache_write_5m": 0,
-    "input": 834000,
-    "output": 2501000,
+    "input": 417000,
+    "output": 1250500,
     "reasoning": null
   },
   "openrouter/tencent/hy4-flash": {
@@ -5401,13 +5576,6 @@
     "cache_write_5m": 0,
     "input": 70000,
     "output": 281000,
-    "reasoning": null
-  },
-  "openrouter/tencent/hy4-preview": {
-    "cache_read": 42000,
-    "cache_write_5m": 0,
-    "input": 834000,
-    "output": 2501000,
     "reasoning": null
   },
   "openrouter/thedrummer/cydonia-24b-v4.1": {
@@ -5432,24 +5600,31 @@
     "reasoning": null
   },
   "openrouter/thinkingmachines/inkling": {
-    "cache_read": 170000,
+    "cache_read": 270000,
     "cache_write_5m": 0,
-    "input": 1000000,
-    "output": 4050000,
+    "input": 1200000,
+    "output": 5000000,
     "reasoning": null
   },
   "openrouter/thinkingmachines/inkling-2-mini": {
-    "cache_read": 12000,
+    "cache_read": 15000,
     "cache_write_5m": 0,
-    "input": 60000,
-    "output": 240000,
+    "input": 75000,
+    "output": 300000,
+    "reasoning": null
+  },
+  "openrouter/thinkingmachines/inkling-2-mini:tee": {
+    "cache_read": 11399,
+    "cache_write_5m": 0,
+    "input": 24100,
+    "output": 96500,
     "reasoning": null
   },
   "openrouter/thinkingmachines/inkling-2-small": {
     "cache_read": 30000,
     "cache_write_5m": 0,
-    "input": 150000,
-    "output": 500000,
+    "input": 300000,
+    "output": 1000000,
     "reasoning": null
   },
   "openrouter/thinkingmachines/inkling-small": {
@@ -5543,6 +5718,13 @@
     "output": 280000,
     "reasoning": null
   },
+  "openrouter/xiaomi/mimo-v2.6-flash-mopd": {
+    "cache_read": 50000,
+    "cache_write_5m": 0,
+    "input": 500000,
+    "output": 1000000,
+    "reasoning": null
+  },
   "openrouter/xiaomi/mimo-v2.6-pro": {
     "cache_read": 3600,
     "cache_write_5m": 0,
@@ -5593,10 +5775,10 @@
     "reasoning": null
   },
   "openrouter/z-ai/glm-4.7": {
-    "cache_read": 80000,
+    "cache_read": 110000,
     "cache_write_5m": 0,
-    "input": 400000,
-    "output": 1750000,
+    "input": 600000,
+    "output": 2200000,
     "reasoning": null
   },
   "openrouter/z-ai/glm-4.7-flash": {
@@ -5627,11 +5809,18 @@
     "output": 4400000,
     "reasoning": null
   },
-  "openrouter/z-ai/glm-5.2": {
-    "cache_read": 6000,
+  "openrouter/z-ai/glm-5.1:tee": {
+    "cache_read": 170140,
     "cache_write_5m": 0,
-    "input": 7000,
-    "output": 5800000,
+    "input": 940000,
+    "output": 2950000,
+    "reasoning": null
+  },
+  "openrouter/z-ai/glm-5.2": {
+    "cache_read": 140000,
+    "cache_write_5m": 0,
+    "input": 620000,
+    "output": 2420000,
     "reasoning": null
   },
   "openrouter/z-ai/glm-5.3": {
@@ -5642,10 +5831,10 @@
     "reasoning": null
   },
   "openrouter/z-ai/glm-5.3-flash": {
-    "cache_read": 30000,
+    "cache_read": 41000,
     "cache_write_5m": 0,
-    "input": 150000,
-    "output": 500000,
+    "input": 42000,
+    "output": 184000,
     "reasoning": null
   },
   "openrouter/z-ai/glm-5.3-flash:tee": {
@@ -5674,6 +5863,13 @@
     "cache_write_5m": 0,
     "input": 1680000,
     "output": 5280000,
+    "reasoning": null
+  },
+  "openrouter/z-ai/glm-5.3:free": {
+    "cache_read": 0,
+    "cache_write_5m": 0,
+    "input": 0,
+    "output": 0,
     "reasoning": null
   },
   "openrouter/z-ai/glm-5.4": {
@@ -5719,10 +5915,10 @@
     "reasoning": null
   },
   "openrouter/~deepseek/deepseek-flash-latest": {
-    "cache_read": 1000,
+    "cache_read": 3000,
     "cache_write_5m": 0,
-    "input": 20000,
-    "output": 200000,
+    "input": 150000,
+    "output": 600000,
     "reasoning": null
   },
   "openrouter/~deepseek/deepseek-flash-latest:tee": {
@@ -5733,17 +5929,17 @@
     "reasoning": null
   },
   "openrouter/~deepseek/deepseek-pro-latest": {
-    "cache_read": 130000,
+    "cache_read": 300000,
     "cache_write_5m": 0,
-    "input": 130700,
-    "output": 4400000,
+    "input": 550000,
+    "output": 2000000,
     "reasoning": null
   },
   "openrouter/~deepseek/deepseek-v4-flash-latest": {
-    "cache_read": 35000,
+    "cache_read": 15000,
     "cache_write_5m": 0,
-    "input": 45800,
-    "output": 270000,
+    "input": 60000,
+    "output": 180000,
     "reasoning": null
   },
   "openrouter/~google/gemini-carbon-latest": {
@@ -5782,17 +5978,17 @@
     "reasoning": 20000000
   },
   "openrouter/~moonshotai/kimi-latest": {
-    "cache_read": 140000,
+    "cache_read": 182000,
     "cache_write_5m": 0,
-    "input": 145300,
-    "output": 12289400,
+    "input": 192000,
+    "output": 15900000,
     "reasoning": null
   },
   "openrouter/~moonshotai/kimi-pro-latest": {
-    "cache_read": 200000,
+    "cache_read": 180000,
     "cache_write_5m": 0,
-    "input": 240300,
-    "output": 8152300,
+    "input": 210000,
+    "output": 8100000,
     "reasoning": null
   },
   "openrouter/~openai/gpt-astra-latest": {
@@ -5838,10 +6034,10 @@
     "reasoning": null
   },
   "openrouter/~z-ai/glm-flash-latest": {
-    "cache_read": 30000,
+    "cache_read": 41000,
     "cache_write_5m": 0,
-    "input": 35600,
-    "output": 81500,
+    "input": 42000,
+    "output": 184000,
     "reasoning": null
   },
   "openrouter/~z-ai/glm-flash-latest:tee": {
@@ -5852,10 +6048,10 @@
     "reasoning": null
   },
   "openrouter/~z-ai/glm-latest": {
-    "cache_read": 220000,
+    "cache_read": 260000,
     "cache_write_5m": 0,
-    "input": 1200000,
-    "output": 4000000,
+    "input": 1400000,
+    "output": 4400000,
     "reasoning": null
   },
   "qwen-token-plan-cn/deepseek-v4-flash-0731": {
@@ -5921,6 +6117,13 @@
     "output": 0,
     "reasoning": null
   },
+  "qwen-token-plan-cn/glm-5.4": {
+    "cache_read": 0,
+    "cache_write_5m": 0,
+    "input": 0,
+    "output": 0,
+    "reasoning": null
+  },
   "qwen-token-plan-cn/kimi-k2.5": {
     "cache_read": 0,
     "cache_write_5m": 0,
@@ -5936,6 +6139,13 @@
     "reasoning": null
   },
   "qwen-token-plan-cn/kimi-k2.7-code": {
+    "cache_read": 0,
+    "cache_write_5m": 0,
+    "input": 0,
+    "output": 0,
+    "reasoning": null
+  },
+  "qwen-token-plan-cn/kimi-k3.1-pro": {
     "cache_read": 0,
     "cache_write_5m": 0,
     "input": 0,
@@ -6124,6 +6334,13 @@
     "output": 0,
     "reasoning": null
   },
+  "qwen-token-plan/glm-5.4": {
+    "cache_read": 0,
+    "cache_write_5m": 0,
+    "input": 0,
+    "output": 0,
+    "reasoning": null
+  },
   "qwen-token-plan/kimi-k2.5": {
     "cache_read": 0,
     "cache_write_5m": 0,
@@ -6139,6 +6356,13 @@
     "reasoning": null
   },
   "qwen-token-plan/kimi-k2.7-code": {
+    "cache_read": 0,
+    "cache_write_5m": 0,
+    "input": 0,
+    "output": 0,
+    "reasoning": null
+  },
+  "qwen-token-plan/kimi-k3.1-pro": {
     "cache_read": 0,
     "cache_write_5m": 0,
     "input": 0,
@@ -6201,13 +6425,6 @@
     "output": 0,
     "reasoning": null
   },
-  "together/deepseek-ai/deepseek-v4-pro-0813": {
-    "cache_read": 130000,
-    "cache_write_5m": 0,
-    "input": 1320000,
-    "output": 3960000,
-    "reasoning": null
-  },
   "together/deepseek-ai/deepseek-v4.1-flash": {
     "cache_read": 6000,
     "cache_write_5m": 0,
@@ -6227,6 +6444,13 @@
     "cache_write_5m": 0,
     "input": 600000,
     "output": 2400000,
+    "reasoning": null
+  },
+  "together/deepseek-ai/deepseek-v4.1-flash-1017-spot": {
+    "cache_read": 4000,
+    "cache_write_5m": 0,
+    "input": 200000,
+    "output": 800000,
     "reasoning": null
   },
   "together/elorian-labs/glimpse-1.0": {
@@ -6276,13 +6500,6 @@
     "cache_write_5m": 0,
     "input": 150000,
     "output": 500000,
-    "reasoning": null
-  },
-  "together/openai/gpt-oss-120b": {
-    "cache_read": 0,
-    "cache_write_5m": 0,
-    "input": 150000,
-    "output": 600000,
     "reasoning": null
   },
   "together/qwen/qwen3.5-9b": {
@@ -6355,13 +6572,6 @@
     "output": 2501000,
     "reasoning": null
   },
-  "together/thinkingmachines/inkling": {
-    "cache_read": 170000,
-    "cache_write_5m": 0,
-    "input": 1000000,
-    "output": 4050000,
-    "reasoning": null
-  },
   "together/thinkingmachines/inkling-2-small": {
     "cache_read": 30000,
     "cache_write_5m": 0,
@@ -6377,10 +6587,10 @@
     "reasoning": null
   },
   "together/zai-org/glm-5.3": {
-    "cache_read": 260000,
+    "cache_read": 234000,
     "cache_write_5m": 0,
-    "input": 1400000,
-    "output": 4400000,
+    "input": 1260000,
+    "output": 3960000,
     "reasoning": null
   },
   "together/zai-org/glm-5.3-flash": {

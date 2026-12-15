@@ -47,19 +47,19 @@ fn generated_registry_resolves_canonical_and_unique_leaf_ids() {
 
 #[test]
 fn generated_pricing_is_provider_scoped_and_integer_based() {
-    let direct = model_pricing("openai", "gpt-5").expect("snapshot price");
-    assert_eq!(direct.input, TokenRate(1_250_000));
-    assert_eq!(direct.output, TokenRate(10_000_000));
+    let direct = model_pricing("openai", "gpt-4.1").expect("snapshot price");
+    assert_eq!(direct.input, TokenRate(2_000_000));
+    assert_eq!(direct.output, TokenRate(8_000_000));
 
     // Golden values track the checked-in models.dev snapshot. Its OpenRouter
-    // entry lists deepseek-v4-pro at 0.27054/1.5638 per million tokens with 0.24
-    // cache reads (refreshed 2026-12-05); the generator scales those to integer
+    // entry lists deepseek-v4-pro at 0.762212/1.5625 per million tokens with 0.29
+    // cache reads (refreshed 2026-12-14); the generator scales those to integer
     // micro-units.
     let routed = model_pricing("openrouter", "deepseek/deepseek-v4-pro")
         .expect("provider-specific snapshot price");
-    assert_eq!(routed.input, TokenRate(270_540));
-    assert_eq!(routed.output, TokenRate(1_563_800));
-    assert_eq!(routed.cache_read, TokenRate(240_000));
+    assert_eq!(routed.input, TokenRate(762_212));
+    assert_eq!(routed.output, TokenRate(1_562_500));
+    assert_eq!(routed.cache_read, TokenRate(290_000));
     assert_eq!(routed.reasoning, None);
     assert!(model_pricing("openai", "gpt-5.6").is_none());
     assert!(model_pricing("openai", "gpt-5.6-sol").is_some());
@@ -69,7 +69,7 @@ fn generated_pricing_is_provider_scoped_and_integer_based() {
 #[test]
 fn generated_capabilities_keep_exact_provider_scoped_source_assertions() {
     let flash = model_capability_metadata("deepseek", "deepseek-flash").unwrap();
-    assert_eq!(flash["name"], "DeepSeek V4.1 Flash 1017");
+    assert_eq!(flash["name"], "DeepSeek V4.1 Flash 1214");
     assert_eq!(flash["limit"]["context"], 1_048_576);
     assert_eq!(flash["limit"]["output"], 393_216);
     assert_eq!(
@@ -83,7 +83,7 @@ fn generated_capabilities_keep_exact_provider_scoped_source_assertions() {
     );
     assert_eq!(
         model_display_name("deepseek/deepseek-flash").as_deref(),
-        Some("DeepSeek V4.1 Flash 1017")
+        Some("DeepSeek V4.1 Flash 1214")
     );
     for provider in ["openai", "codex", "custom", "openrouter"] {
         assert!(model_capability_metadata(provider, "deepseek-flash").is_none());
