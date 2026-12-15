@@ -253,6 +253,10 @@ fn sanitize_http_error(redactor: &CredentialRedactor, error: &mut crate::error::
                 .into(),
         );
     }
+    // A lasting quota denial that only words the phrase is classified while
+    // the remote message is still available. Only the classification crosses
+    // this boundary, and a later pass must not discard it with the message.
+    error.quota_denied |= remote_message.is_some_and(crate::error::mentions_quota_denial);
     if raw.is_some() || error.provider_code.is_some() {
         let mut fields = serde_json::Map::from_iter([("message".into(), message.into())]);
         if let Some(code) = code {

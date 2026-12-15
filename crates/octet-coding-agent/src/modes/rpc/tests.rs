@@ -1425,6 +1425,7 @@ fn rpc_failure_diagnostic_includes_safe_operational_details() {
         provider_code: Some("invalid_request".into()),
         body_snippet: Some(r#"{"error":{"message":"model does not support this request"}}"#.into()),
         retryable: false,
+        quota_denied: false,
     }));
 
     let diagnostic = rpc_error_diagnostic(&model.endpoint.id.0, &model.spec.id.0, &error);
@@ -1461,6 +1462,7 @@ fn a_failed_turn_names_an_extension_model_by_provider_and_api_name_in_rpc() {
                         provider_code: None,
                         body_snippet: None,
                         retryable: false,
+                        quota_denied: false,
                     },
                 ))),
             },
