@@ -108,6 +108,12 @@ pub struct HttpError {
     pub body_snippet: Option<String>,
     /// Hint indicating if the request is safe to retry (pre-first-byte).
     pub retryable: bool,
+    /// Host classification: the response body words a lasting quota denial
+    /// ("quota exceeded", "insufficient_quota") rather than a windowed
+    /// throttle. Carries no provider text. The HTTP client sets it before it
+    /// replaces the provider's message, so retry policy reads the
+    /// classification and never the message.
+    pub quota_denied: bool,
 }
 
 impl HttpError {
@@ -193,6 +199,13 @@ pub fn mentions_context_limit(text: &str) -> bool {
     ]
     .iter()
     .any(|needle| text.contains(needle))
+}
+
+/// Recognizes a lasting quota denial by wording without retaining provider prose.
+// Pi compatibility: packages/ai/src/utils/retry.ts:20,22 (a00a5048d).
+pub(crate) fn mentions_quota_denial(text: &str) -> bool {
+    let text = text.to_ascii_lowercase();
+    text.contains("quota exceeded") || text.contains("insufficient_quota")
 }
 
 /// Network/connection error.

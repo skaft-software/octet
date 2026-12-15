@@ -71,6 +71,7 @@ fn test_http_error_no_secret_headers() {
         provider_code: None,
         body_snippet: Some("Access denied".to_string()),
         retryable: false,
+        quota_denied: false,
     };
     // Verify we don't have header fields in the struct
     let display = format!("{}", err);
@@ -88,6 +89,7 @@ fn qualified_server_status_hint_keeps_permanent_veto_and_legacy_whitelist() {
             provider_code: None,
             body_snippet: None,
             retryable: false,
+            quota_denied: false,
         };
         assert!(error.is_transient_server_error(), "{status}");
         assert!(!error.is_safe_to_retry());
@@ -123,6 +125,7 @@ fn test_is_safe_to_retry() {
         provider_code: None,
         body_snippet: None,
         retryable: true,
+        quota_denied: false,
     };
     assert!(err_429.is_safe_to_retry());
 
@@ -138,6 +141,7 @@ fn test_is_safe_to_retry() {
             provider_code: None,
             body_snippet: None,
             retryable: true,
+            quota_denied: false,
         };
         assert!(transient.is_safe_to_retry(), "{status} should be retryable");
     }
@@ -149,6 +153,7 @@ fn test_is_safe_to_retry() {
         provider_code: None,
         body_snippet: None,
         retryable: true,
+        quota_denied: false,
     };
     assert!(err_500.is_safe_to_retry());
 }

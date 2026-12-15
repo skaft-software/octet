@@ -244,6 +244,7 @@ impl PendingResponsesCompact {
                     provider_code,
                     body_snippet: (!snippet.is_empty()).then_some(snippet),
                     retryable,
+                    quota_denied: false,
                 }
                 .into(),
             ));
