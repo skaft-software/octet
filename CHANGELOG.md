@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Recover from temporary 429 rate limits with ten patient capped retries over about 84 seconds instead of failing the turn after three quick attempts.
+
 ## [0.10.11] - 2026-12-28
 
 ### Added
