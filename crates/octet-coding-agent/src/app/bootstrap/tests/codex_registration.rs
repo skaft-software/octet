@@ -536,8 +536,8 @@ fn codex_spark_and_astra_are_registered_as_image_capable() {
 
 #[test]
 fn codex_catalog_query_uses_gpt6_compatible_client_and_cache_versions() {
-    assert_eq!(CODEX_MODELS_CLIENT_VERSION, "0.169.0");
-    assert_eq!(CODEX_MODEL_CACHE_VERSION, 13);
+    assert_eq!(CODEX_MODELS_CLIENT_VERSION, "0.177.0");
+    assert_eq!(CODEX_MODEL_CACHE_VERSION, 14);
     let url = codex_models_url().unwrap();
     assert_eq!(url.path(), "/backend-api/codex/models");
     assert_eq!(
@@ -908,7 +908,7 @@ fn codex_gpt_6_1_sol_bundled_catalog_contract() {
     .unwrap();
     assert_eq!(body["models"][0]["priority"], 1);
     assert_eq!(body["models"][0]["minimal_client_version"], "0.153.0");
-    assert_eq!(CODEX_MODELS_CLIENT_VERSION, "0.169.0");
+    assert_eq!(CODEX_MODELS_CLIENT_VERSION, "0.177.0");
     assert_eq!(crate::auth::codex::MODELS[0], "gpt-6.1-sol");
     assert_eq!(fallback_codex_models()[0].id, crate::auth::codex::MODELS[0]);
     let models = codex_models_from_response(&body).unwrap();
@@ -1221,6 +1221,7 @@ fn gpt6_subscription_routes_price_at_api_equivalent_rates_without_alias_rates() 
     for (id, input, output, tier_input) in [
         ("gpt-6.2-sol", 2_000_000, 10_000_000, 4_000_000),
         ("gpt-6.2-astra", 8_000_000, 40_000_000, 16_000_000),
+        ("gpt-6.3-astra", 8_000_000, 40_000_000, 16_000_000),
     ] {
         let public = crate::providers::pricing_for(&crate::providers::OPENAI, id).unwrap();
         assert_eq!(public.input, TokenRate(input));
@@ -1878,5 +1879,50 @@ async fn frontend_catalog_binding_rejects_replaced_account_authority() {
     assert!(
         resolver.resolve().await.is_err(),
         "a new account/plan needs a new catalog binding"
+    );
+}
+
+/// GPT-6.3 Astra's bundled Codex record adds a `persistent` effort level that
+/// octet cannot drive. That level is left out; the rest of the record stays
+/// usable, and any other unknown level still rejects the entry.
+#[test]
+fn codex_gpt_6_3_astra_bundled_catalog_contract() {
+    let body: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../fixtures/providers/gpt-6.3-astra.json"
+    ))
+    .unwrap();
+    assert_eq!(body["models"][0]["minimal_client_version"], "0.177.0");
+    let inventory = codex_inventory_from_response(&body).unwrap();
+    assert!(inventory.skipped.is_empty(), "{:?}", inventory.skipped);
+    let astra = &inventory.models[0];
+    assert_eq!(astra.id, "gpt-6.3-astra");
+    assert_eq!(astra.display_name.as_deref(), Some("GPT-6.3-Astra"));
+    assert_eq!(astra.context_window, 272_000);
+    assert_eq!(astra.max_context_window, 872_000);
+    assert_eq!(astra.max_output_tokens, 128_000);
+    assert_eq!(astra.reasoning_options.default.as_deref(), Some("low"));
+    assert_eq!(
+        astra.reasoning_options.values,
+        ["low", "medium", "high", "xhigh", "max", "ultra"]
+    );
+    assert_eq!(astra.max_effort, octet_ai::ReasoningEffort::Ultra);
+    assert!(astra.responses_lite);
+    assert_eq!(astra.agent_delegation, Some(AgentDelegation::V2));
+    assert!(astra.input_modalities.contains(octet_ai::Modality::Image));
+    assert!(codex_models_from_response(&serde_json::json!({"models": [{
+        "slug": "gpt-6.3-astra",
+        "supported_reasoning_levels": ["low", "unheard-of"]
+    }]}))
+    .is_err());
+    assert!(codex_models_from_response(&serde_json::json!({"models": [{
+        "slug": "gpt-6.3-astra",
+        "default_reasoning_level": "persistent",
+        "supported_reasoning_levels": ["low", "persistent"]
+    }]}))
+    .is_err());
+    // Offline fallback follows the GPT-6 Astra window, not Sol's 500K default.
+    assert_eq!(
+        octet_ai::providers::codex::codex_model_context_limits("gpt-6.3-astra"),
+        (272_000, 872_000)
     );
 }

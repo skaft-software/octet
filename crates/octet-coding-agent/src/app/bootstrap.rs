@@ -5995,7 +5995,8 @@ use octet_ai::providers::codex::CODEX_MODEL_CACHE_VERSION;
 // filter out models that require a contemporary Codex client: it withheld
 // GPT-6.1 Sol from 0.156.1 although the bundled catalog lists a 0.153.0
 // minimum, while Codex 0.159.2 listed it for the same account. GPT-6.2 Sol and
-// Astra likewise appear for 0.169.0 but not 0.159.2.
+// Astra likewise appear for 0.169.0 but not 0.159.2, and GPT-6.3 Astra's
+// bundled record requires 0.177.0.
 #[cfg(test)]
 use octet_ai::providers::codex::CODEX_MODELS_CLIENT_VERSION;
 

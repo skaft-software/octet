@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Use GPT-6.3 Astra through Codex sign-in and the OpenAI API, priced like GPT-6.2 Astra.
+
 ### Changed
 
 - Refresh the bundled model prices, names and capabilities from models.dev: 59 new models, including GPT-6.3 Astra, and models.dev no longer lists 29 old ones.

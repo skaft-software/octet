@@ -48,6 +48,16 @@ fn gpt_6_capability_fallback_is_limited_to_public_openai() {
     let opencode = &crate::providers::OPENCODE;
     assert!(public_openai_gpt_6_model(openai, "gpt-6-astra"));
     assert!(!public_openai_gpt_6_model(opencode, "gpt-6-astra"));
+    assert!(public_openai_gpt_6_model(openai, "gpt-6.3-astra"));
+    assert!(!public_openai_gpt_6_model(opencode, "gpt-6.3-astra"));
+    // The public route takes low through max from the snapshot's `openai` record.
+    let astra =
+        octet_ai::model_metadata::model_capability_metadata("openai", "gpt-6.3-astra").unwrap();
+    assert_eq!(
+        astra["reasoning_options"][0]["values"],
+        serde_json::json!(["low", "medium", "high", "xhigh", "max"])
+    );
+    assert_eq!(astra["limit"]["context"], 1_050_000);
     assert!(!discovered_model_supports_reasoning(
         opencode,
         Protocol::OpenAiResponses,

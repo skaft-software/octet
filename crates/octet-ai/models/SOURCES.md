@@ -705,14 +705,21 @@ Codex 0.159.2 listed it for the same account (manual QA, 2026-09-30). octet
 therefore sends 0.159.2, and cache schema 10 refreshes inventories fetched as
 0.156.1. On 2026-11-18 the backend listed GPT-6.2 Sol and Astra to Codex
 0.169.0 but not to 0.159.2 for the same account (manual QA), so octet sends
-0.169.0 and cache schema 13 refreshes inventories fetched as 0.159.2. As for Astra, **online account inventory** establishes Lite/V2;
+0.169.0 and cache schema 13 refreshed inventories fetched as 0.159.2. GPT-6.3
+Astra's record in openai/codex `cc719391f` (#67276) sets minimal client
+0.177.0, text/image/audio input, a 272K/872K window, Lite/V2, default `low`,
+and low through Ultra plus a new `persistent` level; octet sends 0.177.0, cache
+schema 14 refreshes older inventories, and discovery drops only `persistent`
+(no octet runtime) while any other unknown level still rejects the entry. This
+is a bundled-catalog observation, not a live account check. As for Astra, **online account inventory** establishes Lite/V2;
 Ultra maps to `max` wire effort only alongside V2 delegation, while an offline
 or unreachable inventory keeps the conservative low-through-max fallback. The
 current fallback instead uses the documented 500K Sol default (see below); live
 account metadata remains authoritative.
 The model-only test fixture
 `crates/octet-coding-agent/fixtures/providers/gpt-6.1-sol.json` is a
-bundled-catalog projection, not a live OAuth inference result.
+bundled-catalog projection, not a live OAuth inference result; `gpt-6.3-astra.json`
+beside it is the same kind of projection.
 
 ## GPT-6.1 Terra API and Sol context review (2026-10-29)
 

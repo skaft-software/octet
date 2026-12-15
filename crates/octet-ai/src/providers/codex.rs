@@ -67,11 +67,12 @@ pub struct CodexInventory {
     pub skipped: Vec<String>,
 }
 
-pub const CODEX_MODEL_CACHE_VERSION: u8 = 13;
+pub const CODEX_MODEL_CACHE_VERSION: u8 = 14;
 pub const CODEX_MODEL_CACHE_REFRESH_INTERVAL: Duration = Duration::from_secs(60 * 60);
 // The backend lists models only to clients at or above their minimum version:
-// GPT-6.2 Sol and Astra are returned to Codex CLI 0.169.0, not to 0.159.2.
-pub const CODEX_MODELS_CLIENT_VERSION: &str = "0.169.0";
+// GPT-6.2 Sol and Astra are returned to Codex CLI 0.169.0, not to 0.159.2;
+// GPT-6.3 Astra's bundled record sets `minimal_client_version` 0.177.0.
+pub const CODEX_MODELS_CLIENT_VERSION: &str = "0.177.0";
 pub fn deserialize_required_agent_delegation<'de, D>(
     deserializer: D,
 ) -> Result<Option<AgentDelegation>, D::Error>
@@ -128,6 +129,31 @@ pub fn codex_fallback_reasoning_options(model_id: &str) -> crate::types::Reasoni
         values,
         default: default.map(str::to_owned),
     }
+}
+
+/// GPT-6.3 Astra advertises a `persistent` level (Codex: "Keep working on
+/// long-running tasks"). octet has no persistent-reasoning runtime, so that one
+/// named level is left out; any other unknown level still rejects the entry.
+fn without_codex_persistent_effort(
+    entry: &serde_json::Value,
+) -> std::borrow::Cow<'_, serde_json::Value> {
+    let persistent = |level: &serde_json::Value| {
+        level
+            .as_str()
+            .or_else(|| level.get("effort").and_then(serde_json::Value::as_str))
+            .is_some_and(|effort| effort.eq_ignore_ascii_case("persistent"))
+    };
+    let Some(levels) = entry
+        .get("supported_reasoning_levels")
+        .and_then(serde_json::Value::as_array)
+        .filter(|levels| levels.iter().any(persistent))
+    else {
+        return std::borrow::Cow::Borrowed(entry);
+    };
+    let mut entry = entry.clone();
+    entry["supported_reasoning_levels"] =
+        serde_json::Value::Array(levels.iter().filter(|l| !persistent(l)).cloned().collect());
+    std::borrow::Cow::Owned(entry)
 }
 
 pub fn strip_codex_ultra(options: &mut crate::types::ReasoningOptions) {
@@ -231,6 +257,7 @@ pub fn codex_inventory_from_response(body: &serde_json::Value) -> anyhow::Result
             .and_then(serde_json::Value::as_str)
             .is_some_and(|version| version.eq_ignore_ascii_case("v2"))
             .then_some(AgentDelegation::V2);
+        let entry = &without_codex_persistent_effort(entry);
         let metadata = match decode_reasoning_metadata(entry) {
             Ok(metadata) => metadata,
             Err(error) => {
