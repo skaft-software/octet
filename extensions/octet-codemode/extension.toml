@@ -1,7 +1,7 @@
 name = "octet-codemode"
-version = "0.10.9"
+version = "0.10.10"
 api_version = "0.4"
-requires_octet = "=0.10.9"
+requires_octet = "=0.10.10"
 description = "No-Node QuickJS/WASM JavaScript sandbox for bounded host-brokered tool composition"
 
 [entrypoint]

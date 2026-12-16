@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.10.10] - 2026-12-17
+
 ### Added
 
 - Use GPT-6.3 Astra through Codex sign-in and the OpenAI API, priced like GPT-6.2 Astra.

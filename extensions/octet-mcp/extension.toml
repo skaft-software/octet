@@ -1,7 +1,7 @@
 name = "octet-mcp"
-version = "0.10.9"
+version = "0.10.10"
 api_version = "0.4"
-requires_octet = "=0.10.9"
+requires_octet = "=0.10.10"
 description = "Resident bridge for explicitly configured stdio and Streamable HTTP MCP tool servers"
 
 [entrypoint]
