@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Refresh the bundled model prices, names and capabilities from models.dev, adding Claude Opus 5.6 and Sonnet 5.6 on OpenRouter and OpenCode.
+
 ## [0.10.10] - 2026-12-17
 
 ### Added
