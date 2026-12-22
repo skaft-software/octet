@@ -1145,3 +1145,42 @@ fn prompt_block_is_permanent_but_incomplete_frame_is_not_terminal() {
         assert_eq!(error.message, format!("Google prompt blocked: {label}"));
     }
 }
+
+#[test]
+fn signed_thought_without_text_keeps_its_signature_in_position() {
+    let model = model();
+    let request = Request {
+        messages: vec![
+            Message::User(UserMessage {
+                content: vec![UserPart::Text("Start.".into())],
+            }),
+            Message::Assistant(AssistantMessage {
+                content: vec![
+                    AssistantPart::ProviderMetadata(ProviderPartMetadata::GoogleThoughtSignature {
+                        signature: "signed-thought".into(),
+                    }),
+                    AssistantPart::Reasoning(crate::types::ReasoningPart {
+                        text: None,
+                        state: None,
+                    }),
+                    AssistantPart::Text("Done.".into()),
+                ],
+                model: model.spec.id.clone(),
+                protocol: Protocol::GoogleGenerativeAi,
+            }),
+            Message::User(UserMessage {
+                content: vec![UserPart::Text("Next.".into())],
+            }),
+        ],
+        ..base_request()
+    };
+    let parts = build_request(&model, &request).unwrap();
+    let body: Value = serde_json::from_slice(&parts.body).unwrap();
+    assert_eq!(
+        body["contents"][1]["parts"],
+        serde_json::json!([
+            {"text": "", "thought": true, "thoughtSignature": "signed-thought"},
+            {"text": "Done."},
+        ])
+    );
+}

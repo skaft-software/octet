@@ -261,8 +261,16 @@ fn google_contents(
                             let signature = pending_signature.take();
                             // Google identifies reasoning by `thought: true`; the
                             // signature, when any, stays an independent marker.
-                            if let Some(text) = &reasoning.text {
-                                parts.push(text_part(text.clone(), signature, true));
+                            // A signed thought with no text is still sent
+                            // back, so its signature stays in position.
+                            match (&reasoning.text, signature) {
+                                (Some(text), signature) => {
+                                    parts.push(text_part(text.clone(), signature, true))
+                                }
+                                (None, Some(signature)) => {
+                                    parts.push(text_part(String::new(), Some(signature), true))
+                                }
+                                (None, None) => {}
                             }
                         }
                         AssistantPart::ToolCall(call) => {

@@ -694,36 +694,37 @@ pub(crate) fn build_request(
                                 {
                                     match &state.kind {
                                         ReasoningStateKind::AnthropicSignature { signature } => {
-                                            if let Some(text) = &reasoning.text {
-                                                let has_signature = !signature.trim().is_empty();
-                                                if !has_signature && text.trim().is_empty() {
-                                                    // Nothing to replay; an empty
-                                                    // thinking block is never sent.
-                                                } else if !has_signature {
-                                                    // An empty signature (e.g. an
-                                                    // aborted stream) is only a
-                                                    // thinking block on a route
-                                                    // that declares it accepts one;
-                                                    // otherwise it becomes text.
-                                                    if compat.allow_empty_signature {
-                                                        blocks.push(
-                                                            AnthropicContentBlock::Thinking {
-                                                                thinking: text.clone(),
-                                                                signature: String::new(),
-                                                            },
-                                                        );
-                                                    } else {
-                                                        blocks.push(AnthropicContentBlock::Text {
-                                                            text: text.clone(),
-                                                            cache_control: None,
-                                                        });
-                                                    }
-                                                } else {
-                                                    blocks.push(AnthropicContentBlock::Thinking {
-                                                        thinking: text.clone(),
-                                                        signature: signature.clone(),
-                                                    });
-                                                }
+                                            let text = reasoning.text.as_deref().unwrap_or("");
+                                            let has_signature = !signature.trim().is_empty();
+                                            if has_signature {
+                                                // A signed block is complete even
+                                                // with no text: `display: "omitted"`
+                                                // (the default on current models)
+                                                // returns only the signature. Models
+                                                // with preserved thinking reject a
+                                                // history that leaves one out.
+                                                blocks.push(AnthropicContentBlock::Thinking {
+                                                    thinking: text.to_owned(),
+                                                    signature: signature.clone(),
+                                                });
+                                            } else if text.trim().is_empty() {
+                                                // Nothing to replay; an unsigned
+                                                // empty thinking block is never sent.
+                                            } else if compat.allow_empty_signature {
+                                                // An empty signature (e.g. an
+                                                // aborted stream) is only a thinking
+                                                // block on a route that declares it
+                                                // accepts one; otherwise it becomes
+                                                // text.
+                                                blocks.push(AnthropicContentBlock::Thinking {
+                                                    thinking: text.to_owned(),
+                                                    signature: String::new(),
+                                                });
+                                            } else {
+                                                blocks.push(AnthropicContentBlock::Text {
+                                                    text: text.to_owned(),
+                                                    cache_control: None,
+                                                });
                                             }
                                         }
                                         ReasoningStateKind::AnthropicRedacted { data } => {

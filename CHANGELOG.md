@@ -10,6 +10,10 @@
 
 - Refresh the bundled model prices, names and capabilities from models.dev, adding Claude Opus 5.6 and Sonnet 5.6 on OpenRouter and OpenCode.
 
+### Fixed
+
+- Send Claude thinking with no text back with its signature, so Fable 5.2, Opus 5.6 and Sonnet 5.6 don't reject later turns.
+
 ## [0.10.10] - 2026-12-17
 
 ### Added

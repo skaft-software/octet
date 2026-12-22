@@ -920,3 +920,44 @@ fn empty_thinking_signatures_replay_as_text_unless_the_route_declares_them() {
     let (body, _headers) = compat_build(&model, &silent);
     assert_eq!(body["messages"].as_array().unwrap().len(), 1);
 }
+
+#[test]
+fn signed_thinking_without_text_replays_as_an_empty_thinking_block() {
+    // `display: "omitted"` returns a signature and no text. Leaving the block
+    // out of the replay fails the preserved-thinking prefix check.
+    let model = make_test_model(false);
+    let signed = |text: Option<&str>| ReasoningPart {
+        text: text.map(str::to_owned),
+        state: Some(ReasoningState {
+            model: ModelId("test-claude".to_string()),
+            protocol: Protocol::AnthropicMessages,
+            kind: ReasoningStateKind::AnthropicSignature {
+                signature: "opaque-signature".to_string(),
+            },
+        }),
+    };
+    for text in [None, Some(""), Some("  ")] {
+        let request = Request {
+            messages: vec![
+                Message::User(UserMessage {
+                    content: vec![UserPart::Text("Hello".to_string())],
+                }),
+                Message::Assistant(crate::types::AssistantMessage {
+                    content: vec![
+                        AssistantPart::Reasoning(signed(text)),
+                        AssistantPart::Text("Hi".to_string()),
+                    ],
+                    model: ModelId("test-claude".to_string()),
+                    protocol: Protocol::AnthropicMessages,
+                }),
+            ],
+            ..base_request()
+        };
+        let (body, _headers) = compat_build(&model, &request);
+        let content = &body["messages"][1]["content"];
+        assert_eq!(content[0]["type"], "thinking", "{text:?}");
+        assert_eq!(content[0]["thinking"], text.unwrap_or(""));
+        assert_eq!(content[0]["signature"], "opaque-signature");
+        assert_eq!(content[1]["type"], "text");
+    }
+}
