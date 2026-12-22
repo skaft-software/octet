@@ -183,6 +183,9 @@ fn anthropic_pricing(model_id: &str) -> Option<Pricing> {
         .any(|prefix| model_id.starts_with(prefix))
     {
         (3_000_000, 15_000_000, 300_000, 3_750_000)
+    } else if model_id.starts_with("claude-sonnet-5-6") {
+        // https://platform.claude.com/docs/en/models/sonnet-5-6/overview
+        (2_000_000, 10_000_000, 100_000, 2_500_000)
     } else if model_id.starts_with("claude-sonnet-5") {
         (2_000_000, 10_000_000, 200_000, 2_500_000)
     } else {

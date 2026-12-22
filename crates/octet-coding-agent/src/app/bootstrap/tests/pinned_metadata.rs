@@ -76,6 +76,69 @@ fn direct_opus_5_5_has_official_defaults_and_prices_without_off() {
 }
 
 #[test]
+fn direct_claude_5_6_models_have_official_defaults_and_prices_without_off() {
+    let declaration = BUILTIN_PROVIDER_DECLARATIONS
+        .iter()
+        .find(|declaration| declaration.id == "anthropic")
+        .expect("Anthropic declaration");
+    // https://platform.claude.com/docs/en/models/{opus,sonnet}-5-6/overview
+    for (id, name, rates) in [
+        (
+            "claude-opus-5-6",
+            "Claude Opus 5.6",
+            [4_000_000, 20_000_000, 200_000, 5_000_000, 8_000_000],
+        ),
+        (
+            "claude-sonnet-5-6",
+            "Claude Sonnet 5.6",
+            [2_000_000, 10_000_000, 100_000, 2_500_000, 4_000_000],
+        ),
+    ] {
+        let mut catalog = metadata_fixture_catalog(declaration, "https://fixture.invalid/");
+        register_anthropic_compatible_models_from_response(
+            &mut catalog,
+            declaration,
+            ModelFilter::All,
+            &serde_json::json!({"data":[{"id":id}]}),
+        )
+        .unwrap();
+        let model = catalog
+            .resolve(&ModelId(format!("anthropic/{id}")))
+            .unwrap();
+        assert_eq!(model.spec.display_name.as_deref(), Some(name));
+        assert_eq!(model.spec.limits.context_window, 1_000_000, "{id}");
+        assert_eq!(model.spec.limits.max_output_tokens, 128_000, "{id}");
+        let reasoning = model.spec.capabilities.reasoning.as_ref().unwrap();
+        assert_eq!(reasoning.control, ReasoningControl::Effort, "{id}");
+        assert_eq!(
+            reasoning.options.as_ref().unwrap().values,
+            ["low", "medium", "high", "xhigh", "max"]
+        );
+        assert_eq!(
+            default_reasoning_for_model(&model),
+            ReasoningConfig::Effort(octet_ai::ReasoningEffort::Medium),
+            "{id}"
+        );
+        // Thinking cannot be disabled on these models.
+        assert!(!reasoning.supports(&ReasoningConfig::Off), "{id}");
+        let price = model.spec.pricing.as_ref().unwrap();
+        assert_eq!(
+            [
+                price.input,
+                price.output,
+                price.cache_read,
+                price.cache_write_5m,
+                price.cache_write_1h.unwrap(),
+            ],
+            rates.map(TokenRate),
+            "{id}"
+        );
+        assert!(current_direct_model_pricing("opencode", id).is_none());
+        assert!(current_direct_model_pricing("github-copilot", id).is_none());
+    }
+}
+
+#[test]
 fn native_anthropic_inventory_registers_account_thinking_controls_for_future_models() {
     let declaration = BUILTIN_PROVIDER_DECLARATIONS
         .iter()

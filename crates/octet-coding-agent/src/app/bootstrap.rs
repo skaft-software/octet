@@ -2321,9 +2321,14 @@ fn sparse_route_reasoning(
     }
     if declaration.id == "anthropic"
         && protocol == Protocol::AnthropicMessages
-        && id == "claude-opus-5-5"
+        && matches!(
+            id,
+            "claude-opus-5-5" | "claude-opus-5-6" | "claude-sonnet-5-6"
+        )
     {
         // https://platform.claude.com/docs/en/models/opus-5-5/overview
+        // https://platform.claude.com/docs/en/models/opus-5-6/overview
+        // https://platform.claude.com/docs/en/models/sonnet-5-6/overview
         // Adaptive thinking is always on; omitting effort defaults to medium.
         return Some(effort_capability(
             Mode::Standard,
@@ -2584,6 +2589,28 @@ fn current_direct_model_pricing(provider: &str, id: &str) -> Option<Pricing> {
             windows: Default::default(),
             tiers: vec![],
         }),
+        ("anthropic", "claude-opus-5-6") => Some(Pricing {
+            // https://platform.claude.com/docs/en/models/opus-5-6/overview
+            input: TokenRate(4_000_000),
+            output: TokenRate(20_000_000),
+            cache_read: TokenRate(200_000),
+            cache_write_5m: TokenRate(5_000_000),
+            cache_write_1h: Some(TokenRate(8_000_000)),
+            reasoning: None,
+            windows: Default::default(),
+            tiers: vec![],
+        }),
+        ("anthropic", "claude-sonnet-5-6") => Some(Pricing {
+            // https://platform.claude.com/docs/en/models/sonnet-5-6/overview
+            input: TokenRate(2_000_000),
+            output: TokenRate(10_000_000),
+            cache_read: TokenRate(100_000),
+            cache_write_5m: TokenRate(2_500_000),
+            cache_write_1h: Some(TokenRate(4_000_000)),
+            reasoning: None,
+            windows: Default::default(),
+            tiers: vec![],
+        }),
         ("xai", "grok-4.7") => Some(Pricing {
             // https://docs.x.ai/developers/pricing (global, standard tier).
             input: TokenRate(2_000_000),
@@ -2793,14 +2820,28 @@ pub(crate) fn register_anthropic_compatible_models_from_response(
         {
             continue;
         }
-        let direct_opus_5_5 = declaration.id == "anthropic" && api_name == "claude-opus-5-5";
-        let context_window =
-            model
-                .context_window
-                .unwrap_or(if direct_opus_5_5 { 1_000_000 } else { 200_000 });
+        // Official names for 1M-context Claude models newer than the pinned
+        // snapshot a build may carry.
+        let direct_1m_claude = match (declaration.id, api_name) {
+            ("anthropic", "claude-opus-5-5") => Some("Claude Opus 5.5"),
+            ("anthropic", "claude-opus-5-6") => Some("Claude Opus 5.6"),
+            ("anthropic", "claude-sonnet-5-6") => Some("Claude Sonnet 5.6"),
+            _ => None,
+        };
+        let context_window = model
+            .context_window
+            .unwrap_or(if direct_1m_claude.is_some() {
+                1_000_000
+            } else {
+                200_000
+            });
         let max_output_tokens = model
             .max_output_tokens
-            .unwrap_or(if direct_opus_5_5 { 128_000 } else { 64_000 })
+            .unwrap_or(if direct_1m_claude.is_some() {
+                128_000
+            } else {
+                64_000
+            })
             .min(context_window);
         let mut input_modalities = model.input_modalities(route.protocol);
         if !model.modalities_asserted && declaration.discovery_capabilities.assumes_image_input() {
@@ -2814,7 +2855,7 @@ pub(crate) fn register_anthropic_compatible_models_from_response(
                 display_name: model
                     .display_name
                     .clone()
-                    .or_else(|| direct_opus_5_5.then(|| "Claude Opus 5.5".into())),
+                    .or_else(|| direct_1m_claude.map(Into::into)),
                 capabilities: Capabilities {
                     input_modalities,
                     output_modalities: conversation_output_modalities(

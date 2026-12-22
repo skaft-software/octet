@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Use Claude Opus 5.6 and Claude Sonnet 5.6 with an Anthropic API key, with 1M context, low–max effort (default medium) and official prices.
+
 ### Changed
 
 - Refresh the bundled model prices, names and capabilities from models.dev, adding Claude Opus 5.6 and Sonnet 5.6 on OpenRouter and OpenCode.

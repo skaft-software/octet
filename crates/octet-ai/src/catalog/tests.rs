@@ -45,7 +45,7 @@ fn builtin_cache_lifetimes_belong_only_to_explicit_direct_anthropic_models() {
             );
         }
     }
-    assert_eq!(annotated, 5);
+    assert_eq!(annotated, 7);
 }
 
 #[test]
@@ -539,6 +539,8 @@ fn builtin_catalog_prices_current_text_models() {
         "claude-fable-5",
         "claude-opus-4-8",
         "claude-sonnet-4-6",
+        "claude-opus-5-6",
+        "claude-sonnet-5-6",
     ] {
         let model = catalog.resolve(&ModelId(id.to_owned())).unwrap();
         assert!(model.spec.pricing.is_some(), "{id} must have pricing");
@@ -630,7 +632,13 @@ fn catalog_rejects_audio_bits_on_protocols_without_audio_codecs() {
 #[test]
 fn test_builtin_catalog_registers_max_effort_claude_models() {
     let cat = ModelCatalog::builtin().unwrap();
-    for id in ["claude-fable-5", "claude-opus-4-8", "claude-sonnet-4-6"] {
+    for id in [
+        "claude-fable-5",
+        "claude-opus-4-8",
+        "claude-sonnet-4-6",
+        "claude-opus-5-6",
+        "claude-sonnet-5-6",
+    ] {
         let model = cat.resolve(&ModelId(id.to_string())).unwrap();
         assert_eq!(
             model.spec.protocol,
