@@ -63,15 +63,17 @@ fn openai_pricing(model_id: &str) -> Option<Pricing> {
             (5_000_000, 30_000_000, 500_000, 0),
             Some((10_000_000, 45_000_000, 1_000_000, 0)),
         ),
-        // GPT-5.6 rates follow the checked-in models.dev snapshot and Pi
-        // 1.0.2; above 272K input tokens Pi 1.0.2's long-context tier applies.
+        // GPT-5.6 rates follow the checked-in models.dev snapshot; above 272K
+        // input tokens the long-context tier applies.
         "gpt-5.6-luna" => (
             (200_000, 1_200_000, 20_000, 250_000),
             Some((400_000, 1_800_000, 40_000, 500_000)),
         ),
+        // https://platform.openai.com/docs/models/gpt-5.6-sol: $5/$30, $0.50
+        // cached, $6.25 write; 2x input and 1.5x output above 272K.
         "gpt-5.6-sol" => (
-            (4_000_000, 20_000_000, 400_000, 5_000_000),
-            Some((8_000_000, 30_000_000, 800_000, 10_000_000)),
+            (5_000_000, 30_000_000, 500_000, 6_250_000),
+            Some((10_000_000, 45_000_000, 1_000_000, 12_500_000)),
         ),
         "gpt-5.6-terra" => (
             (2_000_000, 12_000_000, 200_000, 2_500_000),
@@ -162,7 +164,12 @@ fn google_pricing(model_id: &str) -> Option<Pricing> {
 }
 
 fn anthropic_pricing(model_id: &str) -> Option<Pricing> {
-    let rates = if model_id.starts_with("claude-fable-5") {
+    // https://platform.claude.com/docs/en/models/<model>/overview
+    let rates = if model_id.starts_with("claude-fable-5-2") {
+        (8_000_000, 40_000_000, 200_000, 10_000_000)
+    } else if model_id.starts_with("claude-fable-5-1") {
+        (10_000_000, 50_000_000, 250_000, 12_500_000)
+    } else if model_id.starts_with("claude-fable-5") {
         (10_000_000, 50_000_000, 1_000_000, 12_500_000)
     } else if model_id.starts_with("claude-haiku-4-5") {
         (1_000_000, 5_000_000, 100_000, 1_250_000)
@@ -183,8 +190,10 @@ fn anthropic_pricing(model_id: &str) -> Option<Pricing> {
         .any(|prefix| model_id.starts_with(prefix))
     {
         (3_000_000, 15_000_000, 300_000, 3_750_000)
-    } else if model_id.starts_with("claude-sonnet-5-6") {
-        // https://platform.claude.com/docs/en/models/sonnet-5-6/overview
+    } else if ["claude-sonnet-5-5", "claude-sonnet-5-6"]
+        .iter()
+        .any(|prefix| model_id.starts_with(prefix))
+    {
         (2_000_000, 10_000_000, 100_000, 2_500_000)
     } else if model_id.starts_with("claude-sonnet-5") {
         (2_000_000, 10_000_000, 200_000, 2_500_000)
@@ -259,12 +268,11 @@ fn legacy_model_pricing(profile: PricingProfile, model_id: &str) -> Option<Prici
             _ => return None,
         },
         PricingProfile::OpenCode => {
-            if let Some(pricing) = opencode_openai_pricing(model_id)
-                .or_else(|| anthropic_pricing(model_id))
-                .or_else(|| google_pricing(model_id))
-            {
+            if let Some(pricing) = opencode_openai_pricing(model_id) {
                 return Some(pricing);
             }
+            // OpenCode's own list (opencode.ai/docs/zen) comes before the
+            // vendor tables, which can quote a different tariff.
             match model_id {
                 "big-pickle"
                 | "deepseek-v4-flash-free"
@@ -273,18 +281,19 @@ fn legacy_model_pricing(profile: PricingProfile, model_id: &str) -> Option<Prici
                 | "nemotron-3-ultra-free"
                 | "north-mini-code-free" => (0, 0, 0, 0),
                 "deepseek-v4-flash" => (140_000, 280_000, 28_000, 0),
-                "deepseek-v4-pro" => (1_740_000, 3_840_000, 145_000, 0),
+                "deepseek-v4-pro" => (1_740_000, 3_480_000, 145_000, 0),
+                "gemini-4-argon" => (4_000_000, 20_000_000, 200_000, 0),
                 "glm-5" => (1_000_000, 3_200_000, 200_000, 0),
                 "glm-5.1" | "glm-5.2" => (1_400_000, 4_400_000, 260_000, 0),
-                "grok-4.5" => (2_000_000, 6_000_000, 500_000, 0),
+                "grok-4.5" => (2_000_000, 6_000_000, 300_000, 0),
                 "grok-build-0.1" => (1_000_000, 2_000_000, 200_000, 0),
-                "kimi-k2.5" => (600_000, 3_000_000, 80_000, 0),
+                "kimi-k2.5" => (600_000, 3_000_000, 100_000, 0),
                 "kimi-k2.6" => (950_000, 4_000_000, 160_000, 0),
                 "kimi-k2.7-code" => (950_000, 4_000_000, 190_000, 0),
                 "minimax-m2.5" | "minimax-m2.7" | "minimax-m3" => (300_000, 1_200_000, 60_000, 0),
                 "qwen3.5-plus" => (200_000, 1_200_000, 20_000, 250_000),
                 "qwen3.6-plus" => (500_000, 3_000_000, 50_000, 625_000),
-                _ => return None,
+                _ => return anthropic_pricing(model_id).or_else(|| google_pricing(model_id)),
             }
         }
         PricingProfile::Mistral => return mistral_pricing(model_id),
@@ -455,4 +464,63 @@ pub fn subscription_endpoint(endpoint: &str) -> bool {
                 .iter()
                 .any(|route| route.endpoint_id == endpoint)
         })
+}
+
+#[cfg(test)]
+mod snapshot_agreement_tests {
+    /// Hand-written base rates must match the provider-scoped models.dev
+    /// snapshot wherever both quote the same route, so a vendor price change
+    /// in a refresh cannot leave a stale override in front of it.
+    #[test]
+    fn legacy_rates_match_the_snapshot_for_the_same_route() {
+        let snapshot: serde_json::Map<String, serde_json::Value> =
+            serde_json::from_str(include_str!("../../models/models-dev-pricing.json")).unwrap();
+        type Table = fn(&str) -> Option<super::Pricing>;
+        let tables: &[(&str, Table)] = &[
+            ("openai", super::openai_pricing),
+            ("anthropic", super::anthropic_pricing),
+            ("google", super::google_pricing),
+            ("mistral", super::mistral_pricing),
+            ("opencode", |model| {
+                super::legacy_model_pricing(super::PricingProfile::OpenCode, model)
+            }),
+            ("minimax", |model| {
+                super::legacy_model_pricing(super::PricingProfile::MiniMax, model)
+            }),
+            (
+                "cloudflare-workers-ai",
+                super::cloudflare_workers_ai_pricing,
+            ),
+            (
+                "cloudflare-ai-gateway",
+                super::cloudflare_ai_gateway_pricing,
+            ),
+        ];
+        let mut mismatches = Vec::new();
+        for (provider, table) in tables {
+            for (key, quoted) in &snapshot {
+                let Some(model) = key.strip_prefix(&format!("{provider}/")) else {
+                    continue;
+                };
+                let Some(ours) = table(model) else { continue };
+                let rate = |field: &str| quoted[field].as_u64().unwrap_or(0);
+                let ours = (
+                    ours.input.0,
+                    ours.output.0,
+                    ours.cache_read.0,
+                    ours.cache_write_5m.0,
+                );
+                let theirs = (
+                    rate("input"),
+                    rate("output"),
+                    rate("cache_read"),
+                    rate("cache_write_5m"),
+                );
+                if ours != theirs {
+                    mismatches.push(format!("{key}: ours {ours:?}, snapshot {theirs:?}"));
+                }
+            }
+        }
+        assert!(mismatches.is_empty(), "{mismatches:#?}");
+    }
 }
