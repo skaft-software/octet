@@ -164,9 +164,14 @@ pub(super) async fn prepare_admitted(
         .prefix("octet-pi-mirror-")
         .tempdir()?;
     let output = directory.path().join(PI_BRIDGE_EXTENSION_NAME);
+    let script = source.join("auto-configure.mjs");
+    // Discovery canonicalizes extension roots. Node's main-script loader fails
+    // on the resulting `\\?\` prefix with "EISDIR ... lstat 'C:'".
+    #[cfg(windows)]
+    let script = PathBuf::from(crate::presentation::tool_display::human_path(&script));
     let mut command = tokio::process::Command::new(&descriptor.manifest.entrypoint.command);
     command
-        .arg(source.join("auto-configure.mjs"))
+        .arg(script)
         .arg(&output)
         .arg(config.workspace_trusted.to_string())
         .current_dir(&config.workspace)
@@ -259,6 +264,32 @@ mod tests {
                 trust: ExtensionTrust::Trusted,
             },
         }
+    }
+
+    /// Discovery canonicalizes extension roots, which on Windows spells them
+    /// `\\?\C:\...`. Node cannot load a main script named that way.
+    #[tokio::test]
+    async fn mirror_preparation_runs_from_a_canonical_extension_root() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().canonicalize().unwrap();
+        std::fs::write(
+            root.join("auto-configure.mjs"),
+            r#"import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+const [output] = process.argv.slice(2);
+mkdirSync(output, { recursive: true });
+writeFileSync(join(output, 'extension.toml'),
+  'name = "octet-pi-compat"\nversion = "0.1.0"\napi_version = "0.4"\n[entrypoint]\ncommand = "node"\n');
+"#,
+        )
+        .unwrap();
+        let mut descriptor = descriptor();
+        descriptor.manifest_path = root.join("extension.toml");
+        let (_fixture, app) = crate::compaction::tests::app_for_estimate();
+        let mut config = app.config.clone();
+        config.workspace = root;
+        let (_directory, manifest) = prepare_admitted(&descriptor, &config).await.unwrap();
+        assert_eq!(manifest.name, PI_BRIDGE_EXTENSION_NAME);
     }
 
     #[test]

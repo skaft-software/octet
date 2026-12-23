@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Start the Pi adapter on Windows instead of failing with "EISDIR: illegal operation on a directory, lstat 'C:'".
+
 ## [0.10.10] - 2026-12-17
 
 ### Added
