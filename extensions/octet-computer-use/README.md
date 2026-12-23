@@ -1,8 +1,8 @@
 # octet computer-use
 
-**Distribution: 0.10.9.** This bundle requires exactly octet 0.10.9.
+**Distribution: 0.10.10.** This bundle requires exactly octet 0.10.10.
 Use the [version-matched installation](../../docs/installation.md) and the
-[0.10.9 release notes](../../docs/releases/v0.10.9.md) for published assets.
+[0.10.10 release notes](../../docs/releases/v0.10.10.md) for published assets.
 A reviewed source checkout with `--extension-dir ./extensions` works too.
 Windows and Linux desktop parity remain unqualified.
 
