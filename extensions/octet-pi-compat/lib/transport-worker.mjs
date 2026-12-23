@@ -13,10 +13,12 @@ const closedBody = new Uint8Array(workerData.syncBuffer, MAX_FRAME + 16, MAX_SYN
 // retry readiness without a second reader or abandoning a partial JSON frame.
 const retryable = error => ['EAGAIN', 'EWOULDBLOCK', 'EINTR'].includes(error?.code);
 let readRetry, writeRetry;
-// Node Unix pipes use libuv readiness (no idle polling). Windows lacks the
-// net.Socket fd option, and Bun does not read inherited pipe fds through it.
-// Both use the callback fd reader, still owned exclusively by this worker.
-const input = process.platform === 'win32' || process.versions.bun ? new Readable({
+// Node pipes use libuv readiness (no idle polling), as process.stdin does. On
+// Windows this is also what lets the process exit: a pending fs.read of stdin
+// cannot be cancelled, and the host keeps stdin open until the adapter is gone.
+// Bun does not read inherited pipe fds through net.Socket, so it uses the
+// callback fd reader, still owned exclusively by this worker.
+const input = process.versions.bun ? new Readable({
   read() {
     const buffer = Buffer.alloc(65536);
     const attempt = () => read(0, buffer, 0, buffer.length, null, (error, count) => {
