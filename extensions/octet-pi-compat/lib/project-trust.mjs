@@ -18,6 +18,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createContext } from './api.mjs';
 import { facade } from './errors.mjs';
+import { ordinaryPath } from './pi-setup.mjs';
 
 const projectResources = ['settings.json', 'mcp.json', 'extensions', 'skills', 'prompts', 'themes', 'SYSTEM.md', 'APPEND_SYSTEM.md'];
 export const PROJECT_TRUST = 'project_trust';
@@ -40,7 +41,7 @@ export function piProjectTrusted({ cwd, hostTrusted, home = process.env.HOME || 
   if (hostTrusted) return true;
   let current, userSkills;
   try {
-    current = realpathSync(cwd);
+    current = realpathSync(ordinaryPath(cwd));
     userSkills = join(realpathSync(home), '.agents', 'skills');
   } catch { return false; }
   if (projectResources.some(entry => present(join(current, '.pi', entry)))) return false;

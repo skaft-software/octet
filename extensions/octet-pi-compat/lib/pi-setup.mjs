@@ -34,6 +34,12 @@ const override = value => /^[!+-]/.test(value);
 const glob = value => /[*?]/.test(value);
 const within = (path, root) => path === root || path.startsWith(`${root}${sep}`);
 
+// The host names a Windows workspace by its canonical `\\?\C:\...` path. Node
+// cannot lstat that spelling's root (EISDIR), so any walk from the root fails.
+export function ordinaryPath(path) {
+  return process.platform === 'win32' ? path.replace(/^\\\\\?\\(?:(?=[A-Za-z]:)|UNC(?=\\))/, match => match.endsWith('UNC') ? '\\' : '') : path;
+}
+
 // Pi settings paths are relative to agentDir or cwd/.pi, never cwd itself.
 export function expandPiPath(value, baseDir) {
   value = value.trim();
@@ -491,6 +497,7 @@ function agentDirectory(agentDir, env) {
 // merged, no defaults filled in. Unreadable or non-object files contribute
 // nothing; the diagnostics say why.
 export function readPiSettings({ agentDir, env = process.env, cwd = process.cwd(), projectTrusted = false } = {}) {
+  cwd = ordinaryPath(cwd);
   const ctx = { diagnostics: [], projectTrusted: projectTrusted === true };
   const global = settingsObject(join(agentDirectory(agentDir, env), 'settings.json'), 'settings.json', ctx) ?? {};
   const project = ctx.projectTrusted ? settingsObject(join(resolve(cwd, '.pi'), 'settings.json'), 'project settings.json', ctx) ?? {} : {};
@@ -503,6 +510,7 @@ export function readPiSettings({ agentDir, env = process.env, cwd = process.cwd(
 // must pass the host's current project decision, never infer trust from opt-in.
 export function discoverPiSetup({ agentDir, env = process.env, cwd = process.cwd(), projectTrusted = false } = {}) {
   const resolvedAgentDir = agentDirectory(agentDir, env);
+  cwd = ordinaryPath(cwd);
   const projectRoot = resolve(cwd, '.pi');
   const ctx = { diagnostics: [], unsupported: new Map(), scanned: 0, incomplete: [], incompleteKeys: new Set(), projectRoot, agentDir: resolvedAgentDir, projectTrusted: projectTrusted === true };
   const globalSettings = settingsObject(join(resolvedAgentDir, 'settings.json'), 'settings.json', ctx);
