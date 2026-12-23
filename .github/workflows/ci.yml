@@ -298,8 +298,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      # The Windows Pi adapter tests below run on every Windows lane.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        if: github.event_name == 'workflow_dispatch'
         with:
           node-version: "22.19.0"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -391,8 +391,16 @@ jobs:
       - name: Test managed extension updates and interrupted-update recovery
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
-          cargo test --locked --target $env:WINDOWS_TARGET -p octet-coding-agent --lib -- extension_bundle::tests extension_package:: resource_resolver::tests
+          cargo test --locked --target $env:WINDOWS_TARGET -p octet-coding-agent --lib -- extension_bundle::tests extension_package:: resource_resolver::tests extensions::pi_mirror
           if ($LASTEXITCODE -ne 0) { throw 'Windows extension package qualification failed' }
+      - name: Test the Pi adapter with canonical Windows workspace paths
+        if: ${{ !cancelled() }}
+        working-directory: extensions/octet-pi-compat
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw 'Pi adapter dependency install failed' }
+          node --test --test-name-pattern "Windows|canonical Windows|ordinaryPath" test/pi-setup.test.mjs test/project-trust.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Windows Pi adapter tests failed' }
       - name: Test the Python SDK, computer-use extension, and Windows release tooling
         if: ${{ !cancelled() }}
         run: |

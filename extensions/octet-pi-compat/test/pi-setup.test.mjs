@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { configure, configureMirror, MIRROR_SUBSCRIBED_HOOKS, mirrorReviewPrompt, preparePiMirror } from '../configure.mjs';
-import { discoverPiSetup, resolveThemeFile } from '../lib/pi-setup.mjs';
+import { discoverPiSetup, ordinaryPath, resolveThemeFile } from '../lib/pi-setup.mjs';
 import { foregroundTokens, backgroundTokens } from '../lib/theme-palette.mjs';
 import { jsLiteral, launch } from './helper.mjs';
 
@@ -202,6 +202,15 @@ test('pi setup: ordered autoload deltas, local-file packages and trusted .agents
   assert.deepEqual(setup.extensions, [join(pkg, 'extensions/b.js'), join(agent, 'loose/local.mjs')]);
   assert.ok(setup.skillsPaths.includes(join(root, '.agents/skills/local/SKILL.md')));
   assert.ok(!setup.diagnostics.some(line => line.includes('npm:disabled')));
+});
+
+// Runs on every platform so CI covers the Windows spelling without Windows.
+test('pi setup: ordinaryPath strips the canonical Windows prefix only on win32', () => {
+  assert.equal(ordinaryPath('\\\\?\\C:\\x', 'win32'), 'C:\\x');
+  assert.equal(ordinaryPath('\\\\?\\UNC\\srv\\share\\x', 'win32'), '\\\\srv\\share\\x');
+  for (const path of ['C:\\x', '\\\\srv\\share\\x', '/tmp/x', 'relative\\x']) assert.equal(ordinaryPath(path, 'win32'), path);
+  assert.equal(ordinaryPath('\\\\?\\C:\\x', 'linux'), '\\\\?\\C:\\x');
+  assert.equal(ordinaryPath('/tmp/x', 'linux'), '/tmp/x');
 });
 
 test('pi setup: filters, symlinks and oversized settings fail closed with diagnostics', async t => {

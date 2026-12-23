@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { discoverPiSetup } from '../lib/pi-setup.mjs';
+import { discoverPiSetup, readPiSettings } from '../lib/pi-setup.mjs';
 import { hasTrustRequiringProjectResources, piProjectTrusted } from '../lib/project-trust.mjs';
 import { launch } from './helper.mjs';
 
@@ -180,4 +180,22 @@ export default function (pi) {
   const events = () => readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line).event);
   assert.deepEqual(events(), ['project_trust', 'session_start'], 'the handler ran first, and is still waiting');
   await peer.close();
+});
+
+// octet names a Windows workspace by its canonical `\\?\C:\...` path.
+test('a canonical Windows workspace keeps its project settings and trust', { skip: process.platform !== 'win32' }, t => {
+  const options = fixture(t), agentDir = join(options.home, '.pi', 'agent');
+  mkdirSync(agentDir, { recursive: true });
+  const cwd = `\\\\?\\${options.cwd}`;
+  assert.equal(piProjectTrusted({ ...options, cwd }), true);
+  mkdirSync(join(options.cwd, '.pi', 'extensions'), { recursive: true });
+  writeFileSync(join(options.cwd, '.pi', 'settings.json'), '{"theme":"project-theme"}');
+  writeFileSync(join(options.cwd, '.pi', 'extensions', 'project.js'), 'export default () => {};');
+  assert.equal(piProjectTrusted({ ...options, cwd }), false);
+  const setup = discoverPiSetup({ agentDir, cwd, projectTrusted: true });
+  assert.deepEqual(setup.diagnostics, []);
+  assert.equal(setup.defaultTheme, 'project-theme');
+  assert.deepEqual(setup.extensions, [join(options.cwd, '.pi', 'extensions', 'project.js')]);
+  const read = readPiSettings({ agentDir, cwd, projectTrusted: true });
+  assert.deepEqual(read, { settings: { theme: 'project-theme' }, diagnostics: [] });
 });
