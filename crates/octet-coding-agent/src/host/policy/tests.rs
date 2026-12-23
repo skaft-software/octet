@@ -156,7 +156,7 @@ fn inline_media_validation_is_route_effective_and_actionable() {
     request.provider_mode = Some("openai-responses".into());
     let error = validate_run_request(&request).unwrap_err();
     assert!(error.to_string().contains("OpenAiResponses"));
-    assert!(error.to_string().contains("WAV or MP3"));
+    assert!(error.to_string().contains("WAV, MP3, AAC or Ogg Opus"));
 
     request.provider_mode = Some("openai-compatible".into());
     request.media = vec![MediaInput::Audio {

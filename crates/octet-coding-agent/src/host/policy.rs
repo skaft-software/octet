@@ -391,7 +391,7 @@ fn validate_inline_media_route(request: &RunRequest, protocol: Protocol) -> anyh
         .any(|input| matches!(input, MediaInput::Audio { .. }));
     if protocol.audio_input_formats().is_empty() && (requested_audio || has_audio_attachment) {
         anyhow::bail!(
-            "native audio input is unsupported through {protocol:?}; use an audio-capable OpenAI Chat Completions route (WAV or MP3) or a GoogleGenerativeAi route"
+            "native audio input is unsupported through {protocol:?}; use an audio-capable OpenAI Chat Completions or Responses route, or a GoogleGenerativeAi route"
         );
     }
     if has_audio_attachment && !requested_audio {
@@ -417,10 +417,10 @@ fn validate_inline_media_route(request: &RunRequest, protocol: Protocol) -> anyh
                     path.display(),
                     audio_format_name(format),
                     protocol.audio_input_formats(),
-                    if protocol == Protocol::OpenAiChat {
-                        " (only WAV or MP3)"
-                    } else {
-                        ""
+                    match protocol {
+                        Protocol::OpenAiChat => " (only WAV or MP3)",
+                        Protocol::OpenAiResponses => " (only WAV, MP3, AAC or Ogg Opus)",
+                        _ => "",
                     },
                 );
             }

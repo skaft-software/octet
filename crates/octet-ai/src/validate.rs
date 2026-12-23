@@ -472,7 +472,7 @@ pub(crate) fn validate_request(
                                 }
                             }
 
-                            if protocol == Protocol::OpenAiChat
+                            if matches!(protocol, Protocol::OpenAiChat | Protocol::OpenAiResponses)
                                 && matches!(audio.payload, AudioPayload::ProviderRef(_))
                             {
                                 if mode == CompatibilityMode::Strict {
@@ -482,9 +482,9 @@ pub(crate) fn validate_request(
                                 }
                                 diagnostics.push(Diagnostic {
                                     code: "dropped_provider_media_ref".to_string(),
-                                    message:
-                                        "Bare audio references cannot be used as Chat user input"
-                                            .to_string(),
+                                    message: format!(
+                                        "Bare audio references cannot be used as {protocol:?} user input"
+                                    ),
                                 });
                             }
 

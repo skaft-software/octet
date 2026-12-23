@@ -1092,9 +1092,11 @@ fn audio_metadata_catalog_provenance_survives_raw_inventory_cache_replay() {
             true,
         ),
         (
+            // OpenAI's route is Responses: the declaration is recorded, but
+            // only GPT-6.3 Astra is documented to accept `input_audio`.
             &crate::providers::OPENAI,
             "gpt-audio-test",
-            AudioInputSource::UnsupportedProtocol,
+            AudioInputSource::Declaration,
             false,
         ),
     ] {

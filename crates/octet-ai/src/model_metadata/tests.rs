@@ -31,6 +31,10 @@ fn audio_input_resolution_reports_its_source_and_route_limit() {
     );
     assert_eq!(
         resolve_audio_input(Protocol::OpenAiResponses, Some(true), None),
+        (true, AudioInputSource::Declaration)
+    );
+    assert_eq!(
+        resolve_audio_input(Protocol::AnthropicMessages, Some(true), None),
         (false, AudioInputSource::UnsupportedProtocol)
     );
 }

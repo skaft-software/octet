@@ -188,8 +188,17 @@ fn audio_requires_a_route_effectively_supporting_its_format() {
         .to_string()
         .contains("does not support native WAV audio input"));
 
-    let advertised_on_unsupported_protocol = model_with_inputs(
+    // Responses carries `input_audio` for GPT-6.3 Astra only.
+    let mut responses_audio = model_with_inputs(
         Protocol::OpenAiResponses,
+        ModalitySet::none().with(Modality::Audio),
+    );
+    assert!(load_user_input(&request, "listen".into(), &responses_audio).is_err());
+    responses_audio.api_name = "gpt-6.3-astra".into();
+    load_user_input(&request, "listen".into(), &responses_audio).unwrap();
+
+    let advertised_on_unsupported_protocol = model_with_inputs(
+        Protocol::AnthropicMessages,
         ModalitySet::none().with(Modality::Audio),
     );
     let error = load_user_input(
@@ -198,7 +207,7 @@ fn audio_requires_a_route_effectively_supporting_its_format() {
         &advertised_on_unsupported_protocol,
     )
     .unwrap_err();
-    assert!(error.to_string().contains("through OpenAiResponses"));
+    assert!(error.to_string().contains("through AnthropicMessages"));
 }
 
 #[test]

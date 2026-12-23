@@ -508,7 +508,9 @@ pub fn codex_user_agent() -> String {
 
 pub fn codex_inference_capabilities(model: &DiscoveredCodexModel) -> Capabilities {
     Capabilities {
-        // Preserve known advertised inputs, but Responses has no audio codec.
+        // The Codex backend has rejected `input_audio` for models its inventory
+        // lists with audio, and a rejected clip fails every later turn that
+        // replays it. Audio stays on the documented OpenAI API route.
         input_modalities: model.input_modalities.without(crate::Modality::Audio),
         output_modalities: conversation_output_modalities(
             Protocol::OpenAiResponses,

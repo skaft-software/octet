@@ -602,8 +602,8 @@ fn google_audio_input_registers_without_advertising_audio_output() {
     spec.capabilities.output_modalities = ModalitySet::none();
     validate_model_spec(&spec).unwrap();
     assert!(spec.supports_audio_input(AudioFormat::Wav));
-    assert!(spec.supports_audio_input(AudioFormat::Mp3));
-    assert!(spec.supports_audio_input(AudioFormat::Flac));
+    assert!(spec.supports_audio_input(crate::types::AudioFormat::Mp3));
+    assert!(spec.supports_audio_input(crate::types::AudioFormat::Flac));
     assert!(!spec.supports_audio_input(AudioFormat::Pcm16));
     assert!(spec.effective_input_modalities().contains(Modality::Audio));
     assert!(spec.audio_capabilities().unwrap().output_formats.is_empty());
@@ -622,7 +622,16 @@ fn catalog_rejects_audio_bits_on_protocols_without_audio_codecs() {
         .unwrap()
         .spec)
         .clone();
+    // Responses has an `input_audio` codec, so a declared audio input is valid.
     spec.capabilities.input_modalities = spec.capabilities.input_modalities.with(Modality::Audio);
+    assert!(validate_model_spec(&spec).is_ok());
+    // OpenAI documents Responses audio for GPT-6.3 Astra only.
+    assert!(!spec.supports_audio_input(crate::types::AudioFormat::Mp3));
+    spec.api_name = "gpt-6.3-astra".into();
+    assert!(spec.supports_audio_input(crate::types::AudioFormat::Mp3));
+    assert!(!spec.supports_audio_input(crate::types::AudioFormat::Flac));
+    // Anthropic Messages has none.
+    spec.protocol = crate::types::Protocol::AnthropicMessages;
     assert!(matches!(
         validate_model_spec(&spec),
         Err(ConfigError::InvalidModel(_))

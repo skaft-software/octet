@@ -1128,6 +1128,24 @@ pub struct AudioCapabilities {
 }
 
 const OPENAI_CHAT_AUDIO_INPUT_FORMATS: &[AudioFormat] = &[AudioFormat::Wav, AudioFormat::Mp3];
+/// Responses `input_audio` media types: wav, mp3, m4a (AAC in MP4) and Ogg.
+/// Raw PCM is excluded because its required sample rate is not carried.
+const OPENAI_RESPONSES_AUDIO_INPUT_FORMATS: &[AudioFormat] = &[
+    AudioFormat::Wav,
+    AudioFormat::Mp3,
+    AudioFormat::Aac,
+    AudioFormat::Opus,
+];
+/// OpenAI documents Responses `input_audio` for GPT-6.3 Astra only; other
+/// Responses models, including OpenAI-compatible endpoints that advertise
+/// audio, would reject the part, and the clip would then poison every replay.
+pub(crate) fn responses_model_accepts_audio(api_name: &str) -> bool {
+    api_name
+        .rsplit('/')
+        .next()
+        .is_some_and(|name| name.starts_with("gpt-6.3-astra"))
+}
+
 const OPENAI_CHAT_AUDIO_OUTPUT_FORMATS: &[AudioFormat] = &[
     AudioFormat::Wav,
     AudioFormat::Aac,
@@ -1156,6 +1174,7 @@ impl Protocol {
     pub fn audio_input_formats(self) -> &'static [AudioFormat] {
         match self {
             Self::OpenAiChat => OPENAI_CHAT_AUDIO_INPUT_FORMATS,
+            Self::OpenAiResponses => OPENAI_RESPONSES_AUDIO_INPUT_FORMATS,
             Self::GoogleGenerativeAi => &[
                 AudioFormat::Wav,
                 AudioFormat::Mp3,
@@ -1172,7 +1191,10 @@ impl ModelSpec {
     /// Returns route-effective audio capabilities, or `None` when neither audio
     /// input nor generated audio is available through the selected protocol.
     pub fn audio_capabilities(&self) -> Option<AudioCapabilities> {
-        let input_formats = if self.capabilities.input_modalities.contains(Modality::Audio) {
+        let input_formats = if self.capabilities.input_modalities.contains(Modality::Audio)
+            && (self.protocol != Protocol::OpenAiResponses
+                || responses_model_accepts_audio(&self.api_name))
+        {
             self.protocol.audio_input_formats()
         } else {
             &[]

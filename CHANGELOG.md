@@ -5,6 +5,7 @@
 ### Added
 
 - Use Claude Opus 5.6 and Claude Sonnet 5.6 with an Anthropic API key, with 1M context, low–max effort (default medium) and official prices.
+- Send audio to GPT-6.3 Astra through Codex sign-in and the OpenAI Responses API: WAV, MP3, AAC and Ogg Opus.
 
 ### Changed
 

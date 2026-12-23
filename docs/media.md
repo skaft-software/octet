@@ -39,7 +39,7 @@ rest keep their order and payload.
 
 | Where | What it accepts |
 | --- | --- |
-| TUI attachment or built-in `read` | PNG/JPEG/GIF/WebP images, **5 MiB each**; native audio, **20 MiB each**, with a compatible model: WAV/MP3 on OpenAI Chat Completions; WAV/MP3/AAC/FLAC/Ogg Opus on Google `generateContent`. |
+| TUI attachment or built-in `read` | PNG/JPEG/GIF/WebP images, **5 MiB each**; native audio, **20 MiB each**, with a compatible model: WAV/MP3 on OpenAI Chat Completions; WAV/MP3/M4A/Ogg Opus on OpenAI Responses (GPT-6.3 Astra); WAV/MP3/AAC/FLAC/Ogg Opus on Google `generateContent`. |
 | Native `octet-host` `media` | Same per-file limits; at most **8 images / 20 MiB total**, **4 audio clips / 40 MiB total**, and **12 items per request**. [Run request contract](sdk.md#run-requests). |
 
 Attachments stay in order with the text. Each submission admits at most **8
@@ -49,10 +49,12 @@ oversized files fail with a message. Local video attachments and `read` use the
 [video contract](#video) below. Recognizing a file isn't the same as the provider accepting it. Native
 audio needs both a capable model and a supported format on its selected route.
 Gemini, Vertex AI and Google-compatible OpenCode routes send inline audio bytes
-as `inlineData`; OpenRouter keeps its Chat WAV/MP3 format contract. Responses
-and Anthropic aren't native-audio routes, and an arbitrary OpenAI-compatible
+as `inlineData`; OpenRouter keeps its Chat WAV/MP3 format contract. The OpenAI
+API's Responses route sends inline audio to GPT-6.3 Astra, the only Responses
+model OpenAI documents for audio; Codex sign-in doesn't send audio, because its
+backend has rejected `input_audio` that its model list advertises. Anthropic isn't a native-audio route, and an arbitrary OpenAI-compatible
 endpoint does not establish audio support. Raw PCM16 is not supported on Google
-because the canonical format lacks required sample-rate metadata. Google audio
+or Responses because the canonical format lacks required sample-rate metadata. Google audio
 output is not implemented. Gemini Files and Vertex GCS audio references use
 `fileData`; other Google-compatible routes retain their inline contract. There's no automatic
 transcription or transcoding, and a provider may still reject a file octet
@@ -88,8 +90,8 @@ request fits the provider's total request limit.
   model listing audio by itself does not make an unsupported wire format available.
 - Google `generateContent` encodes supported audio and PDF input as base64
   `inlineData` with its MIME type. OpenAI Chat encodes WAV and MP3 as base64
-  `input_audio`. OpenAI Responses does not implement native audio input here;
-  it does support PDF `input_file`. These are octet's implemented wire paths,
+  `input_audio`. OpenAI Responses encodes WAV, MP3, M4A (AAC in MP4) and Ogg Opus as an
+  `input_audio` data URL, up to 50 MiB per clip; raw ADTS `.aac` is refused, and PDF as `input_file`. These are octet's implemented wire paths,
   not a guarantee that every model or compatible endpoint accepts them.
 
 ### Durable recorded media
@@ -139,7 +141,7 @@ result show **“video sent as 4 frames”**. These are sparse visual samples, n
 continuous video understanding; **audio is not sent** on this fallback.
 
 The [Responses API](https://platform.openai.com/docs/api-reference/responses/create)
-accepts `input_text`, `input_image` and `input_file`, not a native video input
+accepts `input_text`, `input_image`, `input_audio` and `input_file`, not a native video input
 part. Image capability permits frame analysis, not sending an MP4 as an image
 or inventing `input_video`. Catalog/provider image assertions remain the admission
 contract; a models.dev `video` listing alone does not enable a wire codec.

@@ -179,6 +179,19 @@ pub(super) fn validate_async_input(
     Ok(())
 }
 
+/// Media type for a Responses `input_audio` data URL, or `None` when the
+/// format is not one the API documents for inline recordings.
+fn responses_audio_media_type(format: crate::types::AudioFormat) -> Option<&'static str> {
+    use crate::types::AudioFormat;
+    match format {
+        AudioFormat::Wav => Some("audio/wav"),
+        AudioFormat::Mp3 => Some("audio/mpeg"),
+        AudioFormat::Aac => Some("audio/mp4"),
+        AudioFormat::Opus => Some("audio/ogg"),
+        AudioFormat::Flac | AudioFormat::Pcm16 => None,
+    }
+}
+
 pub(super) fn map_system_input(
     model: &crate::catalog::Model,
     system: Option<&str>,
@@ -270,7 +283,38 @@ pub(super) fn map_user_input(
                     detail,
                 });
             }
-            UserPart::Media(Media::Audio(_)) => {}
+            UserPart::Media(Media::Audio(audio)) => {
+                // Validation diagnosed any unsupported model, format or
+                // provider reference; only an admitted inline clip is encoded.
+                if !model.spec.supports_audio_input(audio.format) {
+                    continue;
+                }
+                let (Some(media_type), Some(encoded)) =
+                    (responses_audio_media_type(audio.format), audio.encoded())
+                else {
+                    continue;
+                };
+                let data = match &audio.payload {
+                    crate::types::AudioPayload::Inline(data)
+                    | crate::types::AudioPayload::InlineWithProviderRef { data, .. } => {
+                        data.clone()
+                    }
+                    crate::types::AudioPayload::ProviderRef(_) => continue,
+                };
+                // Lossy mode drops raw ADTS AAC; Strict refused it earlier.
+                if audio.format == crate::types::AudioFormat::Aac
+                    && !crate::recorded_audio::aac_is_mp4(&data)
+                {
+                    continue;
+                }
+                content.push(ResponsesContentPart::InputAudio {
+                    audio_url: WireImageUrl::Inline {
+                        media_type: media_type.to_owned(),
+                        data,
+                        encoded,
+                    },
+                });
+            }
             UserPart::Media(Media::Video(_)) => unreachable!("video projected before encoding"),
             UserPart::Media(Media::Document(document)) => {
                 if !model

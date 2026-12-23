@@ -1594,3 +1594,187 @@ fn opaque_replay_dispatches_computer_results_by_authoritative_output() {
     );
     assert!(!rendered.contains("function_call_output"), "{rendered}");
 }
+
+fn with_audio_input(model: &Model) -> Model {
+    let mut spec = (*model.spec).clone();
+    // OpenAI documents Responses audio for GPT-6.3 Astra only.
+    spec.api_name = "gpt-6.3-astra".into();
+    spec.capabilities.input_modalities = spec
+        .capabilities
+        .input_modalities
+        .with(crate::types::Modality::Audio);
+    Model {
+        spec: Arc::new(spec),
+        endpoint: model.endpoint.clone(),
+    }
+}
+
+fn is_audio_route_refusal(result: Result<crate::protocol::HttpRequestParts, AiError>) -> bool {
+    matches!(
+        result,
+        Err(AiError::Unsupported(crate::error::UnsupportedError::MediaRoute { capability, .. }))
+            if matches!(*capability, crate::error::UnsupportedError::Audio)
+    )
+}
+
+fn inline_audio(format: crate::types::AudioFormat, data: Vec<u8>) -> UserPart {
+    UserPart::Media(Media::Audio(crate::types::AudioMedia {
+        preparation: Default::default(),
+        payload: crate::types::AudioPayload::Inline(bytes::Bytes::from(data)),
+        format,
+        transcript: None,
+    }))
+}
+
+#[test]
+fn audio_capable_responses_model_sends_inline_input_audio_in_order() {
+    use crate::types::AudioFormat;
+    let model = with_audio_input(&make_test_model(false));
+    let req = user_req(
+        vec![
+            UserPart::Text("before".into()),
+            inline_audio(AudioFormat::Wav, vec![0, 1, 2, 3]),
+            inline_audio(AudioFormat::Mp3, vec![0xff, 0xfb]),
+            inline_audio(AudioFormat::Aac, M4A_HEAD.to_vec()),
+            inline_audio(AudioFormat::Opus, vec![2]),
+            UserPart::Text("after".into()),
+        ],
+        CompatibilityMode::Strict,
+    );
+    let parts = build_request(&model, &req).unwrap();
+    let body: serde_json::Value = serde_json::from_slice(&parts.body).unwrap();
+    let content = body["input"][0]["content"].as_array().unwrap();
+    let kinds: Vec<_> = content.iter().map(|part| part["type"].clone()).collect();
+    assert_eq!(
+        kinds,
+        [
+            "input_text",
+            "input_audio",
+            "input_audio",
+            "input_audio",
+            "input_audio",
+            "input_text"
+        ]
+    );
+    assert_eq!(content[1]["audio_url"], "data:audio/wav;base64,AAECAw==");
+    assert_eq!(content[2]["audio_url"], "data:audio/mpeg;base64,//s=");
+    assert_eq!(
+        content[3]["audio_url"],
+        "data:audio/mp4;base64,AAAAGGZ0eXBNNEEg"
+    );
+    assert_eq!(content[4]["audio_url"], "data:audio/ogg;base64,Ag==");
+    assert_eq!(content[1].as_object().unwrap().len(), 2, "{}", content[1]);
+}
+
+/// The first box of an M4A file: size, `ftyp`, brand `M4A `.
+const M4A_HEAD: &[u8] = b"\0\0\0\x18ftypM4A ";
+
+#[test]
+fn responses_audio_is_limited_to_models_documented_to_accept_it() {
+    use crate::types::AudioFormat;
+    let mut spec = (*with_audio_input(&make_test_model(false)).spec).clone();
+    for (api_name, accepts) in [
+        ("gpt-6.3-astra", true),
+        ("gpt-6.3-astra-2026-12-11", true),
+        ("openai/gpt-6.3-astra", true),
+        ("gpt-6.2-astra", false),
+        ("gpt-audio-test", false),
+        ("grok-imagine-video-1.5", false),
+    ] {
+        spec.api_name = api_name.into();
+        assert_eq!(
+            spec.supports_audio_input(AudioFormat::Wav),
+            accepts,
+            "{api_name}"
+        );
+        assert_eq!(
+            spec.effective_input_modalities()
+                .contains(crate::types::Modality::Audio),
+            accepts,
+            "{api_name}"
+        );
+    }
+    let model = Model {
+        spec: Arc::new(spec),
+        endpoint: make_test_model(false).endpoint.clone(),
+    };
+    let req = user_req(
+        vec![inline_audio(AudioFormat::Wav, vec![0])],
+        CompatibilityMode::Strict,
+    );
+    assert!(is_audio_route_refusal(build_request(&model, &req)));
+}
+
+#[test]
+fn responses_raw_adts_aac_is_refused_because_only_m4a_is_documented() {
+    use crate::types::AudioFormat;
+    let model = with_audio_input(&make_test_model(false));
+    let adts = vec![0xff, 0xf1, 0x50, 0x80, 0x01, 0x7f, 0xfc];
+    let strict = user_req(
+        vec![inline_audio(AudioFormat::Aac, adts.clone())],
+        CompatibilityMode::Strict,
+    );
+    assert!(is_audio_route_refusal(build_request(&model, &strict)));
+    let lenient = user_req(
+        vec![
+            UserPart::Text("x".into()),
+            inline_audio(AudioFormat::Aac, adts),
+        ],
+        CompatibilityMode::Lossy,
+    );
+    let body: serde_json::Value =
+        serde_json::from_slice(&build_request(&model, &lenient).unwrap().body).unwrap();
+    assert!(!body.to_string().contains("input_audio"), "{body}");
+}
+
+#[test]
+fn responses_audio_without_model_support_or_format_is_refused_not_sent() {
+    use crate::types::AudioFormat;
+    let text_only = make_test_model(false);
+    let req = user_req(
+        vec![inline_audio(AudioFormat::Wav, vec![0])],
+        CompatibilityMode::Strict,
+    );
+    assert!(is_audio_route_refusal(build_request(&text_only, &req)));
+
+    let audio = with_audio_input(&make_test_model(false));
+    for format in [AudioFormat::Flac, AudioFormat::Pcm16] {
+        let strict = user_req(
+            vec![inline_audio(format, vec![0])],
+            CompatibilityMode::Strict,
+        );
+        assert!(
+            is_audio_route_refusal(build_request(&audio, &strict)),
+            "{format:?}"
+        );
+        let lenient = user_req(
+            vec![UserPart::Text("x".into()), inline_audio(format, vec![0])],
+            CompatibilityMode::Lossy,
+        );
+        let parts = build_request(&audio, &lenient).unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&parts.body).unwrap();
+        assert!(
+            !body.to_string().contains("input_audio"),
+            "{format:?} must not be sent: {body}"
+        );
+    }
+}
+
+#[test]
+fn responses_inline_audio_over_the_per_clip_limit_fails_before_encoding() {
+    use crate::types::AudioFormat;
+    let model = with_audio_input(&make_test_model(false));
+    // 38 MiB raw becomes ~50.7 MiB of base64: over the 50 MiB data-URL limit,
+    // under the 64 MiB request cap.
+    let req = user_req(
+        vec![inline_audio(AudioFormat::Mp3, vec![0; 38 * 1024 * 1024])],
+        CompatibilityMode::Strict,
+    );
+    let Err(error) = build_request(&model, &req) else {
+        panic!("an oversized inline clip must be refused");
+    };
+    assert!(
+        error.to_string().contains(&(50 * 1024 * 1024).to_string()),
+        "{error}"
+    );
+}

@@ -411,6 +411,10 @@ pub(crate) fn build_request(
         .is_some_and(|options| options.input.is_some());
     if !explicit_input {
         crate::recorded_audio::check_media_budget(model, req)?;
+        crate::protocol::route_validation(
+            model,
+            crate::recorded_audio::check_responses_inline_audio(model, req).map(|()| Vec::new()),
+        )?;
     }
     // Explicit input is already encoded, and is bounded by the final writer.
     // 1. Normalize model-gated reasoning, then run validation.

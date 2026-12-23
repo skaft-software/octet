@@ -3130,7 +3130,7 @@ fn unsupported_tool_audio_is_an_error_without_media_or_indicator() {
     );
     let audio = Ok(ToolOutput::new("read=audio").with_media(Media::audio_bytes(
         bytes::Bytes::from_static(b"audio"),
-        octet_ai::AudioFormat::Wav,
+        octet_ai::AudioFormat::Flac,
     )));
     let (message, accepted, text, is_error, _) = lower_tool_result(
         octet_ai::ToolCallId("call".into()),
@@ -3141,7 +3141,7 @@ fn unsupported_tool_audio_is_an_error_without_media_or_indicator() {
     );
     assert!(accepted.is_empty());
     assert!(is_error);
-    assert!(text.contains("OpenAiResponses does not accept Wav audio input"));
+    assert!(text.contains("OpenAiResponses does not accept Flac audio input"));
     assert!(text.contains(&responses.spec.endpoint.0));
     assert!(text.contains(&responses.spec.api_name));
     assert_eq!(message.content.len(), 1);

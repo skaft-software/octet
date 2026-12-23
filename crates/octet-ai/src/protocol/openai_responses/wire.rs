@@ -195,6 +195,10 @@ pub(super) enum ResponsesContentPart {
         filename: String,
         file_data: WireImageUrl,
     },
+    /// An inline recording as a `data:` URL.
+    InputAudio {
+        audio_url: WireImageUrl,
+    },
 }
 
 #[derive(Serialize)]

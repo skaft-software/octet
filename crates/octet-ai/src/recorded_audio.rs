@@ -3,6 +3,9 @@ use crate::{AiError, AudioPayload, Media, Message, Model, Request, ToolResultPar
 
 pub(crate) const MAX_REQUEST_BYTES: usize = 64 * 1024 * 1024;
 pub(crate) const GOOGLE_INLINE_BYTES: usize = 20_000_000;
+/// OpenAI Responses limit for one inline `input_audio` data URL, prefix and
+/// base64 included.
+pub(crate) const RESPONSES_INLINE_AUDIO_BYTES: usize = 50 * 1024 * 1024;
 
 pub(crate) fn limit_error(model: &Model, limit: usize) -> AiError {
     crate::ValidationError::RequestBytes {
@@ -91,6 +94,56 @@ fn estimated_media_bytes_for(
         }
     }
     total
+}
+
+/// Whether an AAC recording is in an MP4 (M4A) container, the only AAC
+/// framing Responses documents (`audio/mp4`). Raw ADTS starts with a sync word.
+pub(crate) fn aac_is_mp4(data: &[u8]) -> bool {
+    data.get(4..8) == Some(b"ftyp")
+}
+
+/// Rejects a user-content recording the Responses route cannot send: a model
+/// without documented audio input, raw ADTS AAC, or a data URL over the
+/// documented per-clip limit. Runs before any base64 is built.
+pub(crate) fn check_responses_inline_audio(
+    model: &Model,
+    request: &Request,
+) -> Result<(), AiError> {
+    for message in &request.messages {
+        let Message::User(user) = message else {
+            continue;
+        };
+        for part in &user.content {
+            let UserPart::Media(Media::Audio(audio)) = part else {
+                continue;
+            };
+            if request.compatibility == crate::types::CompatibilityMode::Strict {
+                let inline = match &audio.payload {
+                    AudioPayload::Inline(data)
+                    | AudioPayload::InlineWithProviderRef { data, .. } => Some(data),
+                    AudioPayload::ProviderRef(_) => None,
+                };
+                if !model.spec.supports_audio_input(audio.format)
+                    || (audio.format == crate::types::AudioFormat::Aac
+                        && inline.is_some_and(|data| !aac_is_mp4(data)))
+                {
+                    return Err(AiError::Unsupported(crate::error::UnsupportedError::Audio));
+                }
+            }
+            let bytes = match &audio.payload {
+                AudioPayload::Inline(data) | AudioPayload::InlineWithProviderRef { data, .. } => {
+                    data.len()
+                }
+                AudioPayload::ProviderRef(_) => 0,
+            };
+            // `data:audio/wav;base64,` is the longest documented prefix.
+            if bytes.div_ceil(3).saturating_mul(4).saturating_add(32) > RESPONSES_INLINE_AUDIO_BYTES
+            {
+                return Err(limit_error(model, RESPONSES_INLINE_AUDIO_BYTES));
+            }
+        }
+    }
+    Ok(())
 }
 
 pub(crate) fn check_media_budget(model: &Model, request: &Request) -> Result<usize, AiError> {
