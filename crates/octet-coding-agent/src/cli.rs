@@ -1064,7 +1064,20 @@ fn apply_pi_codemode_values(
 }
 
 pub fn global_config_path() -> Option<PathBuf> {
-    global_config_path_from_home(dirs::home_dir())
+    #[cfg(not(all(test, windows)))]
+    let home = dirs::home_dir();
+    // Windows resolves the profile from the OS, not from HOME, so a test cannot
+    // redirect it. Never let the suite write the developer's own config.toml.
+    // Child-process tests point OCTET_TEST_HOME at their fixture home.
+    #[cfg(all(test, windows))]
+    let home = Some(
+        std::env::var_os("OCTET_TEST_HOME")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| {
+                std::env::temp_dir().join(format!("octet-test-home-{}", std::process::id()))
+            }),
+    );
+    global_config_path_from_home(home)
 }
 
 fn global_config_path_from_home(home: Option<PathBuf>) -> Option<PathBuf> {

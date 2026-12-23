@@ -568,7 +568,10 @@ mod pi_codemode_tests {
 
             // Exercise the file boundary too: an untrusted project's request
             // cannot activate code even when a global bundle/grant exists.
-            let pi = dirs::home_dir().unwrap().join(".pi/agent/settings.json");
+            // The parent pins the Pi directory to the fixture; on Windows the
+            // profile directory ignores HOME/USERPROFILE.
+            let pi = PathBuf::from(std::env::var_os("OCTET_PI_AGENT_DIR").unwrap())
+                .join("settings.json");
             std::fs::write(&pi, "{}").unwrap();
             std::fs::create_dir_all(workspace.join(".pi")).unwrap();
             std::fs::write(workspace.join(".pi/settings.json"), requested().to_string()).unwrap();
@@ -632,6 +635,8 @@ mod pi_codemode_tests {
             .env_clear()
             .env("HOME", home)
             .env("USERPROFILE", home)
+            .env("OCTET_TEST_HOME", home)
+            .env("OCTET_PI_AGENT_DIR", &pi)
             .env(CHILD, &fixture.workspace)
             .output()
             .unwrap();
