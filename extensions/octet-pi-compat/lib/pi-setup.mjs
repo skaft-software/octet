@@ -136,8 +136,10 @@ function directoryEntries(path, ctx, depth = 0) {
 // The adapter has no locked minimatch dependency. Node's matchesGlob honors
 // Pi/minimatch's default semantics for this deliberately bounded subset. Other
 // syntax fails closed for the whole resource kind, not to unfiltered defaults.
+// Selectors are checked as they are matched, with Windows separators converted
+// first (Pi 1.6.0 dist/core/package-manager.js:94,525,540).
 function validSelectors(values, label, ctx) {
-  if (!Array.isArray(values) || values.length > MAX_DIRECTORY_ENTRIES || values.some(value => typeof value !== 'string' || !value || value.length > 4096 || /[\x00-\x1f\x7f\\{}[\]()]/.test(value))) {
+  if (!Array.isArray(values) || values.length > MAX_DIRECTORY_ENTRIES || values.some(value => typeof value !== 'string' || !value || value.length > 4096 || /[\x00-\x1f\x7f\\{}[\]()]/.test(posix(value)))) {
     diagnostic(ctx, `${label}: expected a bounded array of path/selectors using only exact paths, *, ** and ?; resource kind skipped`);
     return false;
   }

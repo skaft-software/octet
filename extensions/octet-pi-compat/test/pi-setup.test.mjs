@@ -204,6 +204,19 @@ test('pi setup: ordered autoload deltas, local-file packages and trusted .agents
   assert.ok(!setup.diagnostics.some(line => line.includes('npm:disabled')));
 });
 
+// Pi 1.6.0 dist/core/package-manager.js:94,525,540 matches selectors after
+// converting the platform separator, so Windows settings may use backslashes.
+test('pi setup: Windows paths in settings are selectors, not an unsupported syntax', { skip: process.platform !== 'win32' }, t => {
+  const root = temporary(t), agent = join(root, 'agent');
+  for (const name of ['kept', 'dropped']) put(join(agent, 'elsewhere', `${name}.ts`), 'export default () => {};');
+  put(join(agent, 'settings.json'), JSON.stringify({
+    extensions: [join(agent, 'elsewhere', 'kept.ts'), 'elsewhere\\dropped.ts', '-elsewhere\\dropped.ts'],
+  }));
+  const setup = discoverPiSetup({ agentDir: agent, cwd: root });
+  assert.deepEqual(setup.diagnostics, []);
+  assert.deepEqual(setup.extensions, [join(agent, 'elsewhere', 'kept.ts')]);
+});
+
 test('pi setup: filters, symlinks and oversized settings fail closed with diagnostics', async t => {
   const root = temporary(t);
   const agent = join(root, 'home/.pi/agent');
