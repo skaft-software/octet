@@ -2554,7 +2554,7 @@ async fn rpc_provider_reload_preentry_aba_rejects_prepared_native_dispatch() {
                 let old_error_is_continuity = result.as_ref().err().is_some_and(|error| {
                     matches!(&**error, octet_agent::AgentError::Ai(octet_ai::AiError::Transport(octet_ai::TransportError {
                         phase: octet_ai::TransportPhase::ResponseHeaders, timeout: false, message,
-                    })) if message == "extension provider stream request failed")
+                    })) if message.starts_with("extension provider stream request failed"))
                 });
                 if !fresh_first {
                     let fresh = tokio::time::timeout(

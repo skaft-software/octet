@@ -8617,3 +8617,156 @@ case "$shutdown" in
 esac
 "#
 }
+
+/// Phrases `agent::recovery::retryable_provider_error` treats as transient.
+/// Mirrored here because that classifier is private to the agent module.
+const RECOVERY_RETRY_NEEDLES: &[&str] = &[
+    "econnreset",
+    "econnaborted",
+    "econnrefused",
+    "etimedout",
+    "epipe",
+    "quota exceeded",
+    "insufficient_quota",
+    "rate increased too quickly",
+    "api_error",
+    "returned an empty response",
+    "stopped before completing the response",
+    "repeat the request later",
+    "admission ceiling",
+    "ended the response before it was complete",
+    "connection to the provider was reset",
+    "reported a failure while generating the response",
+    "connection closed",
+    "connection reset by peer",
+    "rate_limit",
+    "rate limit",
+    "throttl",
+    "overload",
+    "temporarily_unavailable",
+    "temporarily unavailable",
+    "service_unavailable",
+    "service unavailable",
+    "server_error",
+    "server error",
+    "internal_error",
+    "internal error",
+    "timed out",
+    "timeout",
+    "try again",
+];
+
+#[test]
+fn unavailable_state_messages_are_fixed_and_not_retryable() {
+    for (state, hint) in [
+        (
+            ExtensionHealthState::Crashed,
+            "octet restarts it automatically, or run /reload",
+        ),
+        (
+            ExtensionHealthState::Backoff,
+            "octet restarts it automatically, or run /reload",
+        ),
+        (
+            ExtensionHealthState::Parked,
+            "it stopped after repeated crashes; run /reload",
+        ),
+        (ExtensionHealthState::Stopped, "run /reload"),
+        (ExtensionHealthState::Draining, "run /reload"),
+        (ExtensionHealthState::Starting, "run /reload"),
+        (ExtensionHealthState::Initializing, "run /reload"),
+        (ExtensionHealthState::Ready, ""),
+        (ExtensionHealthState::Degraded, ""),
+    ] {
+        let AiError::Provider(error) = provider_stream::unavailable_state_error(state) else {
+            panic!("{state:?} must map to a provider error");
+        };
+        assert_eq!(error.code, None);
+        assert_eq!(error.kind.as_deref(), Some("extension_provider"));
+        assert!(
+            error.message.ends_with(hint),
+            "{state:?}: {}",
+            error.message
+        );
+        if matches!(
+            state,
+            ExtensionHealthState::Stopped | ExtensionHealthState::Draining
+        ) {
+            assert!(!error.message.contains("restarts"), "{}", error.message);
+        }
+        let text = format!(
+            "{} {}",
+            error.kind.as_deref().unwrap_or_default(),
+            error.message
+        )
+        .to_ascii_lowercase();
+        for needle in RECOVERY_RETRY_NEEDLES {
+            assert!(
+                !text.contains(needle),
+                "{state:?} matched `{needle}`: {text}"
+            );
+        }
+    }
+}
+
+fn stream_request_transport_message(error: ExtensionRuntimeError) -> String {
+    match provider_stream::provider_stream_request_error(error) {
+        AiError::Transport(TransportError {
+            phase: TransportPhase::ResponseHeaders,
+            timeout: false,
+            message,
+        }) => message,
+        other => panic!("expected a response-header transport error, got {other:?}"),
+    }
+}
+
+#[test]
+fn provider_stream_request_error_maps_runtime_failures() {
+    for error in [
+        ExtensionRuntimeError::MessageTooLarge { limit: 4096 },
+        ExtensionRuntimeError::Protocol(
+            "API 0.3 contract error resource_exhausted: canonical frame exceeds negotiated max_frame_bytes"
+                .to_owned(),
+        ),
+    ] {
+        match provider_stream::provider_stream_request_error(error) {
+            AiError::Config(octet_ai::ConfigError::Parse(message)) => {
+                assert!(message.contains("was not sent"), "{message}");
+                assert!(message.contains("/compact"), "{message}");
+            }
+            other => panic!("oversize request must be a config error, got {other:?}"),
+        }
+    }
+
+    assert!(
+        stream_request_transport_message(ExtensionRuntimeError::Timeout {
+            method: "provider/stream".to_owned(),
+        })
+        .contains("did not accept the stream in time")
+    );
+    assert!(
+        stream_request_transport_message(ExtensionRuntimeError::Closed("eof".to_owned()))
+            .ends_with("the extension connection closed (eof)")
+    );
+    assert!(
+        stream_request_transport_message(ExtensionRuntimeError::Cancelled {
+            method: "provider/stream".to_owned(),
+            reason: "user".to_owned(),
+        })
+        .ends_with("the stream request was cancelled (user)")
+    );
+    let remote = stream_request_transport_message(ExtensionRuntimeError::Remote {
+        code: -32000,
+        message: "please try again with secret detail".to_owned(),
+        data: None,
+    });
+    assert!(
+        remote.ends_with("the extension refused it (code -32000)"),
+        "{remote}"
+    );
+    assert!(!remote.contains("secret"), "{remote}");
+    assert!(
+        stream_request_transport_message(ExtensionRuntimeError::Protocol("other".to_owned()))
+            .ends_with("the request broke the extension protocol")
+    );
+}

@@ -13,6 +13,7 @@
 
 ### Fixed
 
+- Say why an extension provider turn failed (process closed, timed out, refused, or request too large) instead of a bare "stream request failed".
 - Send Claude thinking with no text back with its signature, so Fable 5.2, Opus 5.6 and Sonnet 5.6 don't reject later turns.
 - Show the listed prices for Fable 5.1 and 5.2, Sonnet 5.5, GPT-5.6 Sol, and five OpenCode models, and test them against models.dev.
 

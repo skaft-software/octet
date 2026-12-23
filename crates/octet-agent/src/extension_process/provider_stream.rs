@@ -266,6 +266,111 @@ pub(super) fn provider_unavailable_error() -> AiError {
     })
 }
 
+/// The unavailable error, naming the extension process state when that state
+/// is the cause. The message is a fixed per-state phrase: health reasons are
+/// deliberately omitted because some are extension-influenced and free text
+/// could match the agent's retry classifier, making a dead extension look
+/// transiently retryable.
+pub(super) fn connection_unavailable_error(connection: &ProcessConnection) -> AiError {
+    let state = read_std_lock(&connection.health).state;
+    // The reader marks the connection closed before it records Stopped or
+    // Crashed, so a closed connection can still briefly report a live state.
+    let state = if connection.closed.load(Ordering::Acquire)
+        && matches!(
+            state,
+            ExtensionHealthState::Starting
+                | ExtensionHealthState::Initializing
+                | ExtensionHealthState::Ready
+                | ExtensionHealthState::Degraded
+        ) {
+        if connection.draining.load(Ordering::Acquire) {
+            ExtensionHealthState::Stopped
+        } else {
+            ExtensionHealthState::Crashed
+        }
+    } else {
+        state
+    };
+    unavailable_state_error(state)
+}
+
+pub(super) fn unavailable_state_error(state: ExtensionHealthState) -> AiError {
+    let detail = match state {
+        ExtensionHealthState::Ready | ExtensionHealthState::Degraded => {
+            return provider_unavailable_error();
+        }
+        ExtensionHealthState::Starting | ExtensionHealthState::Initializing => {
+            "the extension process is still starting; run /reload"
+        }
+        ExtensionHealthState::Crashed => {
+            "the extension process crashed; octet restarts it automatically, or run /reload"
+        }
+        ExtensionHealthState::Backoff => {
+            "the extension process crashed and is waiting to restart; octet restarts it automatically, or run /reload"
+        }
+        ExtensionHealthState::Parked => {
+            "the extension process is parked; it stopped after repeated crashes; run /reload"
+        }
+        ExtensionHealthState::Draining => "the extension process is shutting down; run /reload",
+        ExtensionHealthState::Stopped => "the extension process is stopped; run /reload",
+    };
+    AiError::Provider(ProviderError {
+        code: None,
+        kind: Some("extension_provider".to_owned()),
+        message: format!("extension provider is unavailable: {detail}"),
+        request_id: None,
+    })
+}
+
+/// Host-written text of the API 0.3 canonical-frame bound failure, which
+/// `api_v03_protocol_error` wraps in a protocol error.
+const API_V03_FRAME_TOO_LARGE: &str = "canonical frame exceeds negotiated max_frame_bytes";
+
+fn request_too_large_error(limit: Option<usize>) -> AiError {
+    let limit = limit.map_or_else(String::new, |limit| format!(" of {limit} bytes"));
+    AiError::Config(octet_ai::ConfigError::Parse(format!(
+        "the request is larger than the extension provider message limit{limit} and was not sent; run /compact to shrink the context"
+    )))
+}
+
+/// Names why `provider/stream` could not be sent or answered. A request over
+/// the negotiated message or frame bound was never written, so it is a request
+/// preparation failure without acceptance ambiguity; compaction shrinks it.
+pub(super) fn provider_stream_request_error(error: ExtensionRuntimeError) -> AiError {
+    let detail = match error {
+        ExtensionRuntimeError::MessageTooLarge { limit } => {
+            return request_too_large_error(Some(limit));
+        }
+        ExtensionRuntimeError::Protocol(message) if message.contains(API_V03_FRAME_TOO_LARGE) => {
+            return request_too_large_error(None);
+        }
+        ExtensionRuntimeError::Timeout { .. } => {
+            "the extension did not accept the stream in time".to_owned()
+        }
+        ExtensionRuntimeError::Closed(reason) => {
+            let mut reason = format!("the extension connection closed ({reason})");
+            truncate_utf8(&mut reason, MAX_LIFECYCLE_REASON_BYTES);
+            reason
+        }
+        ExtensionRuntimeError::Cancelled { reason, .. } => {
+            let mut reason = format!("the stream request was cancelled ({reason})");
+            truncate_utf8(&mut reason, MAX_LIFECYCLE_REASON_BYTES);
+            reason
+        }
+        // Remote text is extension-controlled; keep only its code.
+        ExtensionRuntimeError::Remote { code, .. } => {
+            format!("the extension refused it (code {code})")
+        }
+        ExtensionRuntimeError::Protocol(_) => "the request broke the extension protocol".to_owned(),
+        _ => "an extension runtime error occurred".to_owned(),
+    };
+    AiError::Transport(TransportError {
+        phase: TransportPhase::ResponseHeaders,
+        timeout: false,
+        message: format!("extension provider stream request failed: {detail}"),
+    })
+}
+
 pub(super) fn provider_protocol_name(protocol: Protocol) -> Option<&'static str> {
     match protocol {
         Protocol::OpenAiChat => Some("openai_chat"),
@@ -305,7 +410,10 @@ pub(super) fn extension_provider_response_stream(
         let mut last_event_at = started_at;
 
         loop {
-            if !connection_is_usable(&connection) || !route.0.route_is_active(&route.1) {
+            if !connection_is_usable(&connection) {
+                Err(connection_unavailable_error(&connection))?;
+            }
+            if !route.0.route_is_active(&route.1) {
                 Err(provider_unavailable_error())?;
             }
             let idle_deadline = last_event_at + connection.provider_stream_idle_timeout;
@@ -316,7 +424,7 @@ pub(super) fn extension_provider_response_stream(
                 _ = route.0.route_invalidated(&route.1) => ProviderStreamWait::RouteInvalidated,
             };
             let event = match waiting {
-                ProviderStreamWait::RouteInvalidated => Err(provider_unavailable_error())?,
+                ProviderStreamWait::RouteInvalidated => Err(connection_unavailable_error(&connection))?,
                 ProviderStreamWait::Deadline => Err(provider_transport_error(
                     TransportPhase::Body,
                     true,
@@ -332,7 +440,10 @@ pub(super) fn extension_provider_response_stream(
                     Err(AiError::StreamProtocol(octet_ai::StreamProtocolError::MissingFinish))?
                 }
             };
-            if !connection_is_usable(&connection) || !route.0.route_is_active(&route.1) {
+            if !connection_is_usable(&connection) {
+                Err(connection_unavailable_error(&connection))?;
+            }
+            if !route.0.route_is_active(&route.1) {
                 Err(provider_unavailable_error())?;
             }
             last_event_at = tokio::time::Instant::now();
@@ -620,10 +731,12 @@ impl ExtensionProviderStreamTransport {
                 return Err(provider_unavailable_error());
             }
         }
-        if !connection_is_usable(&connection)
-            || connection
-                .require_api_v03_host_method(methods::PROVIDER_STREAM)
-                .is_err()
+        if !connection_is_usable(&connection) {
+            return Err(connection_unavailable_error(&connection));
+        }
+        if connection
+            .require_api_v03_host_method(methods::PROVIDER_STREAM)
+            .is_err()
         {
             return Err(provider_unavailable_error());
         }
@@ -793,13 +906,9 @@ impl ExtensionProviderStreamTransport {
                     "extension provider returned an invalid stream acceptance",
                 )
             })?,
-            Err(_) => {
+            Err(error) => {
                 connection.cancel_provider_stream(&stream_id, "stream request failed");
-                return Err(provider_transport_error(
-                    TransportPhase::ResponseHeaders,
-                    false,
-                    "extension provider stream request failed",
-                ));
+                return Err(provider_stream_request_error(error));
             }
         };
         if accepted.stream_id != stream_id {
