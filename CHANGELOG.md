@@ -13,6 +13,7 @@
 
 ### Fixed
 
+- Accept backslashes in Pi settings paths on Windows, instead of skipping every path listed under the same setting.
 - Load a trusted project's `.pi` settings, extensions and other resources through the Pi adapter on Windows.
 - Show inline tool images in Rex on Windows, where only `REX_BLOCK` identifies the pane.
 - Start the Pi adapter on Windows instead of failing with "EISDIR: illegal operation on a directory, lstat 'C:'".
