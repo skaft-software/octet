@@ -2,10 +2,12 @@
 
 ## [Unreleased]
 
+## [0.10.11] - 2026-12-23
+
 ### Added
 
 - Use Claude Opus 5.6 and Claude Sonnet 5.6 with an Anthropic API key, with 1M context, low–max effort (default medium) and official prices.
-- Send audio to GPT-6.3 Astra through Codex sign-in and the OpenAI Responses API: WAV, MP3, AAC and Ogg Opus.
+- Send audio to GPT-6.3 Astra through the OpenAI Responses API: WAV, MP3, M4A and Ogg Opus. Codex sign-in stays text and images.
 
 ### Changed
 
@@ -18,9 +20,9 @@
 - Load a trusted project's `.pi` settings, extensions and other resources through the Pi adapter on Windows.
 - Show inline tool images in Rex on Windows, where only `REX_BLOCK` identifies the pane.
 - Start the Pi adapter on Windows instead of failing with "EISDIR: illegal operation on a directory, lstat 'C:'".
-- Say why an extension provider turn failed (process closed, timed out, refused, or request too large) instead of a bare "stream request failed".
-- Send Claude thinking with no text back with its signature, so Fable 5.2, Opus 5.6 and Sonnet 5.6 don't reject later turns.
-- Show the listed prices for Fable 5.1 and 5.2, Sonnet 5.5, GPT-5.6 Sol, and five OpenCode models, and test them against models.dev.
+- Say why an extension provider turn failed (connection closed, cancelled, timed out, refused, or too large to send) instead of "stream request failed".
+- Send Claude and Gemini thinking with no text back with its signature, so Fable 5.2, Opus 5.6 and Sonnet 5.6 don't reject later turns.
+- Show the listed prices for Fable 5.1 and 5.2, Sonnet 5.5, GPT-5.6 Sol, and four more OpenCode models, and test them against models.dev.
 
 ## [0.10.10] - 2026-12-17
 

@@ -314,6 +314,7 @@ text docs/releases/v0.10.7.md
 text docs/releases/v0.10.8.md
 text docs/releases/v0.10.9.md
 text docs/releases/v0.10.10.md
+text docs/releases/v0.10.11.md
 text docs/releases/v0.10.2.md
 text docs/releases/v0.10.1.md
 text docs/resources.md
