@@ -292,9 +292,9 @@ writeFileSync(join(output, 'extension.toml'),
         .unwrap();
         let mut descriptor = descriptor();
         descriptor.manifest_path = root.join("extension.toml");
-        let (_fixture, app) = crate::compaction::tests::app_for_estimate();
-        let mut config = app.config.clone();
-        config.workspace = root;
+        // A booted app needs owner-only private storage, which Windows CI
+        // temp directories do not satisfy; preparation reads only the config.
+        let config = crate::compaction::tests::config_for_estimate(&root);
         let (_directory, manifest) = prepare_admitted(&descriptor, &config).await.unwrap();
         assert_eq!(manifest.name, PI_BRIDGE_EXTENSION_NAME);
     }

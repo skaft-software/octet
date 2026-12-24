@@ -513,9 +513,27 @@ pub(crate) mod tests {
 
     pub(crate) fn app_for_estimate() -> (tempfile::TempDir, App) {
         let directory = tempfile::tempdir().unwrap();
-        let config = Config {
-            workspace: directory.path().to_owned(),
-            invocation_cwd: directory.path().to_owned(),
+        let config = config_for_estimate(directory.path());
+        let boot = bootstrap(config).unwrap();
+        let app = build_app(
+            boot,
+            LaunchSelection {
+                model: ModelId("gpt-4o-mini".into()),
+                session: SessionSelection::CreateNew(directory.path().join("session.jsonl")),
+                reasoning: ReasoningConfig::Off,
+                reasoning_mode: octet_ai::ReasoningMode::Standard,
+            },
+            "system".into(),
+        )
+        .unwrap();
+        (directory, app)
+    }
+
+    /// The configuration behind [`app_for_estimate`], for tests that need no booted app.
+    pub(crate) fn config_for_estimate(directory: &std::path::Path) -> Config {
+        Config {
+            workspace: directory.to_owned(),
+            invocation_cwd: directory.to_owned(),
             model: Some(ModelId("gpt-4o-mini".into())),
             model_explicit: false,
             reasoning: None,
@@ -539,7 +557,7 @@ pub(crate) mod tests {
             tern: crate::config::TernMode::Auto,
             show_images: false,
             show_durations: None,
-            session_dir: directory.path().join("sessions"),
+            session_dir: directory.join("sessions"),
             compaction: CompactionPolicy::default(),
             max_cost_microdollars: None,
             cost_warning_microdollars: None,
@@ -567,20 +585,7 @@ pub(crate) mod tests {
             context_files: true,
             offline: true,
             workspace_trusted: true,
-        };
-        let boot = bootstrap(config).unwrap();
-        let app = build_app(
-            boot,
-            LaunchSelection {
-                model: ModelId("gpt-4o-mini".into()),
-                session: SessionSelection::CreateNew(directory.path().join("session.jsonl")),
-                reasoning: ReasoningConfig::Off,
-                reasoning_mode: octet_ai::ReasoningMode::Standard,
-            },
-            "system".into(),
-        )
-        .unwrap();
-        (directory, app)
+        }
     }
 
     pub(crate) fn app_for_session_operation(
