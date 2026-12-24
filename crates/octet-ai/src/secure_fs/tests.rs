@@ -907,3 +907,220 @@ fn bounded_read_rejects_symlink_and_fifo_without_blocking() {
     ));
     assert!(started.elapsed() < std::time::Duration::from_secs(1));
 }
+
+#[cfg(unix)]
+/// Whether mode bits can stand in for a sandbox. Root ignores them.
+fn permission_bits_apply() -> bool {
+    // SAFETY: `getuid` has no preconditions.
+    unsafe { libc::getuid() != 0 }
+}
+
+#[cfg(unix)]
+/// A directory its owner may only search, standing in for one a filesystem
+/// sandbox refuses to open: opening it fails with `EACCES` while lookups
+/// through it succeed. The mode is restored on drop so that the temporary
+/// directory can still be removed.
+struct SearchOnly(PathBuf);
+
+#[cfg(unix)]
+impl SearchOnly {
+    fn new(path: &Path) -> Self {
+        use std::os::unix::fs::PermissionsExt as _;
+
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o111)).unwrap();
+        Self(path.to_path_buf())
+    }
+}
+
+#[cfg(unix)]
+impl Drop for SearchOnly {
+    fn drop(&mut self) {
+        use std::os::unix::fs::PermissionsExt as _;
+
+        let _ = std::fs::set_permissions(&self.0, std::fs::Permissions::from_mode(0o755));
+    }
+}
+
+#[cfg(unix)]
+/// Whether a read was refused because a component is a symbolic link: Linux
+/// answers `ELOOP`, macOS answers `ENOTDIR` when `O_DIRECTORY` meets a link.
+fn refused_link(result: Result<Vec<u8>, SecureFileError>) -> bool {
+    matches!(
+        result,
+        Err(SecureFileError::Io(error))
+            if matches!(error.raw_os_error(), Some(libc::ELOOP) | Some(libc::ENOTDIR))
+    )
+}
+
+#[cfg(unix)]
+#[test]
+fn read_opens_through_every_ancestor_when_each_one_opens() {
+    use std::os::unix::fs::symlink;
+
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().canonicalize().unwrap();
+    let file = root.join("one/two/state.json");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, b"unchanged").unwrap();
+    symlink(root.join("one/two"), root.join("alias")).unwrap();
+
+    assert_eq!(read_regular_file_bounded(&file, 64).unwrap(), b"unchanged");
+    // Nothing was refused, so a symlinked ancestor is still simply refused.
+    assert!(refused_link(read_regular_file_bounded(
+        &root.join("alias/state.json"),
+        64
+    )));
+}
+
+#[cfg(unix)]
+#[test]
+fn walk_continues_below_directories_the_host_refuses_to_open() {
+    use std::io::Write as _;
+
+    if !permission_bits_apply() {
+        eprintln!("skipped: root opens a directory whatever its mode");
+        return;
+    }
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().canonicalize().unwrap();
+    let visible = root.join("opaque/hidden/visible");
+    std::fs::create_dir_all(&visible).unwrap();
+    std::fs::write(visible.join("state.json"), b"state").unwrap();
+    std::fs::write(root.join("opaque/state.json"), b"parent refused").unwrap();
+    let _first = SearchOnly::new(&root.join("opaque"));
+    let _second = SearchOnly::new(&root.join("opaque/hidden"));
+
+    // The walk resumes at `visible`, so every caller gets its descriptor back.
+    assert_eq!(
+        read_regular_file_bounded(&visible.join("state.json"), 64).unwrap(),
+        b"state"
+    );
+    open_regular_file_for_append(&visible.join("state.json"))
+        .unwrap()
+        .write_all(b" + appended")
+        .unwrap();
+    assert_eq!(
+        std::fs::read(visible.join("state.json")).unwrap(),
+        b"state + appended"
+    );
+    let mut created = create_regular_file_for_append(&visible.join("new.json")).unwrap();
+    created.write_all(b"created").unwrap();
+    drop(created);
+    assert_eq!(std::fs::read(visible.join("new.json")).unwrap(), b"created");
+
+    // When even the parent is refused, a read resolves the remainder in one
+    // lookup and still reads the regular file there.
+    assert_eq!(
+        read_regular_file_bounded(&root.join("opaque/state.json"), 64).unwrap(),
+        b"parent refused"
+    );
+    // A mutation keeps needing the parent's descriptor.
+    assert!(matches!(
+        create_regular_file_for_append(&root.join("opaque/new.json")),
+        Err(SecureFileError::Io(error)) if error.kind() == std::io::ErrorKind::PermissionDenied
+    ));
+    assert!(!root.join("opaque/new.json").exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn private_directory_creation_leaves_a_refused_targets_parent_untouched() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    if !permission_bits_apply() {
+        eprintln!("skipped: root opens a directory whatever its mode");
+        return;
+    }
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().canonicalize().unwrap();
+    let parent = root.join("parent");
+    let target = parent.join("target");
+    std::fs::create_dir_all(&target).unwrap();
+    std::fs::set_permissions(&parent, std::fs::Permissions::from_mode(0o755)).unwrap();
+    // Search-only on the target itself: opening it fails, lookups through it
+    // succeed, so the walk ends refused at the final component.
+    let _target = SearchOnly::new(&target);
+
+    assert!(matches!(
+        create_private_directory_all(&target),
+        Err(SecureFileError::Io(error)) if error.kind() == std::io::ErrorKind::PermissionDenied
+    ));
+    assert_eq!(
+        std::fs::metadata(&parent).unwrap().permissions().mode() & 0o777,
+        0o755
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn refused_directory_does_not_make_a_read_follow_symlinks() {
+    use std::os::unix::fs::symlink;
+
+    if !permission_bits_apply() {
+        eprintln!("skipped: root opens a directory whatever its mode");
+        return;
+    }
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().canonicalize().unwrap();
+    let outside = root.join("outside");
+    let opaque = root.join("opaque");
+    std::fs::create_dir_all(&outside).unwrap();
+    std::fs::create_dir_all(&opaque).unwrap();
+    std::fs::write(outside.join("state.json"), b"outside").unwrap();
+    symlink(&outside, opaque.join("alias")).unwrap();
+    symlink(outside.join("state.json"), opaque.join("state.json")).unwrap();
+    symlink(&outside, root.join("alias")).unwrap();
+    let _opaque = SearchOnly::new(&opaque);
+
+    // A link inside the retried components ...
+    assert!(refused_link(read_regular_file_bounded(
+        &opaque.join("alias/state.json"),
+        64
+    )));
+    // ... the file at the end of a remainder ...
+    assert!(refused_link(read_regular_file_bounded(
+        &opaque.join("state.json"),
+        64
+    )));
+    // ... and an ancestor link, which is refused before anything is retried.
+    assert!(refused_link(read_regular_file_bounded(
+        &root.join("alias/state.json"),
+        64
+    )));
+}
+
+#[cfg(unix)]
+#[test]
+fn read_below_a_refused_directory_still_requires_a_regular_file() {
+    use std::os::unix::ffi::OsStrExt;
+
+    if !permission_bits_apply() {
+        eprintln!("skipped: root opens a directory whatever its mode");
+        return;
+    }
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().canonicalize().unwrap();
+    let opaque = root.join("opaque");
+    let visible = opaque.join("visible");
+    std::fs::create_dir_all(visible.join("sub")).unwrap();
+    for fifo in [visible.join("fifo"), opaque.join("fifo")] {
+        let fifo_c = std::ffi::CString::new(fifo.as_os_str().as_bytes()).unwrap();
+        // SAFETY: `fifo_c` is a valid NUL-terminated path and mode is valid.
+        assert_eq!(unsafe { libc::mkfifo(fifo_c.as_ptr(), 0o600) }, 0);
+    }
+    let _opaque = SearchOnly::new(&opaque);
+
+    // Through a resumed walk and through a remainder; a directory is not a
+    // regular file either.
+    for not_a_file in [
+        visible.join("fifo"),
+        opaque.join("fifo"),
+        visible.join("sub"),
+        visible,
+    ] {
+        assert!(matches!(
+            read_regular_file_bounded(&not_a_file, 1024),
+            Err(SecureFileError::NotRegular)
+        ));
+    }
+}

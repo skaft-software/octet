@@ -15,6 +15,15 @@
 //! snapshot fails its check before publishing anything. Platforms without
 //! descriptor-relative primitives fail closed.
 //!
+//! One host can refuse to open an ancestor directory and still let lookups
+//! pass through it: a filesystem sandbox such as macOS Seatbelt or Linux
+//! Landlock, for a directory it has not granted. On Unix the walk then
+//! retries the refused components in one lookup below the last descriptor it
+//! did open, after checking that none is a symbolic link, and binds a
+//! descriptor again as soon as the host lets one open. Reads finish through
+//! the remainder of the path when even the parent is refused; every other
+//! operation still needs the parent's descriptor.
+//!
 //! This file owns the platform-independent surface only: the single
 //! `SecureFileError` vocabulary, and the free functions and handle types
 //! that every caller uses. The three `imp` backends behind those functions
@@ -276,6 +285,8 @@ pub fn read_regular_file_bounded_by(
 /// Open one existing regular file for descriptor-bound reads.
 ///
 /// `path` must be absolute. Symbolic links and special files are rejected.
+/// On Unix a sandbox that refuses to open an ancestor directory does not
+/// fail the read; see the module notes.
 pub fn open_regular_file_for_read(path: &Path) -> Result<std::fs::File, SecureFileError> {
     validate_absolute_file_path(path)?;
     imp::open_regular_file_for_read(path)
