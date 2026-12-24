@@ -496,6 +496,8 @@ limit ledger.
 
 Workspace-only path shapes reject absolute roots and parent components. On Unix, file operations canonicalize the accepted target and then walk every component using directory descriptors and `O_NOFOLLOW`. Reads open the final object nonblocking, require a regular file from descriptor metadata, and stream at most limit+1 bytes. Mutations retain the open parent descriptor, write a sibling `create_new` temporary, re-read and compare the target immediately before commit, and rename relative to the same descriptor. Parent symlink replacement therefore cannot redirect the operation.
 
+A host that refuses to open a directory but still lets lookups through it — a path-granting sandbox such as Seatbelt or Landlock — no longer fails the walk: the refused components are retried in one lookup below the last descriptor that opened, after each is checked not to be a symbolic link, and the walk binds a descriptor again as soon as one opens. Reads also finish through the remainder of the path when even the parent is refused; mutations still require the parent descriptor.
+
 The path guard applies to explicit built-in paths. It is not process containment: commands admitted by UnsafeHost have the current user's authority. When external paths are enabled, local file tools conservatively classify every call as a host effect so a path-resolution race cannot lower admission authority; the coding product forces external paths off under controlled policies, including `--safe-mode`.
 
 ## Resource limits
