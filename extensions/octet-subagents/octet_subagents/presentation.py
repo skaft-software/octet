@@ -6,7 +6,14 @@ import hashlib
 import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from .model import Worker, bounded_text, safe_label
+from .model import (
+    MUTATION_SCOPE,
+    READ_ONLY_SCOPE,
+    Worker,
+    bounded_text,
+    safe_label,
+    tool_scope_kind,
+)
 
 
 _ID_RE = re.compile(r"^[A-Za-z0-9_.:/-]+$")
@@ -316,8 +323,24 @@ def _selection_text(worker: Worker) -> str:
     return text
 
 
-def detail_body(worker: Worker, now_ms: int) -> str:
+def _tool_policy_text(worker: Worker) -> str:
+    """Describe the requested tool scope without guessing its effect.
+
+    Read-only and mutation wording is used only for the standard child tools
+    this extension can classify; a delegated extension tool is named as a
+    requested scope, since its read-only or mutating effect is its owner's
+    declaration and the host's to enforce.
+    """
     tools = ", ".join(worker.tools)
+    kind = tool_scope_kind(worker.tools)
+    if kind == READ_ONLY_SCOPE:
+        return "read-only [%s]" % tools
+    if kind == MUTATION_SCOPE:
+        return "granted mutation scope [%s]" % tools
+    return "requested scope [%s] (effect declared by the owning extension)" % tools
+
+
+def detail_body(worker: Worker, now_ms: int) -> str:
     if worker.awaiting_approval:
         ownership = (
             "still owned by this parent session but detached at the approval "
@@ -353,11 +376,7 @@ def detail_body(worker: Worker, now_ms: int) -> str:
         "Orchestration selection: %s" % _selection_text(worker),
         "Current phase/tool: %s" % safe_label(worker.current_tool or worker.phase),
         "Requested tool policy: %s"
-        % (
-            "read-only [%s]" % tools
-            if worker.read_only
-            else "granted mutation scope [%s]" % tools
-        ),
+        % _tool_policy_text(worker),
         "Turn use: %s / %s"
         % (
             worker.turn_count if worker.turn_count is not None else "not exposed",

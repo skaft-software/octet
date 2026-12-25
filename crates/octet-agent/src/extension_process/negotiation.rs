@@ -138,6 +138,7 @@ pub(super) fn negotiate_api_v03_contributions(
             exposure: None,
             nested_execution: false,
             prepare_arguments: false,
+            delegation: None,
         })
         .collect::<Vec<_>>();
     let protocol = ExtensionNegotiatedProtocol {
@@ -235,6 +236,7 @@ pub(super) fn negotiate_contributions_with_host_services(
                 allowed.insert(EXTENSION_FEATURE_RESOURCE_REFS_V1);
                 allowed.insert(EXTENSION_FEATURE_OPERATION_DESCRIPTORS_V1);
                 allowed.insert(EXTENSION_FEATURE_TOOL_PROMPT_METADATA);
+                allowed.insert(EXTENSION_FEATURE_TOOL_DELEGATION_V1);
                 allowed.insert(EXTENSION_FEATURE_AUTOCOMPLETE_EDIT_V1);
                 allowed.insert(EXTENSION_FEATURE_NOTIFICATION_SOURCE_V1);
                 allowed.insert(EXTENSION_FEATURE_COMMITTED_MESSAGE_EVENTS_V1);

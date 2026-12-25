@@ -10,7 +10,6 @@ import time
 from typing import Any, Callable, Dict, List, Mapping, Optional, Protocol, Sequence, Tuple
 
 from .model import (
-    CHILD_TOOLS,
     DETACHED_LABEL,
     DETACHED_STATE,
     INHERIT,
@@ -32,6 +31,7 @@ from .model import (
     parse_artifacts,
     parse_recent_tools,
     parse_target,
+    parse_tool_names,
     safe_label,
     sanitize_document,
     validate_plain_text,
@@ -121,13 +121,9 @@ def _host_policy(
             code="host_state_invalid",
         )
     raw_tools = policy.get("tools")
-    if (
-        not isinstance(raw_tools, list)
-        or not raw_tools
-        or len(raw_tools) > len(CHILD_TOOLS)
-        or any(tool not in CHILD_TOOLS for tool in raw_tools)
-        or len(set(raw_tools)) != len(raw_tools)
-    ):
+    try:
+        parse_tool_names(raw_tools, code="host_state_invalid")
+    except SubagentError:
         raise SubagentError(
             "agent_sessions returned an invalid effective child tool policy",
             code="host_state_invalid",

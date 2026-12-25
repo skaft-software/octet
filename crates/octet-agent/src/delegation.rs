@@ -118,7 +118,9 @@ const MAX_EXTENSION_COST_MICRODOLLARS: u64 = 50_000_000;
 const MAX_EXTENSION_TIMEOUT_MS: u64 = 24 * 60 * 60 * 1_000;
 /// Standard tools an extension child may hold. Read-only workers are the
 /// conservative default; edit/write/bash workers inherit the parent session's
-/// approval policy through the shared effect broker.
+/// approval policy through the shared effect broker. A child may also hold an
+/// extension tool the parent publishes whose owner declared it child-delegable
+/// (`ToolDelegation::child`); see `Extensions::child_delegable_tools`.
 const EXTENSION_CHILD_TOOLS: [&str; 4] = ["read", "edit", "write", "bash"];
 /// Host-reserved names installed by V2 collaboration overlays.
 pub const COLLABORATION_TOOL_NAMES: [&str; 6] = [

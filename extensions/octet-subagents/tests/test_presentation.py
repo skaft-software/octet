@@ -124,6 +124,20 @@ class PresentationTests(unittest.TestCase):
         self.assertIn("shared", detail["body"].lower())
         self.assertIn("no session ceiling", detail["body"])
 
+    def test_delegated_tool_scope_is_not_labelled_read_only_or_mutation(self):
+        worker = self.worker("running", tools=("read", "find"))
+        snapshot = build_snapshot(
+            [worker], selected_agent_id=worker.agent_id, now_ms=1_700_000_001_000
+        )
+        body = snapshot["collection"]["detail"]["body"]
+        self.assertFalse(worker.read_only)
+        self.assertIn(
+            "Requested tool policy: requested scope [read, find] (effect declared by the owning extension)",
+            body,
+        )
+        self.assertNotIn("read-only [", body)
+        self.assertNotIn("granted mutation scope", body)
+
     def test_terminal_summary_controls_are_escaped_before_generic_presentation(self):
         worker = self.worker(
             "done",
