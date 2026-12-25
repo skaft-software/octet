@@ -4557,6 +4557,7 @@ fn custom_reasoning_effort(value: &str) -> Option<octet_ai::ReasoningEffort> {
         "high" => Some(octet_ai::ReasoningEffort::High),
         "xhigh" | "x-high" | "extra_high" => Some(octet_ai::ReasoningEffort::Xhigh),
         "max" => Some(octet_ai::ReasoningEffort::Max),
+        "ultra" => Some(octet_ai::ReasoningEffort::Ultra),
         _ => None,
     }
 }
@@ -5343,6 +5344,16 @@ fn register_custom_openai_provider(
         } else {
             ModalitySet::none()
         };
+        let reasoning_capability = custom_reasoning_capability(model);
+        // Octet treats Ultra as a host delegation tier, not a plain effort value:
+        // exact provider inventories that advertise "ultra" must also declare the
+        // V2 delegation contract, or validation gates hide the choice. The active
+        // octet-subagents surface still gates Ultra at selection time.
+        let agent_delegation = (model.tools
+            && reasoning_capability.as_ref().is_some_and(|capability| {
+                capability.supports(&ReasoningConfig::Effort(octet_ai::ReasoningEffort::Ultra))
+            }))
+        .then_some(octet_ai::AgentDelegation::V2);
 
         catalog.register_model(ModelSpec {
             context_window_options: None,
@@ -5357,9 +5368,9 @@ fn register_custom_openai_provider(
                 output_modalities: ModalitySet::none(),
                 tools: model.tools,
                 parallel_tool_calls: model.tools && model.parallel_tool_calls,
-                reasoning: custom_reasoning_capability(model),
+                reasoning: reasoning_capability,
                 responses_lite: false,
-                agent_delegation: None,
+                agent_delegation,
                 structured_output: model.structured_output,
 
                 deferred_tool_loading: false,
@@ -9237,6 +9248,31 @@ mod reasoning_ingress_review_tests {
             assert!(!model.reasoning_configurable);
             assert_eq!(model.reasoning_values, ["default"]);
         }
+    }
+
+    #[test]
+    fn custom_reasoning_capability_maps_ultra_value() {
+        assert_eq!(
+            custom_reasoning_effort("ultra"),
+            Some(octet_ai::ReasoningEffort::Ultra)
+        );
+        let mut model = crate::auth::custom::CustomModel::default();
+        model.reasoning = true;
+        model.reasoning_configurable = true;
+        model.reasoning_values = ["none", "low", "high", "max", "ultra"]
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
+        model.reasoning_default = "high".into();
+        let capability = custom_reasoning_capability(&model).expect("ultra capability");
+        assert_eq!(capability.control, ReasoningControl::Effort);
+        assert_eq!(capability.min_effort, octet_ai::ReasoningEffort::Low);
+        assert_eq!(capability.max_effort, octet_ai::ReasoningEffort::Ultra);
+        assert!(capability.supports(&ReasoningConfig::Effort(octet_ai::ReasoningEffort::Ultra)));
+        assert_eq!(
+            ReasoningConfig::from_provider_value("ultra"),
+            Some(ReasoningConfig::Effort(octet_ai::ReasoningEffort::Ultra))
+        );
     }
 
     #[test]

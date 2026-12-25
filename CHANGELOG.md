@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Accept the `ultra` reasoning value in a custom provider model inventory, and advertise V2 agent delegation for a model that offers it.
+
 ## [0.10.11] - 2026-12-23
 
 ### Added
