@@ -1,0 +1,20 @@
+name = "octet-advisor"
+version = "0.10.11"
+api_version = "0.4"
+requires_octet = "=0.10.11"
+description = "Pair a session with a second model that reviews each step and warns before a mistake gets expensive"
+
+[entrypoint]
+command = "bin/octet-advisor"
+
+[capabilities]
+# The extension process itself reads ADVISOR.md / advisor.toml and keeps its own
+# review log. The reviewer's file reading is a host-owned child session's own
+# `read` tool, not this process's authority.
+filesystem = "unrestricted"
+process = false
+network = false
+
+[contributes]
+commands = ["advisor"]
+hooks = ["model_turn_end"]

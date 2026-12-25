@@ -161,6 +161,8 @@ use self::trust_policy::*;
 
 /// The first-party extension that owns every in-harness child-session surface.
 pub const SUBAGENTS_EXTENSION_NAME: &str = "octet-subagents";
+/// The first-party reviewer that runs its own child session next to the primary.
+pub const ADVISOR_EXTENSION_NAME: &str = "octet-advisor";
 /// The first-party MCP bridge whose remote transport is separately gated.
 pub const MCP_EXTENSION_NAME: &str = "octet-mcp";
 const EXPERIMENTAL_STREAMABLE_HTTP_MCP_ARGUMENT: &str = "--experimental-streamable-http-mcp";

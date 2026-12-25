@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Add the source-only octet-advisor extension: a separate reviewer session reads each completed turn and sends advisory notes to the primary session.
+
 ## [0.10.11] - 2026-12-23
 
 ### Added

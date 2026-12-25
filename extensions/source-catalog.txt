@@ -9,4 +9,8 @@
 # octet-snap-compact needs a Rust toolchain at or above 1.96 to build its
 # renderer, above octet's 1.86 MSRV, so its suite skips on older toolchains
 # instead of failing.
+#
+# octet-advisor is one Rust executable. Its suite drives the built process over
+# the real JSON-RPC wire and skips when no toolchain can build it.
 octet-snap-compact
+octet-advisor

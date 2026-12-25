@@ -6,6 +6,36 @@ use super::*;
 #[path = "lifecycle_exit_tests.rs"]
 mod lifecycle_exit_tests;
 
+/// Extensions that declare a session-operation hook (`model_turn_start`/`model_turn_end` and the
+/// compaction/tree callbacks) receive the owner-fenced session snapshot with every hook request.
+/// Long sessions exceed the ordinary 1 MiB extension frame and the snapshot is refused rather than
+/// truncated, so the hook fails before the extension sees it. Give those extensions room for a full
+/// snapshot; other extensions keep the bounded default.
+const SESSION_HOOK_MESSAGE_BYTES: usize = 32 * 1024 * 1024;
+
+/// Frame limit the manifest's hooks need.
+///
+/// Boot, deferred attach and post-setup Python activation all project the same
+/// limit, so a late activation receives exactly the frame it would have had at
+/// startup; every other extension keeps the bounded default.
+fn extension_message_bytes(descriptor: &DiscoveredExtension) -> usize {
+    if descriptor.manifest.contributes.hooks.iter().any(|hook| {
+        matches!(
+            hook,
+            ExtensionHook::ModelTurnStart
+                | ExtensionHook::ModelTurnEnd
+                | ExtensionHook::SessionBeforeCompact
+                | ExtensionHook::SessionCompact
+                | ExtensionHook::SessionBeforeTree
+                | ExtensionHook::SessionTree
+        )
+    }) {
+        SESSION_HOOK_MESSAGE_BYTES
+    } else {
+        octet_agent::extension_process::DEFAULT_EXTENSION_MESSAGE_BYTES
+    }
+}
+
 impl ExecutableExtensions {
     /// Discovers and starts extensions with a fresh ordinary-host runtime manager.
     ///
@@ -460,7 +490,11 @@ impl ExecutableExtensions {
                         None
                     }
                 };
-                let agent_sessions_tool_available = selection
+                // The advisor reviews with its own child session and publishes
+                // no model tool of its own, so an enabled advisor is enough for
+                // the host to serve child sessions; subagents and the Pi bridge
+                // still need their spawn tool to be available.
+                let subagent_spawn_available = selection
                     .is_some_and(|(model, _)| model.spec.capabilities.tools)
                     && config.tool_available("subagent_spawn");
                 let activation_plan = ExtensionActivationPlan {
@@ -474,7 +508,7 @@ impl ExecutableExtensions {
                     remote_ui: remote_ui_wake.clone(),
                     bulk_store: bulk_storage,
                     flag_values: config.extension_flag_values.clone(),
-                    agent_sessions_tool_available,
+                    subagent_spawn_available,
                     session_lifecycle: session_lifecycle_service.clone(),
                     event_bus: Some(event_bus.clone()),
                     provider_registry: Some(provider_runtime.registry()),
@@ -485,10 +519,11 @@ impl ExecutableExtensions {
                     .map(|descriptor| descriptor.manifest.name.clone())
                     .collect::<Vec<_>>();
                 // Both first-party child-session owners may negotiate this
-                // service. Prepare the runtime before either deferred process
-                // attaches, including the automatic Pi mirror.
-                let agent_sessions_pending = agent_sessions_tool_available
-                    && startable_names.iter().any(|name| agent_session_owner(name));
+                // service, but only while their own grant holds: an owner that
+                // still waits for `subagent_spawn` must not be awaited.
+                let agent_sessions_pending = startable_names
+                    .iter()
+                    .any(|name| agent_sessions_granted(name, subagent_spawn_available));
                 crate::app::bootstrap::startup_count(
                     "extensions.handshake.requested",
                     startable_names.len(),
@@ -1052,6 +1087,7 @@ impl ExecutableExtensions {
         // Mirrors the eager interactive startup closure: the selected extension
         // is reactivated with the same host-owned services it would have had at
         // startup, using the already configured private runtime location.
+        runtime.max_message_bytes = extension_message_bytes(&entry.descriptor);
         runtime.python_runtime = Some(python_runtime);
         runtime.host_state = self
             .host_state
@@ -1077,7 +1113,7 @@ impl ExecutableExtensions {
                 .cloned()
                 .unwrap_or_default();
             runtime.agent_sessions =
-                agent_session_owner(extension) && config.tool_available("subagent_spawn");
+                agent_sessions_granted(extension, config.tool_available("subagent_spawn"));
         }
         // Isolated lifecycle owners also receive the session event bus; shared
         // workspace services reject either service at activation, exactly as at
@@ -1759,12 +1795,26 @@ pub(super) const PI_BRIDGE_EXTENSION_NAME: &str = "octet-pi-compat";
 
 /// First-party extensions that may create native child agent sessions.
 ///
-/// `octet-subagents` owns the delegation tools, and the Pi bridge exposes the
-/// same host authority to `createAgentSession` callers. No other name is
-/// granted it, and the grant still depends on the delegation tool being
-/// available.
+/// `octet-subagents` owns the delegation tools, `octet-advisor` runs its own
+/// reviewer session, and the Pi bridge exposes the same host authority to
+/// `createAgentSession` callers. No other name is granted it. Ownership is
+/// necessary, never sufficient: [`agent_sessions_granted`] also requires the
+/// delegation tool for the owners that delegate through it.
 fn agent_session_owner(name: &str) -> bool {
-    name == SUBAGENTS_EXTENSION_NAME || name == PI_BRIDGE_EXTENSION_NAME
+    name == SUBAGENTS_EXTENSION_NAME
+        || name == PI_BRIDGE_EXTENSION_NAME
+        || name == ADVISOR_EXTENSION_NAME
+}
+
+/// Whether the named first-party owner receives the child-session service.
+///
+/// Subagents and the Pi bridge delegate through `subagent_spawn`, so they hold
+/// the service only while that tool is available to the model; the advisor
+/// publishes no model tool and runs its own reviewer session, so being a
+/// startable owner is enough for it. Boot, deferred attach and post-setup
+/// Python activation all decide per owner through this rule.
+fn agent_sessions_granted(name: &str, subagent_spawn_available: bool) -> bool {
+    agent_session_owner(name) && (name == ADVISOR_EXTENSION_NAME || subagent_spawn_available)
 }
 
 fn first_party_tool_owner(name: &str) -> bool {
@@ -1898,7 +1948,9 @@ struct ExtensionActivationPlan {
     remote_ui: Option<Arc<tokio::sync::Notify>>,
     bulk_store: Option<octet_agent::BulkStorage>,
     flag_values: BTreeMap<String, BTreeMap<String, serde_json::Value>>,
-    agent_sessions_tool_available: bool,
+    /// Whether the model can call `subagent_spawn`; the owners that delegate
+    /// through that tool are granted child sessions only while it is true.
+    subagent_spawn_available: bool,
     session_lifecycle: Option<ExtensionSessionLifecycleService>,
     event_bus: Option<Arc<ExtensionEventBus>>,
     provider_registry: Option<Arc<octet_agent::ExtensionProviderRegistry>>,
@@ -1912,6 +1964,9 @@ impl ExtensionActivationPlan {
         runtime.python_runtime = self.python_runtime.clone();
         runtime.resource_paths = self.resource_paths;
         runtime.provider_pipeline = true;
+        // The awaited session-operation hooks carry the whole session snapshot;
+        // an oversized one refuses the callback instead of truncating it.
+        runtime.max_message_bytes = extension_message_bytes(descriptor);
         runtime.host_state = self.host_state.clone();
         runtime.pi_settings = super::pi_mirror::settings_binding(
             descriptor,
@@ -1939,7 +1994,7 @@ impl ExtensionActivationPlan {
             .cloned()
             .unwrap_or_default();
         runtime.agent_sessions =
-            agent_session_owner(&descriptor.manifest.name) && self.agent_sessions_tool_available;
+            agent_sessions_granted(&descriptor.manifest.name, self.subagent_spawn_available);
         runtime.session_lifecycle = if extension_session_lifecycle_eligible(descriptor) {
             self.session_lifecycle.clone()
         } else {
@@ -2421,7 +2476,7 @@ mod agent_session_grant_tests {
             remote_ui: None,
             bulk_store: None,
             flag_values: BTreeMap::new(),
-            agent_sessions_tool_available: true,
+            subagent_spawn_available: true,
             session_lifecycle: None,
             event_bus: None,
             provider_registry: None,
@@ -2429,12 +2484,82 @@ mod agent_session_grant_tests {
         }
     }
 
+    fn hook_descriptor(name: &str, hooks: &[&str]) -> DiscoveredExtension {
+        let manifest = octet_agent::ExtensionManifest::parse(&format!(
+            "name = {name:?}\nversion = \"0.1.0\"\napi_version = \"0.4\"\n\n[entrypoint]\ncommand = \"node\"\n\n[contributes]\nhooks = {hooks:?}\n"
+        ))
+        .unwrap();
+        DiscoveredExtension {
+            manifest,
+            manifest_path: PathBuf::from(format!("/{name}/extension.toml")),
+            source: ExtensionSource::Explicit,
+            activation: octet_agent::extension_process::ExtensionActivation {
+                enabled: true,
+                trust: ExtensionTrust::Trusted,
+            },
+        }
+    }
+
+    /// An awaited session-operation hook carries the whole session snapshot with
+    /// every request; on a long session that snapshot exceeds the ordinary 1 MiB
+    /// frame and is refused instead of truncated, so only those extensions are
+    /// lifted to a frame that fits it.
+    #[test]
+    fn session_operation_hook_extension_gets_a_larger_frame() {
+        let plan = plan();
+        let hooked = plan.runtime_for(&hook_descriptor("octet-advisor", &["model_turn_end"]));
+        assert_eq!(hooked.max_message_bytes, SESSION_HOOK_MESSAGE_BYTES);
+        assert!(hooked.max_message_bytes > 16 * 1024 * 1024);
+        let other = plan.runtime_for(&hook_descriptor("ordinary-hook", &["after_tool_call"]));
+        assert_eq!(
+            other.max_message_bytes,
+            octet_agent::extension_process::DEFAULT_EXTENSION_MESSAGE_BYTES
+        );
+        assert_eq!(other.max_message_bytes, 1024 * 1024);
+    }
+
+    /// The shipped advisor manifest parses and receives the child-session
+    /// service its reviewer runs on.
+    #[test]
+    fn shipped_advisor_manifest_parses_and_receives_agent_sessions() {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../extensions/octet-advisor/extension.toml");
+        let text = std::fs::read_to_string(&path)
+            .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+        let manifest = octet_agent::ExtensionManifest::parse(&text)
+            .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+        assert_eq!(manifest.name, ADVISOR_EXTENSION_NAME);
+        assert_eq!(manifest.api_version, "0.4");
+        assert_eq!(manifest.contributes.commands, vec!["advisor".to_owned()]);
+        assert_eq!(
+            manifest.contributes.hooks,
+            vec![octet_agent::ExtensionHook::ModelTurnEnd]
+        );
+        let discovered = DiscoveredExtension {
+            manifest,
+            manifest_path: path,
+            source: ExtensionSource::Explicit,
+            activation: octet_agent::extension_process::ExtensionActivation {
+                enabled: true,
+                trust: ExtensionTrust::Trusted,
+            },
+        };
+        assert!(
+            plan().runtime_for(&discovered).agent_sessions,
+            "octet-advisor must receive agent_sessions"
+        );
+    }
+
     /// Pi `createAgentSession` needs the same native child-session authority the
     /// delegation extension already had, and nothing else receives it by name.
     #[test]
     fn only_first_party_child_session_owners_receive_agent_sessions() {
         let plan = plan();
-        for name in [SUBAGENTS_EXTENSION_NAME, PI_BRIDGE_EXTENSION_NAME] {
+        for name in [
+            SUBAGENTS_EXTENSION_NAME,
+            PI_BRIDGE_EXTENSION_NAME,
+            ADVISOR_EXTENSION_NAME,
+        ] {
             assert!(
                 plan.runtime_for(&descriptor(name)).agent_sessions,
                 "{name} must receive agent_sessions"
@@ -2446,6 +2571,58 @@ mod agent_session_grant_tests {
                 "{name} must not receive agent_sessions"
             );
         }
+    }
+
+    /// An enabled advisor alone must not hand the child-session service to the
+    /// owners that delegate through `subagent_spawn`: they are granted it only
+    /// while that tool is actually available to the model.
+    #[test]
+    fn agent_sessions_follow_the_delegation_tool_per_owner() {
+        let mut denied = plan();
+        denied.subagent_spawn_available = false;
+        assert!(
+            !denied
+                .runtime_for(&descriptor(SUBAGENTS_EXTENSION_NAME))
+                .agent_sessions,
+            "octet-subagents must not receive agent_sessions without subagent_spawn"
+        );
+        assert!(
+            !denied
+                .runtime_for(&descriptor(PI_BRIDGE_EXTENSION_NAME))
+                .agent_sessions,
+            "octet-pi-compat must not receive agent_sessions without subagent_spawn"
+        );
+        assert!(
+            denied
+                .runtime_for(&descriptor(ADVISOR_EXTENSION_NAME))
+                .agent_sessions,
+            "octet-advisor publishes no model tool and must receive agent_sessions"
+        );
+        for name in [
+            SUBAGENTS_EXTENSION_NAME,
+            PI_BRIDGE_EXTENSION_NAME,
+            ADVISOR_EXTENSION_NAME,
+        ] {
+            assert!(
+                plan().runtime_for(&descriptor(name)).agent_sessions,
+                "{name} must receive agent_sessions while subagent_spawn is available"
+            );
+        }
+    }
+
+    /// Post-setup Python activation applies the same frame limit boot does, so
+    /// an extension that failed on its missing Python runtime and was later
+    /// activated through `/extensions setup` still gets its session snapshot.
+    #[test]
+    fn python_activation_applies_the_hook_frame_limit() {
+        assert_eq!(
+            extension_message_bytes(&hook_descriptor("octet-advisor", &["model_turn_end"])),
+            SESSION_HOOK_MESSAGE_BYTES
+        );
+        assert_eq!(
+            extension_message_bytes(&hook_descriptor("ordinary-hook", &["after_tool_call"])),
+            octet_agent::extension_process::DEFAULT_EXTENSION_MESSAGE_BYTES
+        );
     }
 }
 

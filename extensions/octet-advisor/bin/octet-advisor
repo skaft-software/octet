@@ -1,0 +1,89 @@
+#!/bin/sh
+# Octet advisor entrypoint.
+#
+# The advisor is one Rust executable. This shim only resolves which build of
+# that executable to run; it never starts a Node, Python or other runtime.
+#
+# Resolution order:
+#   1. $OCTET_ADVISOR_BINARY (explicit override; tests and local development)
+#   2. a prebuilt executable shipped inside the bundle (bin/octet-advisor-bin)
+#   3. an in-tree cargo build (target/release, then target/debug)
+#   4. an installed `octet-advisor` on PATH
+#   5. a one-time `cargo build --locked --release` into a private cache
+set -eu
+
+extension_dir=${OCTET_EXTENSION_DIR:-$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)}
+if [ -n "${OCTET_ADVISOR_CACHE:-}" ]; then
+    cache_root=$OCTET_ADVISOR_CACHE
+elif [ -n "${XDG_CACHE_HOME:-}" ]; then
+    cache_root=$XDG_CACHE_HOME/octet-advisor
+elif [ -n "${HOME:-}" ]; then
+    cache_root=$HOME/.cache/octet-advisor
+else
+    cache_root=${TMPDIR:-/tmp}/octet-advisor-cache
+fi
+
+cache_key() {
+    for tool in sed head find sort cksum cut; do
+        command -v "$tool" >/dev/null 2>&1 || return 1
+    done
+    version=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$extension_dir/extension.toml" | head -n 1)
+    sources=$(
+        for path in "$extension_dir/Cargo.toml" "$extension_dir/Cargo.lock"; do
+            if [ -f "$path" ]; then printf '%s\n' "$path"; fi
+        done
+        if [ -d "$extension_dir/src" ]; then find "$extension_dir/src" -type f; fi
+    )
+    digest=$(printf '%s\n' "$sources" | LC_ALL=C sort | while IFS= read -r path; do
+        if [ -n "$path" ]; then cksum < "$path"; fi
+    done | cksum | cut -d ' ' -f 1)
+    printf '%s-%s\n' "${version:-unknown}" "$digest"
+}
+
+binary=${OCTET_ADVISOR_BINARY:-}
+
+if [ -n "$binary" ] && [ ! -x "$binary" ]; then
+    printf 'octet-advisor: OCTET_ADVISOR_BINARY is not executable: %s\n' "$binary" >&2
+    exit 1
+fi
+
+if [ -z "$binary" ]; then
+    for candidate in \
+        "$extension_dir/bin/octet-advisor-bin" \
+        "$extension_dir/target/release/octet-advisor" \
+        "$extension_dir/target/debug/octet-advisor"
+    do
+        if [ -x "$candidate" ] && [ ! -d "$candidate" ]; then
+            binary=$candidate
+            break
+        fi
+    done
+fi
+
+if [ -z "$binary" ] && command -v octet-advisor >/dev/null 2>&1; then
+    binary=$(command -v octet-advisor)
+fi
+
+if [ -z "$binary" ] && key=$(cache_key); then
+    cache_root=$cache_root/$key
+    if [ -x "$cache_root/target/release/octet-advisor" ]; then
+        binary=$cache_root/target/release/octet-advisor
+    fi
+fi
+
+if [ -z "$binary" ]; then
+    if [ ! -f "$extension_dir/Cargo.toml" ]; then
+        printf 'octet-advisor: no Rust executable in %s and no crate source to build one\n' "$extension_dir" >&2
+        exit 1
+    fi
+    if ! command -v cargo >/dev/null 2>&1; then
+        printf 'octet-advisor: no prebuilt Rust executable in %s and cargo is unavailable; install Rust or set OCTET_ADVISOR_BINARY\n' "$extension_dir" >&2
+        exit 1
+    fi
+    printf 'octet-advisor: building the extension once into %s\n' "$cache_root" >&2
+    cargo build --locked --release --manifest-path "$extension_dir/Cargo.toml" \
+        --target-dir "$cache_root/target" >&2
+    binary=$cache_root/target/release/octet-advisor
+fi
+
+exec "$binary" "$@"

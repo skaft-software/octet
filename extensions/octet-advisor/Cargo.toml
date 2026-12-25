@@ -1,0 +1,26 @@
+[package]
+name = "octet-advisor"
+version = "0.10.11"
+edition = "2021"
+publish = false
+license = "MIT"
+description = "Advisor: a separate reviewer model that observes the primary session's model turns and injects concise advice"
+
+# Deliberately not a member of Octet's release workspace: the extension ships
+# its own locked dependency closure and is built from its own directory.
+[workspace]
+
+[dependencies]
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_json = "=1.0.157"
+toml = "=0.8.23"
+
+[profile.dev]
+debug = 0
+incremental = false
+opt-level = 1
+
+[profile.release]
+debug = 0
+strip = true
+incremental = false
