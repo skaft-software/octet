@@ -300,6 +300,19 @@ projects only active, model-visible tools; guidelines need no snippet, and
 ordinary no-metadata tools remain unchanged. See [prompt projection and run
 snapshot semantics](../extensions.md#tool-prompt-metadata-api-04).
 
+API `0.4` also offers `tool_delegation_v1`. A tool may then declare a
+`delegation` object with two optional booleans, both defaulting to false:
+`child` lets the host admit the parent's published tool into a depth-one
+extension child's scope, and `read_only` marks a call with no mutating or
+external effect, so a child whose whole scope is read-only keeps the read-only
+boundary. The declaration carries no authority: a child inherits the parent's
+sandbox, effect broker, approval policy and extension policy, so a delegated
+tool never exceeds what the parent session may already do, and a child still
+never receives collaboration tools. The standard child tools (`read`, `edit`,
+`write`, `bash`) need no declaration. An unknown member is rejected, and a
+declared `delegation` without the negotiated feature is invalid. See
+[child tool delegation](../extensions.md#child-tool-delegation-api-04).
+
 The API `0.4` host may additionally offer `tool_composition_v1` when its runtime
 explicitly enables `ExtensionRuntimeConfig.tool_composition` (false by default
 for embedders). The coding host enables this generic service for trusted enabled
@@ -1685,9 +1698,11 @@ model session:
 The host derives the resource owner from `parent_request_id`; callers cannot
 invent an owner. API `0.4` `agent_session_lifetime_v1` permits returning the
 original host-issued owner as described below. `policy` is mandatory. Its tools are a non-empty,
-duplicate-free subset of `read`, `edit`, `write`, and `bash`
-(the first-party extension defaults to all four; explicitly select
-`read` for hard read-only work; content search uses `bash`, which can mutate); depth is exactly one;
+duplicate-free list of tool names: the standard `read`, `edit`, `write`, and `bash`,
+plus any tool the parent publishes whose owner declared it child-delegable
+(`tool_delegation_v1` `delegation.child`); any other name is refused
+(the first-party extension defaults to the standard four; explicitly select
+`read` for hard read-only work); depth is exactly one;
 concurrency is 1..=16; returned UTF-8 bytes are 512..=16,384. The turn, cost,
 and wall-time ceilings are optional per child: `max_turns: null`,
 `max_cost_microdollars: null`, and `timeout_ms: null` inherit the parent
@@ -2658,6 +2673,7 @@ do not negotiate these names.
 | `output_schema` | object \| null | API `0.2` schema for required `structured_content`; forbidden in `0.1` |
 | `prompt_snippet` | string \| null | API `0.4` negotiated `tool_prompt_metadata_v1` usage summary; absent/null means no snippet |
 | `prompt_guidelines` | string array | API `0.4` negotiated `tool_prompt_metadata_v1` usage guidance; omitted defaults to empty |
+| `delegation` | object \| null | API `0.4` negotiated `tool_delegation_v1`: `{"child": bool, "read_only": bool}` |
 | `operation` | object \| null | API `0.4` negotiated OperationDescriptor; resource-bearing descriptors also require `resource_refs_v1` |
 
 ### `CommandDefinition`

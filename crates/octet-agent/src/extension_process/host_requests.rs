@@ -21,7 +21,11 @@ pub struct ToolDefinition {
     /// Optional API `0.2` JSON Schema for `structured_content`.
     #[serde(default)]
     pub output_schema: Option<serde_json::Value>,
-    /// Optional negotiated API 0.4 operation metadata; ordinary Pi tools omit it.
+    /// Optional API `0.4` delegation metadata; requires negotiated
+    /// `tool_delegation_v1`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delegation: Option<crate::tool::ToolDelegation>,
+    /// Optional API `0.4` operation metadata; ordinary Pi tools omit it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub operation: Option<OperationDescriptor>,
     /// Optional API `0.4` request-scoped composition policy. Requires

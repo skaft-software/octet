@@ -3631,6 +3631,69 @@ fn extension_child_policy_installs_only_detached_read_only_tools_and_lowers_pare
 }
 
 #[test]
+fn extension_child_admits_the_standard_tools_and_delegation_declared_tools() {
+    struct IndexedSearch;
+    #[async_trait::async_trait]
+    impl Tool for IndexedSearch {
+        fn definition(&self) -> ToolDef {
+            ToolDef {
+                name: "indexed_search".into(),
+                description: "Search the project index".into(),
+                parameters: json!({"type": "object"}),
+                constrained_sampling: None,
+                async_execution: false,
+            }
+        }
+        fn delegation(&self) -> crate::tool::ToolDelegation {
+            crate::tool::ToolDelegation {
+                child: true,
+                read_only: true,
+            }
+        }
+        async fn execute(&self, _: Value, _: &ToolContext<'_>) -> Result<ToolOutput, ToolError> {
+            Ok(ToolOutput::new("hit"))
+        }
+    }
+
+    let directory = tempfile::tempdir().unwrap();
+    let mut manager = writable_manager_with_core_tools(directory.path());
+    Arc::get_mut(&mut manager)
+        .unwrap()
+        .template
+        .extensions
+        .tool(IndexedSearch);
+    let extensions = &manager.template.extensions;
+    assert!(extensions
+        .child_delegable_tools()
+        .contains("indexed_search"));
+    assert!(!extensions.child_delegable_tools().contains("write"));
+    assert!(extensions.tool_scope_is_read_only(&["read".into(), "indexed_search".into()]));
+    assert!(!extensions.tool_scope_is_read_only(&["read".into(), "bash".into()]));
+
+    let allowed = BTreeSet::from([
+        "read".to_owned(),
+        "indexed_search".to_owned(),
+        "bash".to_owned(),
+    ]);
+    let (_, effective) = extensions.scoped_tool_snapshot(&allowed).unwrap();
+    assert_eq!(effective, vec!["bash", "indexed_search", "read"]);
+
+    let binding = manager.root_binding();
+    let service = binding
+        .extension_service("extension-policy", "parent-session", "root-owner")
+        .unwrap();
+    let mut refused =
+        test_extension_spawn("undeclared", None, None, "must not run", "undeclared-key");
+    refused.policy.tools = vec!["read".into(), "browser".into()];
+    let error = service.spawn("root-owner", refused).unwrap_err();
+    assert!(
+        error.contains("child tool `browser` is not delegable"),
+        "{error}"
+    );
+    assert!(manager.state.lock().unwrap().records.is_empty());
+}
+
+#[test]
 fn extension_child_rejects_unpriced_model_before_session_creation() {
     let directory = tempfile::tempdir().unwrap();
     let mut manager = writable_manager_with_core_tools(directory.path());

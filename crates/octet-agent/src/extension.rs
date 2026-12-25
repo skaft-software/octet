@@ -1666,6 +1666,34 @@ impl ExtensionHost {
     }
 
     #[cfg(feature = "agent")]
+    /// Names of the parent's published tools whose declaration admits a
+    /// depth-one extension child. The host's standard child tools
+    /// (`read`, `edit`, `write`, `bash`) are owned by the delegation policy,
+    /// not by this list.
+    pub(crate) fn child_delegable_tools(&self) -> BTreeSet<String> {
+        let (_, tools) = self.tool_snapshot();
+        tools
+            .iter()
+            .filter(|tool| tool.delegation().child)
+            .map(|tool| tool.definition().name)
+            .collect()
+    }
+
+    #[cfg(feature = "agent")]
+    /// Whether every named tool is read-only by its own declaration: the
+    /// builtin `read` tool or an extension tool whose declaration says so.
+    pub(crate) fn tool_scope_is_read_only(&self, names: &[String]) -> bool {
+        let (_, tools) = self.tool_snapshot();
+        !names.is_empty()
+            && names.iter().all(|name| {
+                tools
+                    .iter()
+                    .find(|tool| &tool.definition().name == name)
+                    .is_some_and(|tool| tool.delegation().read_only)
+            })
+    }
+
+    #[cfg(feature = "agent")]
     /// Builds a detached child host whose provider and execution surfaces are
     /// both restricted to the requested upper-bound allowlist.
     ///

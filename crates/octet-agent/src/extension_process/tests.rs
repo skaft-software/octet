@@ -63,6 +63,8 @@ mod prompt_metadata;
 #[cfg(unix)]
 #[path = "provider_admission_tests.rs"]
 mod provider_admission;
+#[path = "tool_delegation_tests.rs"]
+mod tool_delegation;
 
 const VALID_MANIFEST: &str = r#"
 name = "git-tools"
@@ -3342,6 +3344,7 @@ fn prospective_tool_catalog_has_one_input_and_output_schema_byte_budget() {
         prompt_snippet: None,
         prompt_guidelines: Vec::new(),
         operation: None,
+        delegation: None,
         name: name.into(),
         description: "bounded definition".into(),
         parameters: serde_json::json!({"type": "object", "description": "x".repeat(bytes)}),
@@ -4290,6 +4293,7 @@ fn handshake_must_exactly_match_manifest_contribution_names() {
             prompt_snippet: None,
             prompt_guidelines: Vec::new(),
             operation: None,
+            delegation: None,
             name: "surprise".into(),
             description: "Undeclared".into(),
             parameters: serde_json::json!({"type": "object"}),
@@ -4381,6 +4385,7 @@ flags = [{ name = "enabled", type = "boolean", default = true }]
             prompt_snippet: None,
             prompt_guidelines: Vec::new(),
             operation: None,
+            delegation: None,
             name: "echo".into(),
             description: "Echo".into(),
             parameters: serde_json::json!({"type": "object"}),
@@ -6279,11 +6284,21 @@ fn agent_spawn_requires_host_policy_and_defaults_tokens_to_parent_inheritance() 
         .contains("max_tokens"));
 
     let mut invalid = policy.clone();
-    invalid.tools.push("browser".into());
-    assert!(invalid
-        .validate()
-        .unwrap_err()
-        .contains("duplicate-free subset of read, edit, write, and bash"));
+    invalid.tools.push("read".into());
+    assert!(invalid.validate().unwrap_err().contains("duplicates"));
+
+    let mut empty = policy.clone();
+    empty.tools.clear();
+    assert!(empty.validate().unwrap_err().contains("non-empty array"));
+
+    // Admission of a name is the host's decision at spawn: the policy shape
+    // check accepts any tool name and `child_delegable_tools` decides.
+    let mut delegated = policy.clone();
+    delegated.tools = vec!["read".into(), "indexed_search".into()];
+    assert!(
+        delegated.validate().is_ok(),
+        "a delegation-declared name is admitted by the host, not by the shape check"
+    );
 
     let mut elevated = policy.clone();
     elevated.tools = vec!["read".into(), "bash".into()];

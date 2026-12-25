@@ -105,6 +105,16 @@ impl Tool for ReadTool {
         true
     }
 
+    /// `read` is the one standard child tool that is read-only, so a child
+    /// scope made only of the builtin `read` and read-only extension tools
+    /// keeps the read-only boundary.
+    fn delegation(&self) -> crate::tool::ToolDelegation {
+        crate::tool::ToolDelegation {
+            child: true,
+            read_only: true,
+        }
+    }
+
     fn definition(&self) -> ToolDef {
         ToolDef {
             async_execution: false,

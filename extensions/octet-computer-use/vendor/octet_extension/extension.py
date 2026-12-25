@@ -1753,15 +1753,14 @@ class Extension:
             isinstance(tools, (str, bytes, bytearray))
             or not isinstance(tools, Sequence)
             or not tools
-            or len(tools) > 4
             or any(not isinstance(tool, str) for tool in tools)
             or len(set(tools)) != len(tools)
-            or any(
-                tool not in {"read", "edit", "write", "bash"} for tool in tools
-            )
+            or any(not _valid_extension_identifier(tool) for tool in tools)
         ):
             raise ValueError(
-                "agent tools must be a duplicate-free subset of read, edit, write, and bash"
+                "agent tools must be a non-empty, duplicate-free list of tool names; "
+                "the host admits the standard read, edit, write and bash tools and any "
+                "tool the parent publishes with a child delegation declaration"
             )
         integer_limits = {
             "max_depth": (max_depth, 1, 1),

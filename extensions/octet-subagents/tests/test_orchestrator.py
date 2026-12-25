@@ -36,15 +36,22 @@ class PolicyTests(unittest.TestCase):
                 "task": "x",
                 "tools": ["read", "edit", "write", "bash"],
             },
+            {
+                "name": "worker",
+                "task": "x",
+                "tools": ["read", "find"],
+            },
         ):
             with self.subTest(arguments=arguments):
                 request = SpawnRequest.parse(arguments)
                 self.assertEqual(request.tools, tuple(arguments["tools"]))
         for arguments, code in (
-            ({"name": "worker", "task": "x", "tools": ["read", "search"]}, "invalid_request"),
-            ({"name": "worker", "task": "x", "tools": ["read", "browser"]}, "invalid_request"),
-            ({"name": "worker", "task": "x", "tools": ["read", "subagent_spawn"]}, "invalid_request"),
             ({"name": "worker", "task": "x", "tools": ["read", "read"]}, "invalid_request"),
+            ({"name": "worker", "task": "x", "tools": []}, "invalid_request"),
+            ({"name": "worker", "task": "x", "tools": ["read", ""]}, "invalid_request"),
+            ({"name": "worker", "task": "x", "tools": ["read", 5]}, "invalid_request"),
+            ({"name": "worker", "task": "x", "tools": ["read", "bad tool"]}, "invalid_request"),
+            ({"name": "worker", "task": "x", "tools": ["read", "a" * 65]}, "invalid_request"),
             # A malformed provider/model/effort selection is refused with a typed
             # error, never silently coerced.
             ({"name": "worker", "task": "x", "model": "bad model"}, "unsupported_model"),
@@ -204,6 +211,21 @@ class PolicyTests(unittest.TestCase):
         )
         self.assertNotIn("Never use shell/process/bash, edit, write", message)
         self.assertNotIn("read-only", message)
+
+    def test_delegated_tool_scope_claims_neither_read_only_nor_mutation(self):
+        request = SpawnRequest.parse(
+            {
+                "name": "search-index",
+                "task": "Locate the definition.",
+                "tools": ["read", "find"],
+                "idempotency_key": "delegated-fixture",
+            }
+        )
+        message = request.child_message(owner())
+        self.assertIn("Use only these exact requested tools: read, find", message)
+        self.assertNotIn("read-only", message)
+        self.assertNotIn("File edits, file writes, and shell commands are permitted", message)
+        self.assertIn("declared by its owner and enforced by the host", message)
 
 
 class OrchestrationTests(unittest.TestCase):

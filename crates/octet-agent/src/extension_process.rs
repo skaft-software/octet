@@ -461,6 +461,7 @@ pub use self::protocol::RenderedToolCall;
 pub use self::protocol::ResourceProtocolLimits;
 pub use self::protocol::ToolRenderSegment;
 pub use self::protocol::EXTENSION_FEATURE_BUILTIN_TOOL_OVERRIDES;
+pub use self::protocol::EXTENSION_FEATURE_TOOL_DELEGATION_V1;
 pub use self::protocol::EXTENSION_FEATURE_TOOL_PROMPT_METADATA;
 use self::protocol::*;
 use self::protocol_line::*;

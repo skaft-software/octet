@@ -71,6 +71,24 @@ impl ToolExposure {
     }
 }
 
+/// Delegation metadata an extension declares on one of its tools.
+///
+/// A declaration carries no authority: a child inherits the parent's sandbox,
+/// effect broker and approval policy, so naming a tool here only lets the host
+/// admit that already-published parent tool into a depth-one child's scope.
+/// Ordinary host tools carry the default (not delegable, not read-only).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ToolDelegation {
+    /// Whether a depth-one extension child may hold this tool.
+    #[serde(default)]
+    pub child: bool,
+    /// Whether a call has no mutating or external effect, so a child whose
+    /// whole scope is read-only keeps the read-only boundary.
+    #[serde(default)]
+    pub read_only: bool,
+}
+
 /// A tool the model can call.
 ///
 /// Core tools (`read`, `edit`, `write`, `bash`) and third-party tools
@@ -96,6 +114,16 @@ pub trait Tool: Send + Sync {
     /// This controls presentation, never effect authority or tool policy.
     fn default_active(&self) -> bool {
         true
+    }
+
+    /// Delegation metadata declared by the extension that owns this tool.
+    ///
+    /// It never carries authority: a child inherits the parent's sandbox,
+    /// effect broker and approval policy, so a declaration only lets the host
+    /// admit the parent's already-published tool into a depth-one child's
+    /// scope. Ordinary host tools return the default (not delegable).
+    fn delegation(&self) -> ToolDelegation {
+        ToolDelegation::default()
     }
 
     /// Negotiated resource-operation metadata from this exact catalog entry.

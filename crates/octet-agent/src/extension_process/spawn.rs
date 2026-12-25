@@ -498,6 +498,7 @@ pub(super) async fn spawn_connection(
         optional_features.push(EXTENSION_FEATURE_RESOURCE_REFS_V1.to_owned());
         optional_features.push(EXTENSION_FEATURE_OPERATION_DESCRIPTORS_V1.to_owned());
         optional_features.push(EXTENSION_FEATURE_TOOL_PROMPT_METADATA.to_owned());
+        optional_features.push(EXTENSION_FEATURE_TOOL_DELEGATION_V1.to_owned());
         optional_features.push(EXTENSION_FEATURE_AUTOCOMPLETE_EDIT_V1.to_owned());
         optional_features.push(EXTENSION_FEATURE_NOTIFICATION_SOURCE_V1.to_owned());
         optional_features.push(EXTENSION_FEATURE_COMMITTED_MESSAGE_EVENTS_V1.to_owned());
