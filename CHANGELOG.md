@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Give an extension that declares an awaited session-operation hook a 32 MiB frame, so the session snapshot it is sent is not refused on a long session.
+
 ## [0.10.11] - 2026-12-23
 
 ### Added
