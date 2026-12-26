@@ -345,40 +345,213 @@ fn open_macos_system_alias(root: &OwnedFd, name: &OsStr) -> Result<OwnedFd, Errn
     Ok(followed)
 }
 
-fn open_parent(path: &Path, create_parents: bool) -> Result<(OwnedFd, OsString), SecureFileError> {
+/// Directories a walk could not open, retried together with the components
+/// below them (see [`DirectoryWalk::open`]).
+struct Refused {
+    /// Components, oldest first; the first is the one refused.
+    components: Vec<OsString>,
+    /// `EPERM` or `EACCES`, as the host last reported it.
+    error: Errno,
+}
+
+/// A walk from `/` through the directories of one absolute path, each opened
+/// below the descriptor of the previous one.
+struct DirectoryWalk {
+    current: OwnedFd,
+    refused: Option<Refused>,
+}
+
+/// Where a walk ends: the directory itself, or what is left of the path when
+/// the host refused to open it.
+enum Anchor {
+    /// The directory's descriptor.
+    Directory(OwnedFd),
+    /// Every directory down to the last one was refused. `path` is what
+    /// remains below `base`; one lookup resolves it, after which only its
+    /// final component was protected by `O_NOFOLLOW`. `error` is the last
+    /// refusal, for callers that need the descriptor.
+    Remainder {
+        base: OwnedFd,
+        path: OsString,
+        error: Errno,
+    },
+}
+
+/// Whether the host refused the directory itself. A filesystem sandbox
+/// (macOS Seatbelt, Linux Landlock) answers `EPERM` or `EACCES` for a
+/// directory that is not granted, and mode bits answer `EACCES` for one
+/// without read permission, while lookups through it still succeed.
+fn refused_directory(error: Errno) -> bool {
+    matches!(error, Errno::PERM | Errno::ACCESS)
+}
+
+fn joined(components: &[OsString]) -> OsString {
+    let mut joined = OsString::new();
+    for (index, component) in components.iter().enumerate() {
+        if index > 0 {
+            joined.push("/");
+        }
+        joined.push(component);
+    }
+    joined
+}
+
+/// Refuses a symbolic link anywhere in `components`, which one lookup below
+/// `current` would otherwise follow below its last component. The check is
+/// not atomic with the lookup; the last component is the kernel's own
+/// `O_NOFOLLOW` check.
+fn reject_symlinks(current: &OwnedFd, components: &[OsString]) -> Result<(), SecureFileError> {
+    for end in 1..=components.len() {
+        let prefix = joined(&components[..end]);
+        let metadata = rustix::fs::statat(current, &prefix, AtFlags::SYMLINK_NOFOLLOW)
+            .map_err(|error| SecureFileError::Io(io_error(error)))?;
+        if rustix::fs::FileType::from_raw_mode(metadata.st_mode) == rustix::fs::FileType::Symlink {
+            return Err(SecureFileError::Io(io_error(Errno::LOOP)));
+        }
+    }
+    Ok(())
+}
+
+impl DirectoryWalk {
+    fn start() -> Result<Self, SecureFileError> {
+        Ok(Self {
+            current: open_root()?,
+            refused: None,
+        })
+    }
+
+    /// Opens `component` below the current directory and continues from it.
+    /// Returns `false` when the component is missing.
+    ///
+    /// When the host refuses to open the directory, the walk keeps the
+    /// component and retries it with each following one, in one lookup below
+    /// the last descriptor that did open. No component of that lookup is
+    /// followed: each is checked first, and the last is the kernel's own
+    /// `O_NOFOLLOW` check. The walk binds a descriptor again as soon as the
+    /// host lets one open, and nothing is created below a refused directory.
+    fn open(&mut self, index: usize, component: &OsStr) -> Result<bool, SecureFileError> {
+        let Some(mut refused) = self.refused.take() else {
+            return self.open_below(index, component);
+        };
+        refused.components.push(component.to_os_string());
+        reject_symlinks(&self.current, &refused.components)?;
+        let below = joined(&refused.components);
+        match open_directory(&self.current, &below) {
+            Ok(next) => self.current = next,
+            Err(error) if refused_directory(error) => {
+                refused.error = error;
+                self.refused = Some(refused);
+            }
+            Err(error) => {
+                self.refused = Some(refused);
+                return Err(SecureFileError::Io(io_error(error)));
+            }
+        }
+        Ok(true)
+    }
+
+    fn open_below(&mut self, index: usize, component: &OsStr) -> Result<bool, SecureFileError> {
+        let opened = if index == 0 {
+            open_root_component(&self.current, component)
+        } else {
+            open_directory(&self.current, component)
+        };
+        match opened {
+            Ok(next) => self.current = next,
+            Err(Errno::NOENT) => return Ok(false),
+            Err(error) if refused_directory(error) => {
+                self.refused = Some(Refused {
+                    components: vec![component.to_os_string()],
+                    error,
+                })
+            }
+            Err(error) => return Err(SecureFileError::Io(io_error(error))),
+        }
+        Ok(true)
+    }
+
+    /// Continues from `component`, which [`Self::open`](DirectoryWalk::open)
+    /// reported missing, after creating it. Returns whether this call did.
+    fn create(
+        &mut self,
+        component: &OsStr,
+        mode: Mode,
+        created: &mut CreatedDirectories,
+    ) -> Result<bool, SecureFileError> {
+        if let Some(next) = create_directory_at(&self.current, component, mode, created)? {
+            self.current = next;
+            return Ok(true);
+        }
+        let next = open_directory(&self.current, component)
+            .map_err(|error| SecureFileError::Io(io_error(error)))?;
+        self.current = next;
+        Ok(false)
+    }
+
+    /// Opens `component` like [`Self::open`](DirectoryWalk::open) and fails
+    /// when it is missing.
+    fn descend(&mut self, index: usize, component: &OsStr) -> Result<(), SecureFileError> {
+        if !self.open(index, component)? {
+            return Err(SecureFileError::Io(io_error(Errno::NOENT)));
+        }
+        Ok(())
+    }
+
+    /// Ends the walk at the final component `name` of the path.
+    fn anchor(mut self, name: &OsStr) -> Anchor {
+        let Some(mut refused) = self.refused.take() else {
+            return Anchor::Directory(self.current);
+        };
+        refused.components.push(name.to_os_string());
+        Anchor::Remainder {
+            base: self.current,
+            path: joined(&refused.components),
+            error: refused.error,
+        }
+    }
+
+    /// Ends the walk at a directory that must itself be open.
+    fn finish(self) -> Result<OwnedFd, SecureFileError> {
+        match self.refused {
+            None => Ok(self.current),
+            Some(refused) => Err(SecureFileError::Io(io_error(refused.error))),
+        }
+    }
+}
+
+/// Walks to the parent directory of `path`, creating missing directories
+/// when `create_parents` is set.
+fn walk_parent(path: &Path, create_parents: bool) -> Result<(Anchor, OsString), SecureFileError> {
     let mut components = components(path)?;
     let name = components
         .pop()
         .ok_or_else(|| SecureFileError::InvalidPath(path.display().to_string()))?;
-    let mut current = open_root()?;
+    let mut walk = DirectoryWalk::start()?;
     let mut created = CreatedDirectories {
         entries: Vec::new(),
     };
-    for (index, component) in components.into_iter().enumerate() {
-        let opened = if index == 0 {
-            open_root_component(&current, &component)
-        } else {
-            open_directory(&current, &component)
-        };
-        match opened {
-            Ok(next) => current = next,
-            Err(Errno::NOENT) if create_parents => {
-                current = match create_directory_at(
-                    &current,
-                    &component,
-                    Mode::from_raw_mode(0o755),
-                    &mut created,
-                )? {
-                    Some(next) => next,
-                    None => open_directory(&current, &component)
-                        .map_err(|error| SecureFileError::Io(io_error(error)))?,
-                };
+    for (index, component) in components.iter().enumerate() {
+        if create_parents {
+            if !walk.open(index, component)? {
+                walk.create(component, Mode::from_raw_mode(0o755), &mut created)?;
             }
-            Err(error) => return Err(SecureFileError::Io(io_error(error))),
+        } else {
+            walk.descend(index, component)?;
         }
     }
     created.disarm();
-    Ok((current, name))
+    Ok((walk.anchor(&name), name))
+}
+
+/// The parent directory's descriptor and the final component of `path`.
+/// Mutations stay bound to that descriptor, so a parent the host will not
+/// open is refused here as it was before.
+fn open_parent(path: &Path, create_parents: bool) -> Result<(OwnedFd, OsString), SecureFileError> {
+    let (anchor, name) = walk_parent(path, create_parents)?;
+    match anchor {
+        Anchor::Directory(directory) => Ok((directory, name)),
+        Anchor::Remainder { error, .. } => Err(SecureFileError::Io(io_error(error))),
+    }
 }
 
 fn open_regular_at(parent: &OwnedFd, name: &OsStr) -> Result<std::fs::File, SecureFileError> {
@@ -398,39 +571,25 @@ fn open_regular_at(parent: &OwnedFd, name: &OsStr) -> Result<std::fs::File, Secu
 
 pub(super) fn create_private_directory_all(path: &Path) -> Result<(), SecureFileError> {
     let path_components = components(path)?;
-    let mut current = open_root()?;
+    let mut walk = DirectoryWalk::start()?;
     let mut created = CreatedDirectories {
         entries: Vec::new(),
     };
     for (index, component) in path_components.iter().enumerate() {
-        let opened = if index == 0 {
-            open_root_component(&current, component)
+        let was_created = if walk.open(index, component)? {
+            false
         } else {
-            open_directory(&current, component)
+            walk.create(component, Mode::from_raw_mode(0o700), &mut created)?
         };
-        let (next, was_created) = match opened {
-            Ok(next) => (next, false),
-            Err(Errno::NOENT) => match create_directory_at(
-                &current,
-                component,
-                Mode::from_raw_mode(0o700),
-                &mut created,
-            )? {
-                Some(next) => (next, true),
-                None => (
-                    open_directory(&current, component)
-                        .map_err(|error| SecureFileError::Io(io_error(error)))?,
-                    false,
-                ),
-            },
-            Err(error) => return Err(SecureFileError::Io(io_error(error))),
-        };
-        if was_created || index + 1 == path_components.len() {
-            make_private_directory(&next)?;
+        // A refused component leaves `walk.current` at the last directory
+        // that did open, which is not the named path: it must not be made
+        // private here.
+        if (was_created || index + 1 == path_components.len()) && walk.refused.is_none() {
+            make_private_directory(&walk.current)?;
         }
-        current = next;
     }
     created.disarm();
+    walk.finish()?;
     Ok(())
 }
 
@@ -472,16 +631,11 @@ pub(super) fn create_unique_private_directory(
 }
 
 fn open_existing_private_directory(path: &Path) -> Result<OwnedFd, SecureFileError> {
-    let path_components = components(path)?;
-    let mut current = open_root()?;
-    for (index, component) in path_components.iter().enumerate() {
-        current = if index == 0 {
-            open_root_component(&current, component)
-        } else {
-            open_directory(&current, component)
-        }
-        .map_err(|error| SecureFileError::Io(io_error(error)))?;
+    let mut walk = DirectoryWalk::start()?;
+    for (index, component) in components(path)?.iter().enumerate() {
+        walk.descend(index, component)?;
     }
+    let current = walk.finish()?;
     validate_private_directory(&current)?;
     Ok(current)
 }
@@ -505,16 +659,11 @@ fn open_bound_parent(
 pub(super) fn open_private_directory_for_lock(
     path: &Path,
 ) -> Result<std::fs::File, SecureFileError> {
-    let path_components = components(path)?;
-    let mut current = open_root()?;
-    for (index, component) in path_components.iter().enumerate() {
-        current = if index == 0 {
-            open_root_component(&current, component)
-        } else {
-            open_directory(&current, component)
-        }
-        .map_err(|error| SecureFileError::Io(io_error(error)))?;
+    let mut walk = DirectoryWalk::start()?;
+    for (index, component) in components(path)?.iter().enumerate() {
+        walk.descend(index, component)?;
     }
+    let current = walk.finish()?;
     make_private_directory(&current)?;
     Ok(std::fs::File::from(current))
 }
@@ -740,8 +889,7 @@ pub(super) fn read_regular_file_bounded(
     path: &Path,
     limit: usize,
 ) -> Result<Vec<u8>, SecureFileError> {
-    let (parent, name) = open_parent(path, false)?;
-    read_open_regular(open_regular_at(&parent, &name)?, limit)
+    read_open_regular(open_regular_through_walk(path)?, limit)
 }
 
 pub(super) fn read_private_file_bounded(
@@ -763,13 +911,23 @@ pub(super) fn read_regular_file_bounded_by(
     upper_limit: usize,
     byte_limit: &dyn Fn(&[u8]) -> usize,
 ) -> Result<Vec<u8>, SecureFileError> {
-    let (parent, name) = open_parent(path, false)?;
-    read_open_regular_bounded_by(open_regular_at(&parent, &name)?, upper_limit, byte_limit)
+    read_open_regular_bounded_by(open_regular_through_walk(path)?, upper_limit, byte_limit)
+}
+
+/// Opens one regular file for reading: below its parent's descriptor or, when
+/// the host refused to open that as well, through the remainder of the path.
+/// Either way `O_NOFOLLOW` covers the file and its descriptor is checked to
+/// be a regular file.
+fn open_regular_through_walk(path: &Path) -> Result<std::fs::File, SecureFileError> {
+    let (anchor, name) = walk_parent(path, false)?;
+    match anchor {
+        Anchor::Directory(directory) => open_regular_at(&directory, &name),
+        Anchor::Remainder { base, path, .. } => open_regular_at(&base, &path),
+    }
 }
 
 pub(super) fn open_regular_file_for_read(path: &Path) -> Result<std::fs::File, SecureFileError> {
-    let (parent, name) = open_parent(path, false)?;
-    open_regular_at(&parent, &name)
+    open_regular_through_walk(path)
 }
 
 pub(super) fn open_regular_file_for_read_in(
