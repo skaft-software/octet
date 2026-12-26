@@ -117,6 +117,22 @@ impl DelegationManager {
         )
     }
 
+    /// Whether the host admits every requested child tool name: the standard
+    /// child tools, plus any tool the parent publishes whose owner declared it
+    /// delegable to a child. The declaration carries no authority — the child
+    /// inherits this session's sandbox, effect broker and approval policy.
+    pub(super) fn check_child_tool_scope(&self, tools: &[String]) -> Result<(), String> {
+        let delegable = self.template.extensions.child_delegable_tools();
+        if let Some(name) = tools.iter().find(|name| {
+            !EXTENSION_CHILD_TOOLS.contains(&name.as_str()) && !delegable.contains(*name)
+        }) {
+            return Err(format!(
+                "child tool `{name}` is not delegable: a child may hold the standard read, edit, write, and bash tools, or a tool the parent publishes whose owner declares it for child delegation"
+            ));
+        }
+        Ok(())
+    }
+
     pub(super) fn spawn(
         self: &Arc<Self>,
         owner: &AgentIdentity,
@@ -187,6 +203,7 @@ impl DelegationManager {
                 ));
             }
             let allowed = policy.tools.iter().cloned().collect::<BTreeSet<_>>();
+            self.check_child_tool_scope(&policy.tools)?;
             let (_, effective_tools) = self.template.extensions.scoped_tool_snapshot(&allowed)?;
             policy.tools = effective_tools;
             if let Some(parent_turns) = self.template.max_turns {
@@ -1089,8 +1106,12 @@ impl DelegationManager {
                     "effective extension child tool scope changed after spawn admission".into(),
                 ));
             }
-            let scope_note = if policy.tools.iter().all(|tool| tool == "read") {
-                "Only the read tool is installed; mutation, shell, and collaboration tools are unavailable."
+            let scope_note = if self
+                .template
+                .extensions
+                .tool_scope_is_read_only(&policy.tools)
+            {
+                "Only read-only tools are installed; mutation, shell, and collaboration tools are unavailable."
             } else {
                 "The listed standard file and shell tools are installed for this task; collaboration tools are unavailable. Mutating tools remain subject to the inherited approval policy; host policy is authoritative."
             };

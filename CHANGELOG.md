@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Extension tools declare `delegation` (`tool_delegation_v1`) so subagent children can hold them; read-only scopes stay read-only.
+
 ## [0.10.11] - 2026-12-23
 
 ### Added

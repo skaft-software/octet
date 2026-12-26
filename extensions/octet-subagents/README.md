@@ -90,9 +90,11 @@ generation and negotiated features. The packaged skill is opt-in too:
   provider, model and reasoning selection defaults to inherited. There's no
   separate `max_tokens` argument.
 - The default tool grant is **read, edit, write and bash**, not
-  read-only. A requested list must be a non-empty, duplicate-free subset. No
-  browser, network-specific, collaboration or recursive agent tools are
-  admitted.
+  read-only. A requested list must be a non-empty, duplicate-free list of tool
+  names; any other name must be a tool the parent publishes whose owner declared
+  it child-delegable (`tool_delegation_v1`), for example an indexed search tool.
+  The host refuses names it does not admit; collaboration and recursive agent
+  tools are never admitted.
 - Workers inherit the working directory, environment, sandbox, approval policy
   and extension policy. A shared filesystem is **not isolation**, so scope
   changes to owned paths. Task text can't relax host policy.

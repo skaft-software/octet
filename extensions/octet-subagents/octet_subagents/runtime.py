@@ -110,15 +110,16 @@ SPAWN_SCHEMA: Dict[str, Any] = {
         },
         "tools": {
             "type": "array",
-            "items": {"type": "string", "enum": list(CHILD_TOOLS)},
+            "items": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_.-]{0,63}$"},
             "minItems": 1,
-            "maxItems": len(CHILD_TOOLS),
             "uniqueItems": True,
             "default": list(CHILD_TOOLS),
             "description": (
                 "Host-enforced tool whitelist for the child; defaults to the parent's full "
-                "standard scope [read, edit, write, bash]. Pass a subset such as "
-                "[read] to keep a worker read-only."
+                "standard scope [read, edit, write, bash]. Any other name must be a tool the "
+                "parent publishes whose owner declared it child-delegable (for example an "
+                "indexed search tool); the host refuses names it does not admit. Pass a subset "
+                "such as [read] to keep a worker read-only."
             ),
         },
         "timeout_seconds": {

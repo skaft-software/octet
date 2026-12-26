@@ -10,8 +10,10 @@ pub(crate) struct ExtensionAgentSessionPolicy {
     pub(crate) resolved_model: Option<AgentModelSelection>,
     #[serde(default)]
     pub(crate) resolved_reasoning: Option<octet_ai::ReasoningConfig>,
-    /// Child tool scope: a non-empty duplicate-free subset of the standard
-    /// tools `read`, `edit`, `write`, and `bash`.
+    /// Child tool scope: a non-empty duplicate-free list of tool names. The
+    /// host's standard child tools (`read`, `edit`, `write`, `bash`) are always
+    /// admissible; any other name must be a tool the parent publishes whose
+    /// owner declared it delegable to a child.
     pub(crate) tools: Vec<String>,
     /// Child depth relative to the root; extension children are exactly one.
     pub(crate) max_depth: usize,
@@ -88,21 +90,12 @@ impl ExtensionAgentSessionPolicy {
                 return Err("unsupported_model: invalid selection identifier".into());
             }
         }
-        if self.tools.is_empty() || self.tools.len() > EXTENSION_CHILD_TOOLS.len() {
-            return Err(
-                "child tools must be a non-empty subset of the standard child tool names".into(),
-            );
+        if self.tools.is_empty() {
+            return Err("child tools must be a non-empty array".into());
         }
         let tools = self.tools.iter().collect::<BTreeSet<_>>();
-        if tools.len() != self.tools.len()
-            || self
-                .tools
-                .iter()
-                .any(|tool| !EXTENSION_CHILD_TOOLS.contains(&tool.as_str()))
-        {
-            return Err(
-                "child tools must be a duplicate-free subset of read, edit, write, and bash".into(),
-            );
+        if tools.len() != self.tools.len() {
+            return Err("child tools must not contain duplicates".into());
         }
         if self.max_depth != 1 {
             return Err("extension child max_depth must be exactly 1".into());

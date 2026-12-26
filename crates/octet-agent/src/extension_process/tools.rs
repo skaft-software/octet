@@ -411,6 +411,16 @@ impl Tool for ProcessTool {
         .flatten()
     }
 
+    fn delegation(&self) -> crate::tool::ToolDelegation {
+        let protocol = read_std_lock(&self.connection.protocol);
+        if protocol.version != EXTENSION_API_VERSION_0_4
+            || !protocol.supports(EXTENSION_FEATURE_TOOL_DELEGATION_V1)
+        {
+            return crate::tool::ToolDelegation::default();
+        }
+        self.definition.delegation.unwrap_or_default()
+    }
+
     fn output_schema(&self) -> Option<serde_json::Value> {
         self.definition.output_schema.clone()
     }
