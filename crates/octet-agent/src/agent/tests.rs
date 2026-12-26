@@ -2035,6 +2035,7 @@ number of requested output tokens. (parameter=input_tokens, value=100177)";
                 r#"{{"object":"error","message":"{VLLM}","type":"BadRequestError","code":400}}"#
             )),
             retryable: false,
+            quota_denied: false,
         }),
         // Body carried a numeric machine-readable code.
         AiError::Http(octet_ai::HttpError {
@@ -2044,6 +2045,7 @@ number of requested output tokens. (parameter=input_tokens, value=100177)";
             provider_code: Some("400".into()),
             body_snippet: Some(VLLM.into()),
             retryable: false,
+            quota_denied: false,
         }),
         // Canonical provider envelope: code 400, kind BadRequestError.
         AiError::Provider(octet_ai::ProviderError {
@@ -2060,6 +2062,7 @@ number of requested output tokens. (parameter=input_tokens, value=100177)";
             provider_code: Some("413".into()),
             body_snippet: Some(VLLM.into()),
             retryable: false,
+            quota_denied: false,
         }),
     ];
     for (index, error) in shapes.into_iter().enumerate() {
@@ -2150,6 +2153,7 @@ fn provider_retry_diagnostics_include_bounded_operational_details() {
             provider_code: Some("rate_limit_exceeded".into()),
             body_snippet: Some(r#"{"error":{"message":"temporarily rate limited"}}"#.into()),
             retryable: true,
+            quota_denied: false,
         }),
         AiError::Provider(octet_ai::ProviderError {
             code: Some("upstream_error".into()),
@@ -2184,6 +2188,7 @@ fn provider_retry_diagnostics_include_bounded_operational_details() {
         provider_code: Some("invalid_api_key".into()),
         body_snippet: Some(r#"{"error":{"message":"invalid api key: sk-secret"}}"#.into()),
         retryable: false,
+        quota_denied: false,
     });
     let diagnostic = provider_retry_diagnostic(&model, &credential_error);
     assert!(diagnostic.contains("status=401 (authentication failed)"));
@@ -2200,6 +2205,7 @@ fn payload_size_rejections_do_not_trigger_token_compaction() {
             provider_code: code.map(str::to_owned),
             body_snippet: Some("request too large for AI studio".into()),
             retryable: false,
+            quota_denied: false,
         });
         assert!(!looks_like_context_error(&error), "{error:?}");
         assert!(!retryable_before_generation(&error));
@@ -2241,6 +2247,7 @@ fn public_payload_size_failure_explains_media_replay_and_recovery() {
             provider_code: Some("request_too_large".into()),
             body_snippet: body,
             retryable: false,
+            quota_denied: false,
         }));
         let diagnostic = public_error_diagnostic(&error, "openrouter", "gemini-audio");
         assert!(diagnostic.contains("status=413 (request too large)"), "{diagnostic}");
@@ -2276,6 +2283,7 @@ fn provider_context_limit_variants_are_classified_as_overflow() {
         provider_code: Some("request_too_large".into()),
         body_snippet: Some("request exceeds the context window".into()),
         retryable: false,
+        quota_denied: false,
     });
     assert!(looks_like_context_error(&request_too_large));
 
@@ -2286,6 +2294,7 @@ fn provider_context_limit_variants_are_classified_as_overflow() {
         provider_code: Some("image_too_large".into()),
         body_snippet: Some("uploaded image payload exceeds 20 MB".into()),
         retryable: false,
+        quota_denied: false,
     });
     assert!(!looks_like_context_error(&media_too_large));
 }
@@ -2320,6 +2329,7 @@ fn public_provider_failures_include_safe_operational_details() {
                         r#"{"error":{"message":"model does not support this request"}}"#.into(),
                     ),
                     retryable: false,
+                    quota_denied: false,
                 })),
                 "status=400 (bad request) code=invalid_request detail=model does not support this request request_id=req-400",
             ),
@@ -2361,6 +2371,7 @@ fn public_provider_failures_include_safe_operational_details() {
         provider_code: Some("invalid_api_key".into()),
         body_snippet: Some(r#"{"error":{"message":"invalid api key: sk-secret"}}"#.into()),
         retryable: false,
+        quota_denied: false,
     }));
     let diagnostic = public_error_diagnostic(&error, "openrouter", "openrouter/test");
     assert!(diagnostic.contains("status=401 (authentication failed)"));
@@ -2503,6 +2514,76 @@ fn websocket_connection_limit_is_retried_before_generation() {
         })),
         MAX_PROVIDER_RETRIES
     );
+}
+
+#[test]
+fn rate_limit_throttles_earn_a_patient_bounded_budget() {
+    let throttle = || octet_ai::HttpError {
+        status: http::StatusCode::TOO_MANY_REQUESTS,
+        request_id: Some("req-429".into()),
+        retry_after: None,
+        provider_code: None,
+        body_snippet: None,
+        retryable: true,
+        quota_denied: false,
+    };
+    // A windowed throttle clears on the provider's clock, not immediately, so
+    // it may not spend the ordinary sub-second budget before the window opens.
+    assert_eq!(
+        provider_retry_limit(&AiError::Http(throttle())),
+        MAX_RATE_LIMIT_RETRIES
+    );
+    // The wrapper inherits the throttle's patient budget.
+    let wrapped = AiError::StreamFailure {
+        inner: Box::new(AiError::Http(throttle())),
+        progress: octet_ai::StreamProgress {
+            provider_events: 1,
+            decoded_events: 0,
+            content_bytes: 0,
+            buffered_bytes: 0,
+            first_body_seen: true,
+            elapsed_ms: 1,
+            last_event_ms: Some(1),
+        },
+    };
+    assert_eq!(provider_retry_limit(&wrapped), MAX_RATE_LIMIT_RETRIES);
+    // Gaps grow to seconds and cap, so the budget spans a provider window.
+    for (attempt, expected) in [
+        (0, Duration::from_secs(2)),
+        (1, Duration::from_secs(4)),
+        (2, Duration::from_secs(8)),
+        (3, Duration::from_secs(10)),
+        (9, Duration::from_secs(10)),
+    ] {
+        assert_eq!(retry_after(&AiError::Http(throttle()), attempt), expected);
+    }
+    // The provider's own Retry-After keeps precedence over the schedule.
+    let hinted = AiError::Http(octet_ai::HttpError {
+        retry_after: Some(Duration::from_secs(3)),
+        ..throttle()
+    });
+    assert_eq!(retry_after(&hinted, 0), Duration::from_secs(3));
+    // A 429 that reports a lasting quota denial keeps the ordinary budget and
+    // its fast backoff. The HTTP client classifies the wording before it
+    // replaces the provider's message, so only the classification is read.
+    let quota_denied = AiError::Http(octet_ai::HttpError {
+        quota_denied: true,
+        ..throttle()
+    });
+    assert_eq!(provider_retry_limit(&quota_denied), MAX_PROVIDER_RETRIES);
+    assert!(retry_after(&quota_denied, 0) < Duration::from_secs(1));
+    let quota_code = AiError::Http(octet_ai::HttpError {
+        provider_code: Some("insufficient_quota".into()),
+        ..throttle()
+    });
+    assert_eq!(provider_retry_limit(&quota_code), 0);
+    // Ordinary gateway statuses keep the fast budget and sub-second backoff.
+    let gateway = AiError::Http(octet_ai::HttpError {
+        status: http::StatusCode::SERVICE_UNAVAILABLE,
+        ..throttle()
+    });
+    assert_eq!(provider_retry_limit(&gateway), MAX_PROVIDER_RETRIES);
+    assert!(retry_after(&gateway, 0) < Duration::from_secs(1));
 }
 
 #[test]

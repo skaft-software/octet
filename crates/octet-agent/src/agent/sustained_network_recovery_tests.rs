@@ -297,6 +297,7 @@ fn typed_unknown_failed_and_all_5xx_require_qualified_replacement_authority() {
                     provider_code: None,
                     body_snippet: None,
                     retryable: false,
+                    quota_denied: false,
                 }),
                 if qualified { 29 } else { 0 },
             ),

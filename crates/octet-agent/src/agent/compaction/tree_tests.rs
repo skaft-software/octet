@@ -36,6 +36,7 @@ impl octet_ai::HostStreamTransport for Provider {
                 provider_code: None,
                 body_snippet: None,
                 retryable: true,
+                quota_denied: false,
             }));
         }
         if matches!(self.reply, Reply::Failure) {

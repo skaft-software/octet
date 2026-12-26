@@ -404,6 +404,7 @@ fn retry_after_is_not_shortened_even_through_stream_failure_wrapper() {
         provider_code: None,
         body_snippet: None,
         retryable: true,
+        quota_denied: false,
     });
     assert_eq!(retry_after(&error, 0), Duration::from_secs(120));
 }

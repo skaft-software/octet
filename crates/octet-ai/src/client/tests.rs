@@ -407,6 +407,7 @@ fn structured_http_error_sanitization_is_bounded_valid_json() {
             provider_code: None,
             body_snippet: Some(body),
             retryable: false,
+            quota_denied: false,
         }),
     );
     let AiError::Http(http) = error else {
@@ -508,6 +509,7 @@ fn http_diagnostics_classify_but_never_quote_short_or_transformed_echoes() {
                         .to_string(),
                 ),
                 retryable: false,
+                quota_denied: false,
             }),
         );
         let AiError::Http(http) = error else {
@@ -678,7 +680,7 @@ async fn google_files_rejects_an_oversized_clip_before_uploading_earlier_clips()
 fn http_slow_down_with_rate_ramp_preserves_only_retry_evidence() {
     for (kind, retry) in [("slow_down", true), ("insufficient_quota", false)] {
         let error = sanitize_ai_error(&CredentialRedactor::default(), AiError::Http(HttpError {
-            status: http::StatusCode::TOO_MANY_REQUESTS, request_id: None, retry_after: None, provider_code: Some("slow_down".into()), retryable: true,
+            status: http::StatusCode::TOO_MANY_REQUESTS, request_id: None, retry_after: None, provider_code: Some("slow_down".into()), retryable: true, quota_denied: false,
             body_snippet: Some(serde_json::json!({"error":{"type":kind,"message":"Your request rate increased too quickly (private details)"}}).to_string()),
         }));
         let AiError::Http(http) = error else {
@@ -686,5 +688,52 @@ fn http_slow_down_with_rate_ramp_preserves_only_retry_evidence() {
         };
         assert_eq!(http.is_safe_to_retry(), retry);
         assert!(!http.to_string().contains("private details"));
+    }
+}
+
+#[test]
+fn http_quota_worded_denial_keeps_only_its_classification() {
+    for (body, denied) in [
+        // A denial worded in the message, without an error code.
+        (
+            r#"{"error":{"message":"quota exceeded for plan COBALT-PEBBLE-731"}}"#,
+            true,
+        ),
+        // The same denial as a plain-text body, in any letter case.
+        ("Insufficient_Quota: COBALT-PEBBLE-731", true),
+        // A windowed throttle is not a denial, whatever else it says.
+        (
+            r#"{"error":{"message":"temporarily rate limited (COBALT-PEBBLE-731)"}}"#,
+            false,
+        ),
+    ] {
+        let error = sanitize_ai_error(
+            &CredentialRedactor::default(),
+            AiError::Http(HttpError {
+                status: http::StatusCode::TOO_MANY_REQUESTS,
+                request_id: None,
+                retry_after: None,
+                provider_code: None,
+                retryable: true,
+                quota_denied: false,
+                body_snippet: Some(body.to_owned()),
+            }),
+        );
+        let AiError::Http(http) = error else {
+            unreachable!()
+        };
+        // The denial stays on the ordinary retry budget: only its
+        // classification survives, never the provider's wording.
+        assert_eq!(http.quota_denied, denied, "{body}");
+        assert!(http.is_safe_to_retry());
+        assert!(!http.to_string().contains("COBALT-PEBBLE-731"));
+        assert!(!format!("{http:?}").contains("COBALT-PEBBLE-731"));
+        // A second pass cannot discard the classification with the message.
+        let AiError::Http(again) =
+            sanitize_ai_error(&CredentialRedactor::default(), AiError::Http(http))
+        else {
+            unreachable!()
+        };
+        assert_eq!(again.quota_denied, denied, "{body}");
     }
 }

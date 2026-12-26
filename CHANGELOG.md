@@ -37,6 +37,7 @@
 ### Fixed
 
 - Keep extension status and widgets out of `-p` and JSON output, as Pi does, so stderr shows only warnings and errors.
+- Recover from temporary 429 rate limits with ten patient capped retries over about 84 seconds instead of failing the turn after three quick attempts.
 
 ## [0.10.9] - 2026-12-11
 
