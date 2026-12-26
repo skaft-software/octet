@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Forward the host's proxy and CA environment variables to extension and subprocess children, so a network-capable extension reaches the network behind a proxy.
+
 ## [0.10.11] - 2026-12-23
 
 ### Added

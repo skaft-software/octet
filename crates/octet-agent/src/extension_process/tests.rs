@@ -4003,6 +4003,70 @@ fn brokered_environment_is_explicit_narrow_and_not_in_default_subprocesses() {
 }
 
 #[test]
+fn proxy_and_ca_environment_is_ambient_for_extension_children() {
+    // The sandboxed host reaches the network through a proxy, so its children
+    // must receive the proxy/CA locations like PATH and HOME; an extension
+    // that loses them gets ECONNREFUSED unless a manifest hardcodes per-machine
+    // values. The same names octet-ai's ProxyEnvironment honours, both cases.
+    for pair in [
+        ["http_proxy", "HTTP_PROXY"],
+        ["https_proxy", "HTTPS_PROXY"],
+        ["all_proxy", "ALL_PROXY"],
+        ["no_proxy", "NO_PROXY"],
+    ] {
+        for name in pair {
+            assert!(
+                PROXY_ENVIRONMENT_NAMES.contains(&name),
+                "{name} must be forwarded to extension children"
+            );
+        }
+    }
+    for name in ["SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS"] {
+        assert!(
+            PROXY_ENVIRONMENT_NAMES.contains(&name),
+            "{name} must be forwarded to extension children"
+        );
+    }
+    let ambient = sanitized_subprocess_environment_from(|name| match name {
+        "HTTPS_PROXY" => Some("http://127.0.0.1:8080".into()),
+        "NO_PROXY" => Some("localhost,127.0.0.1".into()),
+        "NODE_EXTRA_CA_CERTS" => Some("/private/tmp/proxy-ca.pem".into()),
+        "OPENAI_API_KEY" => Some("must-not-pass".into()),
+        "AWS_SECRET_ACCESS_KEY" => Some("must-not-pass".into()),
+        "HTTPS_PROXY_EXTRA" => Some("must-not-pass".into()),
+        _ => None,
+    });
+    assert_eq!(
+        ambient.get(std::ffi::OsStr::new("HTTPS_PROXY")),
+        Some(&"http://127.0.0.1:8080".into())
+    );
+    assert_eq!(
+        ambient.get(std::ffi::OsStr::new("NO_PROXY")),
+        Some(&"localhost,127.0.0.1".into())
+    );
+    assert_eq!(
+        ambient.get(std::ffi::OsStr::new("NODE_EXTRA_CA_CERTS")),
+        Some(&"/private/tmp/proxy-ca.pem".into())
+    );
+    // Provider credentials, other tokens and look-alike names stay out.
+    for name in [
+        "OPENAI_API_KEY",
+        "AWS_SECRET_ACCESS_KEY",
+        "HTTPS_PROXY_EXTRA",
+    ] {
+        assert!(
+            !ambient.contains_key(std::ffi::OsStr::new(name)),
+            "{name} leaked"
+        );
+    }
+    // Proxy names stay ambient only; a manifest cannot opt into them as
+    // brokered names, and they never widen the brokered list.
+    for name in PROXY_ENVIRONMENT_NAMES {
+        assert!(!BROKERED_EXTENSION_ENVIRONMENT.contains(name));
+    }
+}
+
+#[test]
 fn bounded_manifest_load_rejects_oversized_files() {
     let temp = TempDir::new().expect("tempdir");
     let path = temp.path().join(EXTENSION_MANIFEST_FILENAME);
