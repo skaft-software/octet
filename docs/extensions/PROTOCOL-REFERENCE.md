@@ -2888,3 +2888,4 @@ Every extension child receives:
 | `OCTET_WORKSPACE` | Active workspace root |
 | `OCTET_EXTENSION_SCRATCH` | Host-owned scratch directory for the active process generation |
 | `SSH_AUTH_SOCK` | Forwarded only for an API `0.2` manifest that explicitly declares it in `[capabilities].environment` and only when present in the host |
+| `http_proxy`, `HTTP_PROXY`, `https_proxy`, `HTTPS_PROXY`, `all_proxy`, `ALL_PROXY`, `no_proxy`, `NO_PROXY`, `SSL_CERT_FILE`, `SSL_CERT_DIR`, `NODE_EXTRA_CA_CERTS` | Ambient host proxy/CA configuration, forwarded like `PATH` and `HOME` when present in the host; not credentials and not a brokered manifest name |
