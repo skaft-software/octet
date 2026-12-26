@@ -166,6 +166,38 @@ class ProtocolTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"DISPLAY": ":7"}):
             self.assertEqual(override_client._server_environment()["DISPLAY"], ":1")
 
+    def test_proxy_environment_reaches_server_children(self):
+        config = server_config("stable")
+        client = self.make_client(config, limits())
+        proxy = "http://nono:token@127.0.0.1:53389"
+        with mock.patch.dict(
+            os.environ,
+            {
+                "HTTPS_PROXY": proxy,
+                "HTTP_PROXY": proxy,
+                "NO_PROXY": "localhost,127.0.0.1",
+                "SSL_CERT_FILE": "/tmp/intercept-ca.pem",
+                "GITHUB_PERSONAL_ACCESS_TOKEN": "pat-must-not-cross",
+                "OPENAI_API_KEY": "key-must-not-cross",
+            },
+        ):
+            environment = client._server_environment()
+        self.assertEqual(environment["HTTPS_PROXY"], proxy)
+        self.assertEqual(environment["HTTP_PROXY"], proxy)
+        self.assertEqual(environment["NO_PROXY"], "localhost,127.0.0.1")
+        self.assertEqual(environment["SSL_CERT_FILE"], "/tmp/intercept-ca.pem")
+        # Forwarding the host's network configuration never widens to secrets.
+        self.assertNotIn("GITHUB_PERSONAL_ACCESS_TOKEN", environment)
+        self.assertNotIn("OPENAI_API_KEY", environment)
+
+        # An explicit per-server value still wins over the forwarded host one.
+        explicit = server_config("stable", environment={"HTTPS_PROXY": "http://127.0.0.1:9"})
+        explicit_client = self.make_client(explicit, limits())
+        with mock.patch.dict(os.environ, {"HTTPS_PROXY": proxy}):
+            self.assertEqual(
+                explicit_client._server_environment()["HTTPS_PROXY"], "http://127.0.0.1:9"
+            )
+
     def test_blocked_server_stdin_times_out_without_blocking_the_host_thread(self):
         client = self.make_client(
             server_config("blocked", request_timeout_ms=100),
