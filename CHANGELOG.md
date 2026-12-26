@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Run an extension's `before_provider_request` hook on long sessions by giving an extension that declares it a 32 MiB frame.
+
 ## [0.10.11] - 2026-12-23
 
 ### Added

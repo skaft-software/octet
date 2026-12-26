@@ -6,6 +6,29 @@ use super::*;
 #[path = "lifecycle_exit_tests.rs"]
 mod lifecycle_exit_tests;
 
+/// Extensions that declare a provider request hook receive the whole encoded provider body; long
+/// sessions legitimately exceed the ordinary 1 MiB extension frame, and an oversized hook request is
+/// skipped before the extension runs. Give those extensions room for a full provider request.
+const PROVIDER_HOOK_MESSAGE_BYTES: usize = 32 * 1024 * 1024;
+
+/// Frame limit the manifest's hooks need.
+///
+/// Boot, deferred attach and post-setup Python activation all project the same
+/// limit, so a late activation receives exactly the frame it would have had at
+/// startup; every other extension keeps the bounded default.
+fn extension_message_bytes(descriptor: &DiscoveredExtension) -> usize {
+    if descriptor
+        .manifest
+        .contributes
+        .hooks
+        .contains(&ExtensionHook::BeforeProviderRequest)
+    {
+        PROVIDER_HOOK_MESSAGE_BYTES
+    } else {
+        octet_agent::extension_process::DEFAULT_EXTENSION_MESSAGE_BYTES
+    }
+}
+
 impl ExecutableExtensions {
     /// Discovers and starts extensions with a fresh ordinary-host runtime manager.
     ///
@@ -1052,6 +1075,7 @@ impl ExecutableExtensions {
         // Mirrors the eager interactive startup closure: the selected extension
         // is reactivated with the same host-owned services it would have had at
         // startup, using the already configured private runtime location.
+        runtime.max_message_bytes = extension_message_bytes(&entry.descriptor);
         runtime.python_runtime = Some(python_runtime);
         runtime.host_state = self
             .host_state
@@ -1912,6 +1936,9 @@ impl ExtensionActivationPlan {
         runtime.python_runtime = self.python_runtime.clone();
         runtime.resource_paths = self.resource_paths;
         runtime.provider_pipeline = true;
+        // A provider request hook sees the whole encoded provider body; an
+        // oversized request is skipped before the extension runs.
+        runtime.max_message_bytes = extension_message_bytes(descriptor);
         runtime.host_state = self.host_state.clone();
         runtime.pi_settings = super::pi_mirror::settings_binding(
             descriptor,
@@ -2427,6 +2454,60 @@ mod agent_session_grant_tests {
             provider_registry: None,
             withheld_tools: BTreeMap::new(),
         }
+    }
+
+    fn hook_descriptor(name: &str, hooks: &[&str]) -> DiscoveredExtension {
+        let manifest = octet_agent::ExtensionManifest::parse(&format!(
+            "name = {name:?}\nversion = \"0.1.0\"\napi_version = \"0.4\"\n\n[entrypoint]\ncommand = \"node\"\n\n[contributes]\nhooks = {hooks:?}\n"
+        ))
+        .unwrap();
+        DiscoveredExtension {
+            manifest,
+            manifest_path: PathBuf::from(format!("/{name}/extension.toml")),
+            source: ExtensionSource::Explicit,
+            activation: octet_agent::extension_process::ExtensionActivation {
+                enabled: true,
+                trust: ExtensionTrust::Trusted,
+            },
+        }
+    }
+
+    /// A provider request hook sees the encoded request body, which outgrows the
+    /// ordinary 1 MiB extension frame on long sessions; only such extensions are
+    /// lifted, everything else keeps the bounded default.
+    #[test]
+    fn provider_request_hook_extension_gets_a_larger_frame() {
+        let plan = plan();
+        let hooked = plan.runtime_for(&hook_descriptor(
+            "octet-extension",
+            &["before_provider_request"],
+        ));
+        assert_eq!(hooked.max_message_bytes, PROVIDER_HOOK_MESSAGE_BYTES);
+        assert!(hooked.max_message_bytes > 16 * 1024 * 1024);
+        let ordinary = plan.runtime_for(&hook_descriptor("ordinary", &[]));
+        assert_eq!(
+            ordinary.max_message_bytes,
+            octet_agent::extension_process::DEFAULT_EXTENSION_MESSAGE_BYTES
+        );
+        assert_eq!(ordinary.max_message_bytes, 1024 * 1024);
+    }
+
+    /// Post-setup Python activation applies the same frame limit boot does, so
+    /// an extension that failed on its missing Python runtime and was later
+    /// activated through `/extensions setup` still receives its provider hook.
+    #[test]
+    fn python_activation_applies_the_provider_hook_frame_limit() {
+        assert_eq!(
+            extension_message_bytes(&hook_descriptor(
+                "octet-extension",
+                &["before_provider_request"]
+            )),
+            PROVIDER_HOOK_MESSAGE_BYTES
+        );
+        assert_eq!(
+            extension_message_bytes(&hook_descriptor("ordinary", &[])),
+            octet_agent::extension_process::DEFAULT_EXTENSION_MESSAGE_BYTES
+        );
     }
 
     /// Pi `createAgentSession` needs the same native child-session authority the
