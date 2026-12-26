@@ -6,6 +6,36 @@ use super::*;
 #[path = "lifecycle_exit_tests.rs"]
 mod lifecycle_exit_tests;
 
+/// Extensions that declare a session-operation hook (`model_turn_start`/`model_turn_end` and the
+/// compaction/tree callbacks) receive the owner-fenced session snapshot with every hook request.
+/// Long sessions exceed the ordinary 1 MiB extension frame and the snapshot is refused rather than
+/// truncated, so the hook fails before the extension sees it. Give those extensions room for a full
+/// snapshot; other extensions keep the bounded default.
+const SESSION_HOOK_MESSAGE_BYTES: usize = 32 * 1024 * 1024;
+
+/// Frame limit the manifest's hooks need.
+///
+/// Boot, deferred attach and post-setup Python activation all project the same
+/// limit, so a late activation receives exactly the frame it would have had at
+/// startup; every other extension keeps the bounded default.
+fn extension_message_bytes(descriptor: &DiscoveredExtension) -> usize {
+    if descriptor.manifest.contributes.hooks.iter().any(|hook| {
+        matches!(
+            hook,
+            ExtensionHook::ModelTurnStart
+                | ExtensionHook::ModelTurnEnd
+                | ExtensionHook::SessionBeforeCompact
+                | ExtensionHook::SessionCompact
+                | ExtensionHook::SessionBeforeTree
+                | ExtensionHook::SessionTree
+        )
+    }) {
+        SESSION_HOOK_MESSAGE_BYTES
+    } else {
+        octet_agent::extension_process::DEFAULT_EXTENSION_MESSAGE_BYTES
+    }
+}
+
 impl ExecutableExtensions {
     /// Discovers and starts extensions with a fresh ordinary-host runtime manager.
     ///
@@ -1052,6 +1082,7 @@ impl ExecutableExtensions {
         // Mirrors the eager interactive startup closure: the selected extension
         // is reactivated with the same host-owned services it would have had at
         // startup, using the already configured private runtime location.
+        runtime.max_message_bytes = extension_message_bytes(&entry.descriptor);
         runtime.python_runtime = Some(python_runtime);
         runtime.host_state = self
             .host_state
@@ -1912,6 +1943,9 @@ impl ExtensionActivationPlan {
         runtime.python_runtime = self.python_runtime.clone();
         runtime.resource_paths = self.resource_paths;
         runtime.provider_pipeline = true;
+        // The awaited session-operation hooks carry the whole session snapshot;
+        // an oversized one refuses the callback instead of truncating it.
+        runtime.max_message_bytes = extension_message_bytes(descriptor);
         runtime.host_state = self.host_state.clone();
         runtime.pi_settings = super::pi_mirror::settings_binding(
             descriptor,
@@ -2412,6 +2446,22 @@ mod agent_session_grant_tests {
         }
     }
 
+    fn hook_descriptor(name: &str, hooks: &[&str]) -> DiscoveredExtension {
+        let manifest = octet_agent::ExtensionManifest::parse(&format!(
+            "name = {name:?}\nversion = \"0.1.0\"\napi_version = \"0.4\"\n\n[entrypoint]\ncommand = \"node\"\n\n[contributes]\nhooks = {hooks:?}\n"
+        ))
+        .unwrap();
+        DiscoveredExtension {
+            manifest,
+            manifest_path: PathBuf::from(format!("/{name}/extension.toml")),
+            source: ExtensionSource::Explicit,
+            activation: octet_agent::extension_process::ExtensionActivation {
+                enabled: true,
+                trust: ExtensionTrust::Trusted,
+            },
+        }
+    }
+
     fn plan() -> ExtensionActivationPlan {
         ExtensionActivationPlan {
             workspace: PathBuf::from("/workspace"),
@@ -2446,6 +2496,38 @@ mod agent_session_grant_tests {
                 "{name} must not receive agent_sessions"
             );
         }
+    }
+
+    /// An awaited session-operation hook carries the whole session snapshot with
+    /// every request; on a long session that snapshot exceeds the ordinary 1 MiB
+    /// frame and is refused instead of truncated, so only those extensions are
+    /// lifted to a frame that fits it.
+    #[test]
+    fn session_operation_hook_extension_gets_a_larger_frame() {
+        let plan = plan();
+        let hooked = plan.runtime_for(&hook_descriptor("session-reviewer", &["model_turn_end"]));
+        assert_eq!(hooked.max_message_bytes, SESSION_HOOK_MESSAGE_BYTES);
+        assert!(hooked.max_message_bytes > 16 * 1024 * 1024);
+        let other = plan.runtime_for(&hook_descriptor("ordinary-hook", &["after_tool_call"]));
+        assert_eq!(
+            other.max_message_bytes,
+            octet_agent::extension_process::DEFAULT_EXTENSION_MESSAGE_BYTES
+        );
+        assert_eq!(other.max_message_bytes, 1024 * 1024);
+    }
+
+    /// A hook-declaring extension activated through `/extensions setup` (after a
+    /// failed start, or reactivated later) still gets its session snapshot.
+    #[test]
+    fn python_activation_applies_the_hook_frame_limit() {
+        assert_eq!(
+            extension_message_bytes(&hook_descriptor("session-reviewer", &["model_turn_end"])),
+            SESSION_HOOK_MESSAGE_BYTES
+        );
+        assert_eq!(
+            extension_message_bytes(&hook_descriptor("ordinary-hook", &["after_tool_call"])),
+            octet_agent::extension_process::DEFAULT_EXTENSION_MESSAGE_BYTES
+        );
     }
 }
 
