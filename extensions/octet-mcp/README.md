@@ -136,10 +136,13 @@ automatically after an ambiguous failure, and cancelling doesn't promise a
 rollback.
 
 Server descriptions, schemas, logs and results are untrusted data. The server
-gets a small non-secret environment allowlist, the reviewed session names it
-explicitly requests through `inheritEnv`, and your explicit `env` values, not
-ambient provider tokens or dotenv files. Keep secrets out of labels and
-arguments.
+gets a small non-secret environment allowlist, the host's proxy and CA locations
+(`http_proxy`, `https_proxy`, `all_proxy`, `no_proxy`, `SSL_CERT_FILE`,
+`SSL_CERT_DIR`, `NODE_EXTRA_CA_CERTS` and their uppercase spellings, forwarded
+exactly as the host forwards them to its own extension and bash children), the
+reviewed session names it explicitly requests through `inheritEnv`, and your
+explicit `env` values — never ambient provider tokens or dotenv files. Keep
+secrets out of labels and arguments.
 
 **Remote Streamable HTTP is blocked by default, and unsafe for production,
 privileged networks or sensitive credentials.** Its process-owner-only

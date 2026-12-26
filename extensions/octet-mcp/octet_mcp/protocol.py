@@ -117,6 +117,24 @@ CLIENT_NAME = "octet-mcp"
 CLIENT_VERSION = "0.8.0"
 MAX_CURSOR_BYTES = 1024
 MAX_TOMBSTONES = 256
+# Proxy and CA locations the host already forwards to this bridge (octet-agent
+# `sanitized_subprocess_environment`, mirroring octet-ai `ProxyEnvironment`).
+# They are host network configuration, not credentials: behind a proxy a stdio
+# server child that loses them cannot reach any endpoint, exactly like a bash
+# or extension child that lost them.
+PROXY_ENVIRONMENT_NAMES = (
+    "http_proxy",
+    "HTTP_PROXY",
+    "https_proxy",
+    "HTTPS_PROXY",
+    "all_proxy",
+    "ALL_PROXY",
+    "no_proxy",
+    "NO_PROXY",
+    "SSL_CERT_FILE",
+    "SSL_CERT_DIR",
+    "NODE_EXTRA_CA_CERTS",
+)
 
 
 class McpError(RuntimeError):
@@ -976,7 +994,19 @@ class McpStdioClient:
         self._tombstones.append(request_id)
 
     def _server_environment(self) -> dict[str, str]:
-        allowed = ("PATH", "LANG", "LC_ALL", "LC_CTYPE", "TMPDIR", "TMP", "TEMP")
+        # Ambient names plus the host's proxy and CA locations, which the host
+        # itself forwards to extension and bash children. An explicit per-server
+        # `env` value still wins over a forwarded one.
+        allowed = (
+            "PATH",
+            "LANG",
+            "LC_ALL",
+            "LC_CTYPE",
+            "TMPDIR",
+            "TMP",
+            "TEMP",
+            *PROXY_ENVIRONMENT_NAMES,
+        )
         environment = {
             name: value for name in allowed if (value := os.environ.get(name)) is not None
         }

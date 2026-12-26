@@ -16,6 +16,16 @@
   start or stop. Project-file servers stay read-only. The web UI gains the same
   `add`, `edit`, `enable`, `disable`, and `remove` actions on `/mcp`.
 
+### Fixed
+
+- Forward the host's proxy and CA environment (`http_proxy`/`HTTP_PROXY`,
+  `https_proxy`/`HTTPS_PROXY`, `all_proxy`/`ALL_PROXY`, `no_proxy`/`NO_PROXY`,
+  `SSL_CERT_FILE`, `SSL_CERT_DIR`, `NODE_EXTRA_CA_CERTS`) to stdio server
+  children, exactly as the host already forwards them to its extension and bash
+  children. Behind a proxy, a network-capable MCP server previously failed every
+  request with `connect: operation not permitted`: the bridge kept only
+  `PATH`/`LANG`/`LC_*`/`TMP*` from its own environment.
+
 ### Changed
 
 - Gate Streamable HTTP MCP behind the conspicuous, one-shot

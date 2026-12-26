@@ -325,6 +325,18 @@ descriptor names it. Declaring a name in the manifest does not by itself grant
 it to any server, and a server descriptor cannot widen the manifest. Changing
 either list is a reviewed source change.
 
+Separate from `inheritEnv`, and requiring no descriptor key, the bridge forwards
+the host's own network configuration to every stdio server child: `http_proxy`,
+`HTTP_PROXY`, `https_proxy`, `HTTPS_PROXY`, `all_proxy`, `ALL_PROXY`, `no_proxy`,
+`NO_PROXY`, `SSL_CERT_FILE`, `SSL_CERT_DIR` and `NODE_EXTRA_CA_CERTS`. The host
+already forwards exactly this set to its extension and bash children
+(`sanitized_subprocess_environment`) because it is network configuration rather
+than a credential: behind a proxy (a sandboxed host profile, a corporate
+network) a child that loses these variables cannot reach any endpoint, and a
+stdio MCP server is no different. Names unset on the bridge process are skipped,
+and an explicit per-server `env` value still wins. Provider tokens and dotenv
+files are never forwarded this way.
+
 `confirmUnknownTools` (default `false`) makes the bridge ask the user through the
 host's confirmation service before dispatching any tool the server does not
 annotate with an exact `readOnlyHint: true`. It applies after host policy has
