@@ -2,11 +2,7 @@
 
 ## [Unreleased]
 
-### Fixed
-
-- Keep other turns and subagents running when a cancelled extension-provider turn sends late output, instead of closing the shared connection.
-
-## [0.10.11] - 2026-12-23
+## [0.10.11] - 2026-12-27
 
 ### Added
 
@@ -19,6 +15,7 @@
 
 ### Fixed
 
+- Keep other turns and subagents running when a cancelled extension-provider turn sends late output, instead of closing the shared connection.
 - Stop the Pi adapter promptly on Windows when octet quits or reloads, instead of killing it after a two-second wait.
 - Accept backslashes in Pi settings paths on Windows, instead of skipping every path listed under the same setting.
 - Load a trusted project's `.pi` settings, extensions and other resources through the Pi adapter on Windows.
