@@ -124,6 +124,18 @@ impl CustomProviderApi {
     }
 }
 
+/// A gateway whose own metadata route octet knows how to read.
+///
+/// Setup records this so later refreshes keep reading that route. Without it,
+/// a gateway whose `GET /models` publishes bare ids would lose every limit the
+/// first setup discovered, and its models would drop out of the catalog.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CustomProviderKind {
+    /// A LiteLLM proxy, which reports limits and prices at `model/info`.
+    #[serde(rename = "litellm")]
+    LiteLlm,
+}
+
 /// One named provider in the custom endpoint registry.
 #[derive(Clone, Serialize, Deserialize)]
 pub struct CustomProvider {
@@ -136,6 +148,10 @@ pub struct CustomProvider {
     /// Wire protocol spoken at `base_url`; Chat Completions when omitted.
     #[serde(default, skip_serializing_if = "CustomProviderApi::is_default")]
     pub api: CustomProviderApi,
+    /// Gateway whose own metadata route discovery should read, when octet
+    /// knows one. Omitted for a plain OpenAI-compatible endpoint.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<CustomProviderKind>,
     /// Optional authentication strategy. When omitted, the compatibility
     /// `api_key` field is used if present.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -165,6 +181,7 @@ impl CustomProvider {
             label: String::new(),
             credential,
             api: CustomProviderApi::default(),
+            kind: None,
             auth: None,
             api_key_env: None,
             cache: None,
@@ -181,6 +198,7 @@ impl fmt::Debug for CustomProvider {
             .field("label", &self.label)
             .field("credential", &self.credential)
             .field("api", &self.api)
+            .field("kind", &self.kind)
             .field("auth", &self.auth)
             .field("api_key_env", &self.api_key_env)
             .field("cache", &self.cache)
@@ -285,6 +303,11 @@ pub struct CustomModel {
     /// trusted pricing.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pricing: Option<CustomPricing>,
+    /// Whether `pricing` came from the endpoint rather than from the user.
+    /// A discovered price is refreshed by the next discovery; one the user
+    /// wrote here is never overwritten.
+    #[serde(skip_serializing_if = "is_false")]
+    pub pricing_asserted: bool,
     /// Explicit user-configured request defaults. Header values remain private
     /// credential data; inventory caches and public model views must omit them.
     pub preset: octet_ai::ModelPreset,
@@ -355,6 +378,8 @@ struct CustomModelWire {
     reasoning_uses_system_message: bool,
     #[serde(default)]
     pricing: Option<CustomPricing>,
+    #[serde(default)]
+    pricing_asserted: bool,
     #[serde(default, deserialize_with = "deserialize_model_preset")]
     preset: octet_ai::ModelPreset,
     #[serde(default)]
@@ -402,6 +427,7 @@ impl<'de> Deserialize<'de> for CustomModel {
             reasoning_default: wire.reasoning_default,
             reasoning_uses_system_message: wire.reasoning_uses_system_message,
             pricing: wire.pricing,
+            pricing_asserted: wire.pricing_asserted,
             preset: wire.preset,
             native_metadata: wire.native_metadata,
         })
@@ -545,6 +571,7 @@ impl Default for CustomModel {
             reasoning_default: String::new(),
             reasoning_uses_system_message: false,
             pricing: None,
+            pricing_asserted: false,
             preset: Default::default(),
             native_metadata: None,
         }
@@ -984,6 +1011,8 @@ fn parse_registry(bytes: &[u8], path: &Path) -> Result<CustomRegistry> {
             LEGACY_PROVIDER_ID,
             CustomProvider {
                 api: Default::default(),
+                // The legacy single-endpoint shape has no gateway marker.
+                kind: None,
                 label: String::new(),
                 credential,
                 auth: None,
@@ -1272,6 +1301,7 @@ mod tests {
     fn provider_at(label: &str, base_url: &str) -> CustomProvider {
         CustomProvider {
             api: Default::default(),
+            kind: None,
             label: label.into(),
             credential: CustomCredential {
                 base_url: base_url.into(),
@@ -1403,6 +1433,7 @@ mod tests {
         let provider =
             |label: &str, base_url: &str, auth: Option<CustomAuthConfig>| CustomProvider {
                 api: Default::default(),
+                kind: None,
                 label: label.into(),
                 credential: CustomCredential {
                     base_url: base_url.into(),

@@ -462,7 +462,7 @@ const MAX_DISCOVERY_BODY_BYTES: usize = 8 * 1024 * 1024;
 // effective limit on the next start. Version 12 adds provenance-scoped native
 // metadata, including separate maximum and loaded-instance context values.
 // Version 13 preserves explicit audio assertions through normalized inventories.
-const CUSTOM_MODEL_CACHE_VERSION: u8 = 13;
+const CUSTOM_MODEL_CACHE_VERSION: u8 = 14;
 /// Provider inventory caches share the private-metadata write ceiling.
 const PROVIDER_INVENTORY_CACHE_WRITE_LIMIT: usize = 256 * 1024 * 1024;
 const PROVIDER_INVENTORY_CACHE_VERSION: u8 = 1;
@@ -4314,6 +4314,7 @@ fn schedule_custom_model_cache_refresh_for(
     store: crate::auth::custom::CredentialStore,
     provider_id: String,
     cred: crate::auth::custom::CustomCredential,
+    kind: Option<crate::auth::custom::CustomProviderKind>,
     credential_fingerprint: String,
     refresh_interval: Duration,
 ) {
@@ -4337,7 +4338,7 @@ fn schedule_custom_model_cache_refresh_for(
             let discovered = apply_configured_custom_model_overrides(
                 apply_known_custom_model_defaults(
                     &cred,
-                    discover_models_blocking(&cred, &provider_id, false),
+                    discover_models_blocking(&cred, &provider_id, kind, false),
                 ),
                 &configured,
                 auto_discover,
@@ -4500,6 +4501,12 @@ where
                 }
                 if effective.preset.audio_input.is_none() {
                     effective.preset.audio_input = model.preset.audio_input;
+                }
+                // A price the endpoint reported is refreshed by this discovery;
+                // one written in the registry by hand is the user's and stands.
+                if configured_model.pricing.is_none() || configured_model.pricing_asserted {
+                    effective.pricing = model.pricing;
+                    effective.pricing_asserted = model.pricing_asserted;
                 }
                 effective.max_output_tokens = if model.max_output_tokens_asserted {
                     model
@@ -4818,6 +4825,7 @@ fn apple_foundation_model_defaults(api_name: &str) -> Option<crate::auth::custom
         reasoning_default,
         reasoning_uses_system_message: true,
         pricing: None,
+        pricing_asserted: false,
         preset: Default::default(),
         native_metadata: None,
     })
@@ -4974,6 +4982,7 @@ fn apple_foundation_models_server_is_running_blocking() -> bool {
 fn default_apple_foundation_models_provider() -> crate::auth::custom::CustomProvider {
     crate::auth::custom::CustomProvider {
         api: Default::default(),
+        kind: None,
         label: APPLE_FM_LABEL.to_owned(),
         credential: crate::auth::custom::CustomCredential {
             base_url: APPLE_FM_BASE_URL.to_owned(),
@@ -5243,6 +5252,7 @@ fn register_custom_openai_provider(
                     store.clone(),
                     provider_id.to_owned(),
                     cred.clone(),
+                    provider.kind,
                     custom_credential_fingerprint.clone(),
                     PROVIDER_INVENTORY_REFRESH_INTERVAL,
                 );
@@ -5258,7 +5268,7 @@ fn register_custom_openai_provider(
                 &cred,
                 &cache_fingerprint,
                 false,
-                |cred| discover_models(cred, provider_id),
+                |cred| discover_models(cred, provider_id, provider.kind),
             );
             if !discovered.is_empty() {
                 discovered
@@ -5272,6 +5282,7 @@ fn register_custom_openai_provider(
                     store.clone(),
                     provider_id.to_owned(),
                     cred.clone(),
+                    provider.kind,
                     custom_credential_fingerprint.clone(),
                     NEGATIVE_INVENTORY_REFRESH_INTERVAL,
                 );
@@ -5285,7 +5296,7 @@ fn register_custom_openai_provider(
                 &cred,
                 &cache_fingerprint,
                 true,
-                |cred| discover_models(cred, provider_id),
+                |cred| discover_models(cred, provider_id, provider.kind),
             );
             if discovered.is_empty() {
                 configured
@@ -5379,16 +5390,23 @@ fn register_custom_openai_provider(
 
 const MAX_NATIVE_METADATA_MODELS: usize = 512;
 
-fn fetch_lm_studio_native_inventory(
+/// Read one gateway-specific metadata document with the discovery client's
+/// credential, headers, no-redirect policy and body bound. `what` names it in
+/// warnings. With `denial_is_expected`, a 401, 403 or 404 is a documented
+/// fallback to the plain inventory rather than something to warn about: a key
+/// that may call the models it lists often may not read the admin route.
+fn fetch_provider_metadata_json(
     client: &reqwest::blocking::Client,
-    endpoint: &url::Url,
+    url: Option<url::Url>,
+    what: &str,
+    denial_is_expected: bool,
     credential: &crate::auth::custom::CustomCredential,
     report_errors: bool,
     diagnostics: &mut crate::output::DiagnosticCheck,
 ) -> Option<serde_json::Value> {
-    let Some(url) = lm_studio_native_models_url(endpoint) else {
+    let Some(url) = url else {
         if report_errors {
-            diagnostics.problem("warning: native model metadata URL could not be resolved");
+            diagnostics.problem(format!("warning: {what} URL could not be resolved"));
         }
         return None;
     };
@@ -5401,26 +5419,27 @@ fn fetch_lm_studio_native_inventory(
     }
     let response = match request.send() {
         Ok(response) if response.status().is_success() => response,
-        Ok(_) => {
-            if report_errors {
-                diagnostics.problem(
-                    "warning: native model metadata endpoint returned an unsuccessful status",
-                );
+        Ok(response) => {
+            let denied = matches!(response.status().as_u16(), 401 | 403 | 404);
+            if report_errors && !(denial_is_expected && denied) {
+                diagnostics.problem(format!(
+                    "warning: {what} endpoint returned an unsuccessful status"
+                ));
             }
             return None;
         }
         Err(_) => {
             if report_errors {
-                diagnostics.problem("warning: native model metadata endpoint could not be reached");
+                diagnostics.problem(format!("warning: {what} endpoint could not be reached"));
             }
             return None;
         }
     };
-    match bounded_discovery_json(response, "native model metadata") {
+    match bounded_discovery_json(response, what) {
         Ok(body) => Some(body),
         Err(_) => {
             if report_errors {
-                diagnostics.problem("warning: native model metadata body was invalid or oversized");
+                diagnostics.problem(format!("warning: {what} body was invalid or oversized"));
             }
             None
         }
@@ -5570,16 +5589,20 @@ pub(crate) fn litellm_model_info_url(endpoint: &url::Url) -> Option<url::Url> {
 ///   could pick that one. A deployment that reports no mode stays in.
 /// - Limits and rates far beyond anything real are proxy nonsense rather than
 ///   facts, and are ignored instead of saturating.
+///
+/// Returns whether an inventory was read. `false` means the route said nothing
+/// (unreachable, denied, malformed or oversized) and `models` is untouched,
+/// which is not the same as a route that answered without a value.
 pub(crate) fn apply_litellm_model_info(
     models: &mut Vec<crate::auth::custom::CustomModel>,
     model_info: Option<&serde_json::Value>,
-) {
+) -> bool {
     let Some(rows) = model_info
         .and_then(|body| body.get("data"))
         .and_then(serde_json::Value::as_array)
         .filter(|rows| rows.len() <= MAX_LITELLM_MODEL_INFO_ROWS)
     else {
-        return;
+        return false;
     };
     let mut deployments: std::collections::HashMap<&str, Vec<&serde_json::Value>> =
         std::collections::HashMap::new();
@@ -5637,9 +5660,50 @@ pub(crate) fn apply_litellm_model_info(
         model.max_output_tokens = model.max_output_tokens.min(model.context_window);
         if model.pricing.is_none() {
             model.pricing = litellm_group_pricing(group);
+            model.pricing_asserted = model.pricing.is_some();
         }
         true
     });
+    true
+}
+
+/// A `model/info` that could not be read says nothing about the models, so the
+/// limits and prices an earlier read discovered stand. Treating the failure as
+/// "the proxy reports nothing" would drop every model whose context only that
+/// route reports, and would turn a paid model into a free one.
+// shortcut: restores what setup saved, not a later refresh's cached values; read the inventory cache here if that staleness ever matters.
+fn keep_saved_litellm_metadata(
+    models: &mut [crate::auth::custom::CustomModel],
+    saved: &[crate::auth::custom::CustomModel],
+) {
+    let mut saved_by_name = std::collections::HashMap::with_capacity(saved.len());
+    for model in saved {
+        // The first saved entry wins, as it does when the registry is merged.
+        saved_by_name
+            .entry(model.api_name.as_str())
+            .or_insert(model);
+    }
+    for model in models {
+        let Some(saved) = saved_by_name.get(model.api_name.as_str()) else {
+            continue;
+        };
+        if !model.context_window_asserted && saved.context_window_asserted {
+            let context_window = saved
+                .discovered_context_window
+                .unwrap_or(saved.context_window);
+            model.context_window = context_window;
+            model.discovered_context_window = Some(context_window);
+            model.context_window_asserted = true;
+        }
+        if !model.max_output_tokens_asserted && saved.max_output_tokens_asserted {
+            model.max_output_tokens = saved.max_output_tokens;
+            model.max_output_tokens_asserted = true;
+        }
+        if model.pricing.is_none() && saved.pricing_asserted {
+            model.pricing = saved.pricing;
+            model.pricing_asserted = true;
+        }
+    }
 }
 
 const MAX_LITELLM_MODEL_INFO_ROWS: usize = 4_096;
@@ -5883,6 +5947,7 @@ fn parse_lm_studio_native_reasoning(
 fn discover_models(
     cred: &crate::auth::custom::CustomCredential,
     provider_id: &str,
+    kind: Option<crate::auth::custom::CustomProviderKind>,
 ) -> Vec<crate::auth::custom::CustomModel> {
     // Apple Foundation Models is an optional local integration. Its health
     // endpoint gives us a cheap, exact readiness signal, so do not issue the
@@ -5902,7 +5967,7 @@ fn discover_models(
     let provider_id = provider_id.to_owned();
     // Startup discovery is best-effort and silent: if the endpoint is down or
     // returns an error, using one of its models reports that error then.
-    std::thread::spawn(move || discover_models_blocking(&cred, &provider_id, false))
+    std::thread::spawn(move || discover_models_blocking(&cred, &provider_id, kind, false))
         .join()
         .unwrap_or_default()
 }
@@ -5910,6 +5975,7 @@ fn discover_models(
 fn discover_models_blocking(
     cred: &crate::auth::custom::CustomCredential,
     provider_id: &str,
+    kind: Option<crate::auth::custom::CustomProviderKind>,
     report_errors: bool,
 ) -> Vec<crate::auth::custom::CustomModel> {
     let mut diagnostics = crate::output::DiagnosticCheck::new(
@@ -6097,6 +6163,7 @@ fn discover_models_blocking(
                 // particular, reject it while still accepting `system`.
                 reasoning_uses_system_message: true,
                 pricing: None,
+                pricing_asserted: false,
                 // Inventory is not authority for request headers or wire overrides.
                 preset: octet_ai::ModelPreset {
                     audio_input: has_metadata_assertion(entry, MODALITY_FIELDS).then(|| {
@@ -6117,14 +6184,30 @@ fn discover_models_blocking(
             models.push(model);
         }
         if custom_uses_lm_studio_native_metadata(cred) {
-            let native_inventory = fetch_lm_studio_native_inventory(
+            let native_inventory = fetch_provider_metadata_json(
                 &client,
-                &endpoint_url,
+                lm_studio_native_models_url(&endpoint_url),
+                "native model metadata",
+                false,
                 cred,
                 report_errors,
                 &mut diagnostics,
             );
             apply_lm_studio_native_metadata(&mut models, native_inventory.as_ref());
+        }
+        if kind == Some(crate::auth::custom::CustomProviderKind::LiteLlm) {
+            let model_info = fetch_provider_metadata_json(
+                &client,
+                litellm_model_info_url(&endpoint_url),
+                "LiteLLM model info",
+                true,
+                cred,
+                report_errors,
+                &mut diagnostics,
+            );
+            if !apply_litellm_model_info(&mut models, model_info.as_ref()) {
+                keep_saved_litellm_metadata(&mut models, &cred.models);
+            }
         }
         apply_known_custom_model_defaults(cred, models)
     })();

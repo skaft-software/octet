@@ -2351,6 +2351,7 @@ fn login_custom(shell: &mut InteractiveShell) -> anyhow::Result<()> {
 
     let provider = CustomProvider {
         api: Default::default(),
+        kind: None,
         label: "Local endpoint".into(),
         credential: CustomCredential {
             base_url: "http://localhost:1234/v1/".into(),

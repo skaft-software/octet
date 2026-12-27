@@ -495,6 +495,14 @@ custom model. Editing a saved provider keeps a price you set yourself in
 `custom.json`; replacing one discovers its models afresh, so set the price
 again afterwards.
 
+Setup records `"kind": "litellm"` for the provider, so every later refresh reads
+`model/info` again, and context windows and prices follow the proxy. Prices
+octet discovered are refreshed that way; one you wrote in `custom.json` yourself
+is left alone. An output limit only follows the proxy down: as for any custom
+provider, octet keeps the smaller of the saved and the reported one, so replace
+the provider in setup to pick up a raised limit. When `model/info` can't be read
+during a refresh, the limits and prices from the last setup are kept.
+
 Every flag is in the [CLI reference](cli.md#provider-setup).
 
 Setup writes nothing until you confirm. Even a review or cancel can probe the
@@ -563,7 +571,10 @@ Keep custom endpoints together in `~/.octet/credentials/custom.json`, with
 Each provider is discovered on its own. IDs look like
 `custom/<provider-id>/<model-id>`, and labels show in the picker and `/status`.
 Set `auto_discover: false` with an explicit `models` list to pin the registry as
-truth when `GET /v1/models` isn't useful. Old single-object files are read as
+truth when `GET /v1/models` isn't useful. `"kind": "litellm"` marks a provider
+as a LiteLLM proxy, which setup writes for you, and makes discovery read the
+proxy's own `model/info` for limits and prices. Old single-object files are read
+as
 `custom-openai` without changing existing IDs. New files should use the
 versioned registry above.
 

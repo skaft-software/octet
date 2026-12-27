@@ -14,7 +14,7 @@ mod store;
 pub use store::{
     default_path, CredentialStore, CustomAuthConfig, CustomCredential, CustomModel,
     CustomNativeMetadata, CustomNativeReasoning, CustomPricing, CustomProvider, CustomProviderApi,
-    CustomRegistry, HeaderEntry,
+    CustomProviderKind, CustomRegistry, HeaderEntry,
 };
 pub(crate) use store::{RegistryCommitError, RegistrySnapshot};
 

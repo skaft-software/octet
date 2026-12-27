@@ -19,7 +19,8 @@ use octet_ai::{ModelCatalog, ModelId};
 
 use crate::auth::custom::{
     CredentialStore, CustomAuthConfig, CustomCredential, CustomModel, CustomNativeMetadata,
-    CustomProvider, CustomRegistry, HeaderEntry, RegistryCommitError, RegistrySnapshot,
+    CustomProvider, CustomProviderKind, CustomRegistry, HeaderEntry, RegistryCommitError,
+    RegistrySnapshot,
 };
 
 const DISCOVERY_TIMEOUT: Duration = Duration::from_secs(10);
@@ -1120,7 +1121,9 @@ where
                 label: bounded_copy(&provider.label, MAX_LABEL_BYTES),
                 endpoint: sanitized_endpoint(&provider.credential.base_url),
                 authentication: setup_credential_summary(provider, registry.legacy_single_endpoint),
-                discovery_profile: if provider
+                discovery_profile: if provider.kind == Some(CustomProviderKind::LiteLlm) {
+                    DiscoveryProfile::LiteLlm
+                } else if provider
                     .credential
                     .models
                     .iter()
@@ -1201,12 +1204,16 @@ where
                     });
             }
             if draft.discovery_profile.is_none() {
-                draft.discovery_profile = existing
-                    .credential
-                    .models
-                    .iter()
-                    .any(|model| model.native_metadata.is_some())
-                    .then_some(DiscoveryProfile::LmStudioNative);
+                draft.discovery_profile = if existing.kind == Some(CustomProviderKind::LiteLlm) {
+                    Some(DiscoveryProfile::LiteLlm)
+                } else {
+                    existing
+                        .credential
+                        .models
+                        .iter()
+                        .any(|model| model.native_metadata.is_some())
+                        .then_some(DiscoveryProfile::LmStudioNative)
+                };
             }
         } else {
             if matches!(&draft.authentication, SetupAuthentication::PreserveExisting) {
@@ -1749,6 +1756,7 @@ fn registry_for_prepared(
         endpoint,
         authentication,
         replace_existing,
+        discovery_profile,
         ..
     } = draft;
     let previous = snapshot
@@ -1759,6 +1767,10 @@ fn registry_for_prepared(
     let stored = authentication.into_storage();
     let provider = CustomProvider {
         api: Default::default(),
+        // Remember the gateway so every later refresh reads its metadata route
+        // again, instead of falling back to a bare `GET /models` listing.
+        kind: (discovery_profile == Some(DiscoveryProfile::LiteLlm))
+            .then_some(CustomProviderKind::LiteLlm),
         label,
         credential: CustomCredential {
             base_url,
@@ -2441,6 +2453,7 @@ mod tests {
                 "local",
                 CustomProvider {
                     api: Default::default(),
+                    kind: None,
                     label: "Original label".into(),
                     credential: CustomCredential {
                         base_url: "http://127.0.0.1:1234/v1/".into(),
@@ -2624,6 +2637,7 @@ mod tests {
                 "other",
                 CustomProvider {
                     api: Default::default(),
+                    kind: None,
                     label: "Other".to_owned(),
                     credential: CustomCredential {
                         base_url: "http://127.0.0.1:9999/v1/".to_owned(),
