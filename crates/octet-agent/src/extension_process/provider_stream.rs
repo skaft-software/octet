@@ -1081,6 +1081,22 @@ pub(super) fn queue_provider_stream_cancel_from_reader(
     )
 }
 
+/// Whether this connection issued `stream_id`. Identifiers are sequential, so
+/// ended streams need no per-stream record.
+fn provider_stream_was_issued(state: &ProtocolReadState, stream_id: &str) -> bool {
+    stream_id
+        .strip_prefix(&format!("provider-{}-", state.generation))
+        .and_then(|sequence| {
+            sequence
+                .parse::<u64>()
+                .ok()
+                .filter(|parsed| parsed.to_string() == sequence)
+        })
+        .is_some_and(|sequence| {
+            (1..state.next_provider_stream_id.load(Ordering::Acquire)).contains(&sequence)
+        })
+}
+
 pub(super) fn dispatch_provider_stream_event(
     state: &ProtocolReadState,
     event: api_v04::ProviderStreamEvent,
@@ -1100,9 +1116,15 @@ pub(super) fn dispatch_provider_stream_event(
     let mut cancel = false;
     {
         let mut streams = lock_std_mutex(&state.provider_streams);
-        let ingress = streams
-            .get_mut(&stream_id)
-            .ok_or_else(|| "provider stream event references an unknown stream".to_owned())?;
+        let Some(ingress) = streams.get_mut(&stream_id) else {
+            // The host drops a stream as soon as it cancels it, so events the
+            // extension had already sent still arrive. They must not close the
+            // connection, which every other stream shares.
+            if provider_stream_was_issued(state, &stream_id) {
+                return Ok(());
+            }
+            return Err("provider stream event references an unknown stream".into());
+        };
         if ingress.terminal {
             return Err("provider stream event arrived after a terminal event".into());
         }
@@ -1298,6 +1320,55 @@ mod terminal_ingress_tests {
         let cancellation: serde_json::Value = serde_json::from_slice(&frame.line).unwrap();
         assert_eq!(cancellation["method"], methods::PROVIDER_CANCEL);
         assert_eq!(cancellation["params"]["stream_id"], "full");
+    }
+
+    #[test]
+    fn late_events_for_an_ended_stream_do_not_close_the_connection() {
+        let (events, _) = broadcast::channel(8);
+        let (mut state, _frames) = super::super::tests::protocol_read_state_for_test(
+            ManifestContributions::default(),
+            events,
+        );
+        write_std_lock(&state.protocol).version = EXTENSION_API_VERSION_0_3.into();
+        state.provider_registry = Some(Arc::new(ExtensionProviderRegistry::new()));
+        // Streams 1 and 2 were issued; 1 has since been cancelled by the host.
+        state.next_provider_stream_id.store(3, Ordering::Release);
+        let (sender, mut receiver) = mpsc::channel(1);
+        lock_std_mutex(&state.provider_streams).insert(
+            "provider-1-2".into(),
+            ProviderStreamIngress {
+                delegate: None,
+                request_hooks: None,
+                sender,
+                next_sequence: 0,
+                terminal: false,
+            },
+        );
+        let event = |stream_id: &str, sequence| api_v04::ProviderStreamEvent {
+            stream_id: stream_id.into(),
+            sequence,
+            kind: "started".into(),
+            payload: serde_json::json!({"response_id":"native"}),
+        };
+        dispatch_provider_stream_event(&state, event("provider-1-1", 7)).unwrap();
+        // The other stream on the connection keeps working.
+        dispatch_provider_stream_event(&state, event("provider-1-2", 0)).unwrap();
+        assert_eq!(receiver.try_recv().unwrap().stream_id, "provider-1-2");
+        // Identifiers this connection never issued are still a protocol error.
+        for stream_id in [
+            "provider-1-0",
+            "provider-1-3",
+            "provider-1-01",
+            "provider-1-+1",
+            "provider-2-1",
+            "other",
+        ] {
+            assert_eq!(
+                dispatch_provider_stream_event(&state, event(stream_id, 0)).unwrap_err(),
+                "provider stream event references an unknown stream",
+                "{stream_id}"
+            );
+        }
     }
 }
 

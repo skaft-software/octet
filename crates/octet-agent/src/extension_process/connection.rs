@@ -111,7 +111,7 @@ pub(super) struct ProcessConnection {
     pub(super) provider_registry: Option<Arc<ExtensionProviderRegistry>>,
     pub(super) provider_owner: ExtensionProviderOwner,
     pub(super) provider_streams: ProviderStreams,
-    pub(super) next_provider_stream_id: AtomicU64,
+    pub(super) next_provider_stream_id: Arc<AtomicU64>,
     pub(super) provider_stream_buffer: usize,
     pub(super) provider_stream_idle_timeout: Duration,
     pub(super) provider_stream_deadline: Duration,

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Keep other turns and subagents running when a cancelled extension-provider turn sends late output, instead of closing the shared connection.
+
 ## [0.10.11] - 2026-12-23
 
 ### Added

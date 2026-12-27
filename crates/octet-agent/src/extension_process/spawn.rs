@@ -252,6 +252,7 @@ pub(super) async fn spawn_connection(
         generation,
     };
     let provider_streams = Arc::new(StdMutex::new(HashMap::new()));
+    let next_provider_stream_id = Arc::new(AtomicU64::new(1));
     let (writer, writer_frames) = mpsc::channel(config.writer_queue_capacity);
     tokio::spawn(run_protocol_writer(
         stdin,
@@ -306,6 +307,7 @@ pub(super) async fn spawn_connection(
         config.provider_registry.clone(),
         provider_owner.clone(),
         Arc::clone(&provider_streams),
+        Arc::clone(&next_provider_stream_id),
         Arc::clone(&tool_catalog),
         Arc::clone(&command_catalog),
         catalog_updates,
@@ -389,7 +391,7 @@ pub(super) async fn spawn_connection(
         provider_registry: config.provider_registry.clone(),
         provider_owner,
         provider_streams,
-        next_provider_stream_id: AtomicU64::new(1),
+        next_provider_stream_id,
         provider_stream_buffer: config.provider_stream_buffer,
         provider_stream_idle_timeout: config.provider_stream_idle_timeout,
         provider_stream_deadline: config.provider_stream_deadline,

@@ -136,6 +136,7 @@ pub(super) fn protocol_read_state_for_test(
                 generation: 1,
             },
             provider_streams: Arc::new(StdMutex::new(HashMap::new())),
+            next_provider_stream_id: Arc::new(AtomicU64::new(1)),
             tool_catalog: Arc::new(StdRwLock::new(Vec::new())),
             command_catalog: Arc::new(StdRwLock::new(Vec::new())),
             catalog_updates,
