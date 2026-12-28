@@ -104,6 +104,7 @@ mod bulk;
 mod composition;
 mod connection;
 mod contributions;
+mod crash_log;
 mod exec;
 mod host_requests;
 mod nested_inference;

@@ -129,6 +129,7 @@ pub mod tool_composition;
 #[allow(missing_docs)]
 pub mod tool_inference;
 pub mod tools;
+mod utc_time;
 
 #[cfg(feature = "agent")]
 pub use agent::{

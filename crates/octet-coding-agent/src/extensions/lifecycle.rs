@@ -1049,6 +1049,7 @@ impl ExecutableExtensions {
             .get(extension)
             .ok_or_else(|| anyhow::anyhow!("selected extension was not discovered"))?;
         let mut runtime = ExtensionRuntimeConfig::new(self.workspace.clone());
+        runtime.crash_log = crash_log_path();
         // Mirrors the eager interactive startup closure: the selected extension
         // is reactivated with the same host-owned services it would have had at
         // startup, using the already configured private runtime location.
@@ -1906,9 +1907,16 @@ struct ExtensionActivationPlan {
     withheld_tools: BTreeMap<String, BTreeSet<String>>,
 }
 
+/// Where unexpected extension exits are recorded. Tests must never write to the
+/// real home directory.
+fn crash_log_path() -> Option<PathBuf> {
+    (!cfg!(test)).then(|| crate::herdr::restore::octet_home().join("logs/extension-crashes.log"))
+}
+
 impl ExtensionActivationPlan {
     fn runtime_for(&self, descriptor: &DiscoveredExtension) -> ExtensionRuntimeConfig {
         let mut runtime = ExtensionRuntimeConfig::new(self.workspace.clone());
+        runtime.crash_log = crash_log_path();
         runtime.python_runtime = self.python_runtime.clone();
         runtime.resource_paths = self.resource_paths;
         runtime.provider_pipeline = true;

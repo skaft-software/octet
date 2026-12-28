@@ -566,6 +566,8 @@ pub(super) struct ConnectionHealth {
     pub(super) state: ExtensionHealthState,
     pub(super) last_error: Option<String>,
     pub(super) dispatcher: liveness::Progress,
+    /// Taken by the first unexpected exit, so its original reason is kept.
+    pub(super) crash_recorder: Option<crash_log::CrashRecorder>,
 }
 
 pub(super) fn update_health(
@@ -575,6 +577,11 @@ pub(super) fn update_health(
 ) {
     let mut health = write_std_lock(health);
     health.state = state;
+    if state == ExtensionHealthState::Crashed {
+        if let Some(recorder) = health.crash_recorder.take() {
+            recorder.record(error.clone());
+        }
+    }
     if let Some(mut error) = error {
         truncate_utf8(&mut error, MAX_LIFECYCLE_REASON_BYTES);
         health.last_error = Some(error);

@@ -86,6 +86,9 @@ pub struct ExtensionRuntimeConfig {
     /// A host-level runtime manager disables this and provides one durable
     /// supervisor for the governed fleet instead.
     pub supervise: bool,
+    /// Private file that records why this process ended unexpectedly. `None`
+    /// writes nothing; the product chooses the location.
+    pub crash_log: Option<PathBuf>,
 }
 
 impl std::fmt::Debug for ExtensionRuntimeConfig {
@@ -133,6 +136,7 @@ impl std::fmt::Debug for ExtensionRuntimeConfig {
             .field("cancellation_grace", &self.cancellation_grace)
             .field("tombstone_ttl", &self.tombstone_ttl)
             .field("supervise", &self.supervise)
+            .field("crash_log", &self.crash_log)
             .finish()
     }
 }
@@ -171,6 +175,7 @@ impl ExtensionRuntimeConfig {
             cancellation_grace: DEFAULT_CANCELLATION_GRACE,
             tombstone_ttl: DEFAULT_TOMBSTONE_TTL,
             supervise: true,
+            crash_log: None,
         }
     }
 }

@@ -240,10 +240,23 @@ pub(super) async fn spawn_connection(
     }));
     let tool_catalog = Arc::new(StdRwLock::new(Vec::new()));
     let command_catalog = Arc::new(StdRwLock::new(Vec::new()));
+    let stderr_tail = Arc::new(crash_log::StderrTail::default());
     let health = Arc::new(StdRwLock::new(ConnectionHealth {
         state: ExtensionHealthState::Initializing,
         last_error: None,
         dispatcher: liveness::Progress::default(),
+        crash_recorder: config
+            .crash_log
+            .clone()
+            .map(|path| crash_log::CrashRecorder {
+                path,
+                extension: descriptor.manifest.name.clone(),
+                version: descriptor.manifest.version.clone(),
+                generation,
+                started: Instant::now(),
+                stderr: Arc::clone(&stderr_tail),
+                child: Arc::clone(&child),
+            }),
     }));
     let initialization_complete = Arc::new(AtomicBool::new(false));
     let initialization_changed = Arc::new(Notify::new());
@@ -344,6 +357,7 @@ pub(super) async fn spawn_connection(
         stderr,
         events.clone(),
         config.max_message_bytes,
+        stderr_tail,
     ));
 
     let connection = Arc::new(ProcessConnection {

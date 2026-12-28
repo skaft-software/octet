@@ -947,6 +947,7 @@ pub(super) async fn read_extension_stderr<R>(
     stderr: R,
     events: broadcast::Sender<ExtensionEvent>,
     max_message_bytes: usize,
+    tail: Arc<crash_log::StderrTail>,
 ) where
     R: AsyncRead + Unpin,
 {
@@ -961,6 +962,7 @@ pub(super) async fn read_extension_stderr<R>(
         if forward_child_line(line) {
             return;
         }
+        tail.push(line);
         let _ = events.send(ExtensionEvent::Diagnostic {
             message: format!("extension stderr: {line}"),
         });

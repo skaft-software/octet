@@ -467,6 +467,18 @@ append authority to the current generation; completed callbacks and durable
 entries are never replayed. Owner, namespace, persistence and stale-grant
 refusals still protect the session.
 
+### Crash log
+
+When an extension process ends unexpectedly, octet adds an entry to
+`~/.octet/logs/extension-crashes.log`: the time, extension and version, how long
+it ran, the reason, the exit status and its last 20 stderr lines. A deliberate
+reload or quit adds nothing.
+
+Only your user can read the file. octet shortens long lines and removes text that
+looks like a credential, URL details and JSON bodies, but it can't recognise every
+secret an extension prints, so read the file before sharing it. At 256 KiB it moves
+to `extension-crashes.log.old`, replacing the previous one.
+
 ### Provider-retry observations and advice
 
 The Rust `ProviderRetryKind` and the retained API `0.2` and `0.4` provider-retry

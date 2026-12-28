@@ -157,6 +157,7 @@ pub(super) fn protocol_read_state_for_test(
                 state: ExtensionHealthState::Ready,
                 last_error: None,
                 dispatcher: liveness::Progress::default(),
+                crash_recorder: None,
             })),
             artifact_store,
             child: None,
@@ -3406,6 +3407,7 @@ fn lifecycle_reasons_are_clipped_on_a_utf8_boundary() {
         state: ExtensionHealthState::Ready,
         last_error: None,
         dispatcher: liveness::Progress::default(),
+        crash_recorder: None,
     });
     update_health(
         &health,
@@ -7644,6 +7646,8 @@ marker="$OCTET_WORKSPACE/restarted.marker"
 if [ ! -f "$marker" ]; then
   printf '%s\n' first > "$marker"
   sleep 0.05
+  echo "TypeError: boom" >&2
+  echo "token=hunter2" >&2
   exit 17
 fi
 IFS= read -r shutdown
@@ -7654,7 +7658,10 @@ printf '%s\n' '{"jsonrpc":"2.0","id":2,"result":{}}'
         temp.path(),
         minimal_manifest("restart-once", "restart-once.sh"),
     );
-    let process = ExtensionProcess::start(descriptor, ExtensionRuntimeConfig::new(temp.path()))
+    let crash_log = temp.path().join("logs/extension-crashes.log");
+    let mut config = ExtensionRuntimeConfig::new(temp.path());
+    config.crash_log = Some(crash_log.clone());
+    let process = ExtensionProcess::start(descriptor, config)
         .await
         .expect("initial generation");
     let first = read_std_lock(&process.inner.connection).clone();
@@ -7698,6 +7705,28 @@ printf '%s\n' '{"jsonrpc":"2.0","id":2,"result":{}}'
     assert_eq!(
         process.health_snapshot().state,
         ExtensionHealthState::Stopped
+    );
+
+    let entry = tokio::time::timeout(Duration::from_secs(5), async {
+        loop {
+            if let Ok(entry) = std::fs::read_to_string(&crash_log) {
+                break entry;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the crash was not recorded");
+    assert!(entry.contains("restart-once"), "{entry}");
+    assert!(entry.contains("exit status: 17"), "{entry}");
+    assert!(entry.contains("TypeError: boom"), "{entry}");
+    assert!(!entry.contains("hunter2"), "{entry}");
+    tokio::time::sleep(Duration::from_millis(600)).await;
+    let entries = std::fs::read_to_string(&crash_log).unwrap();
+    assert_eq!(
+        entries.matches(" crashed\n").count(),
+        1,
+        "a deliberate shutdown is not a crash: {entries}"
     );
 }
 
