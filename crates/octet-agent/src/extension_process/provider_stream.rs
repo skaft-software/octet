@@ -895,7 +895,13 @@ impl ExtensionProviderStreamTransport {
         let mut opening_cancellation =
             ProviderStreamCancellation::new(&connection, stream_id.clone());
         let accepted = match connection
-            .request_provider_stream(params, connection.provider_stream_idle_timeout, &mut route)
+            .request_provider_stream(
+                params,
+                connection
+                    .provider_stream_idle_timeout
+                    .min(PROVIDER_STREAM_ACCEPT_TIMEOUT),
+                &mut route,
+            )
             .await
         {
             Ok(value) => api_v04::parse_provider_stream_accepted(value).map_err(|_| {

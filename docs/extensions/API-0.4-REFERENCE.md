@@ -492,7 +492,8 @@ bounds below count UTF-8 bytes; encoded JSON bounds count serialized bytes.
 | Catalog provider IDs / model IDs | 32 × 64 / 256 × 128 bytes |
 | Stream ID / stream reason | 256 / 4,096 bytes |
 | Encoded stream event payload / events | 65,536 bytes / 100,000 |
-| Stream ingress buffer / idle timeout / overall deadline | 32 events / 30 s / 5 min |
+| Stream ingress buffer / acceptance timeout | 32 events / 30 s |
+| Stream idle timeout / overall deadline | 15 min / 60 min |
 | Portable service integer magnitude / nesting depth | 9,007,199,254,740,991 / 32 |
 | Result content parts / referenced media | 256 / 64 MiB |
 | Structured result / metadata | 256 KiB / 64 KiB |

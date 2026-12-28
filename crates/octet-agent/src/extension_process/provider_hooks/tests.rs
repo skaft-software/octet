@@ -1076,3 +1076,36 @@ async fn malformed_pipeline_reply_reaches_the_agent_as_a_warning_not_a_failure()
     );
     assert!(process.shutdown().await);
 }
+
+/// A model that thinks or prepares a large tool call is silent for minutes. The
+/// fixture accepts the stream and then sends nothing.
+#[tokio::test]
+async fn a_silent_provider_stream_gets_the_same_patience_as_a_direct_provider() {
+    let mut fixture = Fixture::start(false).await;
+    let mut stream = fixture.stream.take().unwrap();
+    // The clock jumps to the next timer whenever nothing else can run.
+    tokio::time::pause();
+    let quiet = tokio::time::timeout(
+        Duration::from_secs(14 * 60),
+        futures_util::StreamExt::next(&mut stream),
+    )
+    .await;
+    assert!(
+        quiet.is_err(),
+        "the turn ended during a normal pause: {quiet:?}"
+    );
+    let ended = tokio::time::timeout(
+        Duration::from_secs(2 * 60),
+        futures_util::StreamExt::next(&mut stream),
+    )
+    .await
+    .expect("a wedged provider is still given up on");
+    tokio::time::resume();
+    assert!(
+        matches!(&ended, Some(Err(AiError::Transport(error)))
+            if error.timeout && error.message.contains("idle timeout")),
+        "{ended:?}"
+    );
+    drop(stream);
+    fixture.finish().await;
+}

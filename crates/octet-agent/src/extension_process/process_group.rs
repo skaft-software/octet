@@ -279,9 +279,17 @@ pub(super) const DEFAULT_TOMBSTONE_TTL: Duration = Duration::from_secs(30);
 
 pub(super) const DEFAULT_PROVIDER_STREAM_BUFFER: usize = 32;
 
-pub(super) const DEFAULT_PROVIDER_STREAM_IDLE_TIMEOUT: Duration = Duration::from_secs(30);
+/// Longest wait for an extension to accept a stream. Acceptance is local
+/// bookkeeping, not generation, so it does not get a generation-scale wait.
+pub(super) const PROVIDER_STREAM_ACCEPT_TIMEOUT: Duration = Duration::from_secs(30);
 
-pub(super) const DEFAULT_PROVIDER_STREAM_DEADLINE: Duration = Duration::from_secs(5 * 60);
+/// Matches the direct provider clients in `octet-ai`: a model can be silent for
+/// minutes while it thinks or prepares a large tool call. A process that exits
+/// is noticed at once and does not wait for this.
+pub(super) const DEFAULT_PROVIDER_STREAM_IDLE_TIMEOUT: Duration = Duration::from_secs(15 * 60);
+
+/// Matches the direct provider clients in `octet-ai`.
+pub(super) const DEFAULT_PROVIDER_STREAM_DEADLINE: Duration = Duration::from_secs(60 * 60);
 
 pub(super) const MAX_TOMBSTONES: usize = 512;
 
