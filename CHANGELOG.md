@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- Accept the `ultra` reasoning value in a custom provider model inventory, and advertise V2 agent delegation for a model that offers it.
+- Accept `ultra` in custom provider model inventories (including Responses and Anthropic Messages); advertise V2 only for configured `ultra` with tools.
 
 ## [0.10.11] - 2026-12-28
 

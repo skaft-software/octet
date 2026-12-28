@@ -4592,12 +4592,14 @@ fn discovered_custom_reasoning(entry: &serde_json::Value) -> (bool, Vec<String>,
 
 fn custom_reasoning_capability(
     model: &crate::auth::custom::CustomModel,
+    protocol: Protocol,
 ) -> Option<ReasoningCapability> {
     if !model.reasoning {
         return None;
     }
+    let chat_protocol = protocol == Protocol::OpenAiChat;
     let fixed_mode = model.reasoning_profile.clone().unwrap_or({
-        if model.reasoning_uses_system_message {
+        if chat_protocol && model.reasoning_uses_system_message {
             OpenAiChatReasoningMode::SystemMessage
         } else {
             OpenAiChatReasoningMode::Standard
@@ -4657,7 +4659,9 @@ fn custom_reasoning_capability(
         .copied()
         .max()
         .unwrap_or(octet_ai::ReasoningEffort::High);
-    let openai_chat_mode = if model.reasoning_values.is_empty() || model.reasoning_profile.is_some()
+    let openai_chat_mode = if !chat_protocol
+        || model.reasoning_values.is_empty()
+        || model.reasoning_profile.is_some()
     {
         fixed_mode
     } else {
@@ -4680,6 +4684,30 @@ fn custom_reasoning_capability(
         min_effort,
         max_effort,
     })
+}
+
+/// Octet treats Ultra as a host delegation tier, not a plain effort value.
+/// Only a registry-configured `ultra` (no inventory provenance recorded in
+/// `reasoning_source`) with tools may advertise the V2 contract; endpoint
+/// inventory is untrusted provider data and cannot grant delegation. The
+/// active octet-subagents surface still gates Ultra at selection time.
+fn custom_agent_delegation(
+    model: &crate::auth::custom::CustomModel,
+    reasoning_capability: Option<&ReasoningCapability>,
+) -> Option<octet_ai::AgentDelegation> {
+    let explicitly_configured_ultra = model.reasoning_source.is_none()
+        && model.reasoning_values.iter().any(|value| {
+            matches!(
+                custom_reasoning_effort(value),
+                Some(octet_ai::ReasoningEffort::Ultra)
+            )
+        });
+    (model.tools
+        && explicitly_configured_ultra
+        && reasoning_capability.is_some_and(|capability| {
+            capability.supports(&ReasoningConfig::Effort(octet_ai::ReasoningEffort::Ultra))
+        }))
+    .then_some(octet_ai::AgentDelegation::V2)
 }
 
 fn validate_custom_provider_id(provider_id: &str) -> anyhow::Result<()> {
@@ -5355,16 +5383,9 @@ fn register_custom_openai_provider(
         } else {
             ModalitySet::none()
         };
-        let reasoning_capability = custom_reasoning_capability(model);
-        // Octet treats Ultra as a host delegation tier, not a plain effort value:
-        // exact provider inventories that advertise "ultra" must also declare the
-        // V2 delegation contract, or validation gates hide the choice. The active
-        // octet-subagents surface still gates Ultra at selection time.
-        let agent_delegation = (model.tools
-            && reasoning_capability.as_ref().is_some_and(|capability| {
-                capability.supports(&ReasoningConfig::Effort(octet_ai::ReasoningEffort::Ultra))
-            }))
-        .then_some(octet_ai::AgentDelegation::V2);
+        let protocol = api.protocol();
+        let reasoning_capability = custom_reasoning_capability(model, protocol);
+        let agent_delegation = custom_agent_delegation(model, reasoning_capability.as_ref());
 
         catalog.register_model(ModelSpec {
             context_window_options: None,
@@ -5373,7 +5394,7 @@ fn register_custom_openai_provider(
             endpoint: endpoint_id.clone(),
             api_name: model.api_name.clone(),
             display_name: configured_display,
-            protocol: api.protocol(),
+            protocol,
             capabilities: Capabilities {
                 input_modalities: input_mods,
                 output_modalities: ModalitySet::none(),
@@ -9540,7 +9561,8 @@ mod reasoning_ingress_review_tests {
         assert!(!model.reasoning_configurable);
         assert_eq!(model.reasoning_values, ["default"]);
         assert_eq!(model.reasoning_default, "default");
-        let capability = custom_reasoning_capability(&model).unwrap();
+        let capability =
+            custom_reasoning_capability(&model, octet_ai::Protocol::OpenAiChat).unwrap();
         assert_eq!(capability.control, ReasoningControl::AlwaysOn);
         assert_eq!(capability.choices(), vec![ReasoningConfig::On]);
         assert!(!capability.supports(&ReasoningConfig::Off));
@@ -9568,15 +9590,18 @@ mod reasoning_ingress_review_tests {
             custom_reasoning_effort("ultra"),
             Some(octet_ai::ReasoningEffort::Ultra)
         );
-        let mut model = crate::auth::custom::CustomModel::default();
-        model.reasoning = true;
-        model.reasoning_configurable = true;
-        model.reasoning_values = ["none", "low", "high", "max", "ultra"]
-            .into_iter()
-            .map(str::to_owned)
-            .collect();
-        model.reasoning_default = "high".into();
-        let capability = custom_reasoning_capability(&model).expect("ultra capability");
+        let model = crate::auth::custom::CustomModel {
+            reasoning: true,
+            reasoning_configurable: true,
+            reasoning_values: ["none", "low", "high", "max", "ultra"]
+                .into_iter()
+                .map(str::to_owned)
+                .collect(),
+            reasoning_default: "high".into(),
+            ..Default::default()
+        };
+        let capability = custom_reasoning_capability(&model, octet_ai::Protocol::OpenAiChat)
+            .expect("ultra capability");
         assert_eq!(capability.control, ReasoningControl::Effort);
         assert_eq!(capability.min_effort, octet_ai::ReasoningEffort::Low);
         assert_eq!(capability.max_effort, octet_ai::ReasoningEffort::Ultra);
@@ -9584,6 +9609,53 @@ mod reasoning_ingress_review_tests {
         assert_eq!(
             ReasoningConfig::from_provider_value("ultra"),
             Some(ReasoningConfig::Effort(octet_ai::ReasoningEffort::Ultra))
+        );
+    }
+
+    #[test]
+    fn custom_agent_delegation_requires_explicit_registry_ultra() {
+        let mut configured = crate::auth::custom::CustomModel {
+            tools: true,
+            reasoning: true,
+            reasoning_configurable: true,
+            reasoning_values: ["none", "low", "high", "max", "ultra"]
+                .into_iter()
+                .map(str::to_owned)
+                .collect(),
+            reasoning_default: "high".into(),
+            ..Default::default()
+        };
+        let capability = custom_reasoning_capability(&configured, octet_ai::Protocol::OpenAiChat);
+        assert_eq!(
+            custom_agent_delegation(&configured, capability.as_ref()),
+            Some(octet_ai::AgentDelegation::V2)
+        );
+        let responses =
+            custom_reasoning_capability(&configured, octet_ai::Protocol::OpenAiResponses)
+                .expect("responses capability");
+        assert_eq!(
+            responses.openai_chat_mode,
+            OpenAiChatReasoningMode::Standard
+        );
+        assert!(responses.supports(&ReasoningConfig::Effort(octet_ai::ReasoningEffort::Ultra)));
+
+        let mut from_inventory = configured.clone();
+        from_inventory.reasoning_source = Some(Source::Explicit);
+        let inventory_capability =
+            custom_reasoning_capability(&from_inventory, octet_ai::Protocol::OpenAiChat);
+        assert!(inventory_capability
+            .as_ref()
+            .unwrap()
+            .supports(&ReasoningConfig::Effort(octet_ai::ReasoningEffort::Ultra)));
+        assert_eq!(
+            custom_agent_delegation(&from_inventory, inventory_capability.as_ref()),
+            None
+        );
+
+        configured.tools = false;
+        assert_eq!(
+            custom_agent_delegation(&configured, capability.as_ref()),
+            None
         );
     }
 

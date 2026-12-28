@@ -600,6 +600,15 @@ authoritative, and the registry is a seed and fallback. Every other registry
 field (display name, tools and vision flags, reasoning values, pricing, presets)
 keeps configured-wins behavior.
 
+A custom model's `reasoning_values` may include `ultra`, which validates as the
+highest effort. Only an `ultra` explicitly configured on the registry model (not
+one reported by endpoint discovery or a cached inventory) advertises V2 agent
+delegation, and only when the model supports tools; endpoint inventory never
+grants V2. As with built-in routes, selecting Ultra also needs the trusted, live
+`octet-subagents` service, otherwise it clamps to the highest ordinary effort.
+An exact custom effort list is sent verbatim on Chat Completions and Anthropic
+Messages, while the OpenAI Responses route maps Ultra to `max`, not `ultra`.
+
 <details>
 <summary>How asserted limits and the registry combine</summary>
 

@@ -325,7 +325,9 @@ fn configured_custom_model_metadata_overrides_discovered_sparse_inventory() {
     assert!(merged[0].reasoning);
     assert!(!merged[0].reasoning_configurable);
     assert_eq!(
-        custom_reasoning_capability(&merged[0]).unwrap().control,
+        custom_reasoning_capability(&merged[0], octet_ai::Protocol::OpenAiChat)
+            .unwrap()
+            .control,
         ReasoningControl::AlwaysOn
     );
     assert_eq!(merged[1].api_name, "other");
@@ -708,7 +710,9 @@ fn apple_foundation_models_fill_sparse_inventory_from_embedded_metadata() {
     assert!(models[0].reasoning);
     assert!(!models[0].reasoning_configurable);
     assert_eq!(
-        custom_reasoning_capability(&models[0]).unwrap().control,
+        custom_reasoning_capability(&models[0], octet_ai::Protocol::OpenAiChat)
+            .unwrap()
+            .control,
         ReasoningControl::AlwaysOn
     );
 
@@ -718,7 +722,9 @@ fn apple_foundation_models_fill_sparse_inventory_from_embedded_metadata() {
     assert_eq!(models[1].reasoning_values, ["low", "medium", "high"]);
     assert_eq!(models[1].reasoning_default, "medium");
     assert_eq!(
-        custom_reasoning_capability(&models[1]).unwrap().control,
+        custom_reasoning_capability(&models[1], octet_ai::Protocol::OpenAiChat)
+            .unwrap()
+            .control,
         ReasoningControl::Effort
     );
 }
@@ -857,14 +863,14 @@ fn fixed_custom_reasoning_is_the_only_octet_thinking_option() {
         reasoning_configurable: false,
         ..Default::default()
     };
-    let capability = custom_reasoning_capability(&fixed).unwrap();
+    let capability = custom_reasoning_capability(&fixed, octet_ai::Protocol::OpenAiChat).unwrap();
     assert_eq!(capability.control, ReasoningControl::AlwaysOn);
 
     let configurable = CustomModel {
         reasoning: true,
         ..Default::default()
     };
-    assert!(custom_reasoning_capability(&configurable).is_some());
+    assert!(custom_reasoning_capability(&configurable, octet_ai::Protocol::OpenAiChat).is_some());
 }
 
 fn id_only_model(api_name: &str) -> crate::auth::custom::CustomModel {

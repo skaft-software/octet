@@ -60,12 +60,15 @@ fn first_launch_uses_custom_server_reasoning_default() {
         .spec)
         .clone();
     spec.id = ModelId("custom/onboarding/probe".into());
-    spec.capabilities.reasoning = custom_reasoning_capability(&crate::auth::custom::CustomModel {
-        reasoning: true,
-        reasoning_values: vec!["none".into(), "default".into()],
-        reasoning_default: "default".into(),
-        ..Default::default()
-    });
+    spec.capabilities.reasoning = custom_reasoning_capability(
+        &crate::auth::custom::CustomModel {
+            reasoning: true,
+            reasoning_values: vec!["none".into(), "default".into()],
+            reasoning_default: "default".into(),
+            ..Default::default()
+        },
+        octet_ai::Protocol::OpenAiChat,
+    );
     boot.catalog.register_model(spec).unwrap();
 
     let launch = resolve_launch_print(&boot, "first-run").unwrap();

@@ -694,7 +694,7 @@ fn hlid_reasoning_metadata_controls_custom_capabilities_exactly() {
         reasoning_default: default,
         ..Default::default()
     };
-    assert!(custom_reasoning_capability(&off_model).is_none());
+    assert!(custom_reasoning_capability(&off_model, octet_ai::Protocol::OpenAiChat).is_none());
 
     let binary = serde_json::json!({
         "capabilities": {"reasoning": {
@@ -712,7 +712,8 @@ fn hlid_reasoning_metadata_controls_custom_capabilities_exactly() {
         reasoning_uses_system_message: true,
         ..Default::default()
     };
-    let binary_capability = custom_reasoning_capability(&binary_model).unwrap();
+    let binary_capability =
+        custom_reasoning_capability(&binary_model, octet_ai::Protocol::OpenAiChat).unwrap();
     assert_eq!(binary_capability.control, ReasoningControl::Toggle);
     assert!(matches!(
         binary_capability.openai_chat_mode,
@@ -738,7 +739,8 @@ fn hlid_reasoning_metadata_controls_custom_capabilities_exactly() {
         reasoning_default: default,
         ..Default::default()
     };
-    let level_capability = custom_reasoning_capability(&level_model).unwrap();
+    let level_capability =
+        custom_reasoning_capability(&level_model, octet_ai::Protocol::OpenAiChat).unwrap();
     assert_eq!(level_capability.control, ReasoningControl::Effort);
     assert_eq!(level_capability.min_effort, octet_ai::ReasoningEffort::Low);
     assert_eq!(level_capability.max_effort, octet_ai::ReasoningEffort::High);
@@ -866,6 +868,242 @@ fn custom_registry_api_selects_the_protocol_and_presents_anthropic_keys_as_x_api
         Auth::HeaderEnv { ref name, ref var }
             if name.as_str() == "x-api-key" && var == "OCTET_TEST_MESSAGES_KEY"
     ));
+}
+
+#[test]
+fn custom_registry_ultra_v2_requires_explicit_registry_configuration() {
+    use crate::auth::custom::{
+        CustomAuthConfig, CustomCredential, CustomModel, CustomProvider, CustomProviderApi,
+        CustomRegistry,
+    };
+
+    let directory = tempfile::tempdir().unwrap();
+    let store =
+        crate::auth::custom::CredentialStore::new(directory.path().join("credentials/custom.json"));
+    let provider = |api_name: &str, source| CustomProvider {
+        api: CustomProviderApi::OpenAiCompletions,
+        kind: None,
+        label: String::new(),
+        credential: CustomCredential {
+            base_url: "http://127.0.0.1:8000/v1/".into(),
+            api_key: String::new(),
+            api_name: String::new(),
+            headers: Vec::new(),
+            models: vec![CustomModel {
+                api_name: api_name.into(),
+                context_window_asserted: true,
+                discovered_context_window: Some(131_072),
+                tools: true,
+                reasoning: true,
+                reasoning_configurable: true,
+                reasoning_values: ["none", "low", "high", "max", "ultra"]
+                    .into_iter()
+                    .map(str::to_owned)
+                    .collect(),
+                reasoning_default: "high".into(),
+                reasoning_source: source,
+                ..Default::default()
+            }],
+            auto_discover: false,
+        },
+        auth: Some(CustomAuthConfig::None),
+        api_key_env: None,
+        cache: None,
+        startup_timeout_secs: None,
+        lifecycle_feedback: false,
+    };
+    let mut registry = CustomRegistry::single("configured", provider("configured-ultra", None));
+    registry.providers.insert(
+        "inventory".into(),
+        provider(
+            "inventory-ultra",
+            Some(octet_ai::types::ReasoningMetadataSource::Explicit),
+        ),
+    );
+    store.save_registry(&registry).unwrap();
+
+    let mut catalog = ModelCatalog::default();
+    register_custom_openai_endpoints_from_store(&mut catalog, &store, true).unwrap();
+    let configured = catalog
+        .resolve(&ModelId("custom/configured/configured-ultra".into()))
+        .unwrap();
+    assert_eq!(
+        configured.spec.capabilities.agent_delegation,
+        Some(octet_ai::AgentDelegation::V2)
+    );
+    assert!(configured
+        .spec
+        .capabilities
+        .reasoning
+        .as_ref()
+        .unwrap()
+        .supports(&ReasoningConfig::Effort(octet_ai::ReasoningEffort::Ultra)));
+
+    let inventory = catalog
+        .resolve(&ModelId("custom/inventory/inventory-ultra".into()))
+        .unwrap();
+    assert_eq!(inventory.spec.capabilities.agent_delegation, None);
+    assert!(inventory
+        .spec
+        .capabilities
+        .reasoning
+        .as_ref()
+        .unwrap()
+        .supports(&ReasoningConfig::Effort(octet_ai::ReasoningEffort::Ultra)));
+}
+
+#[tokio::test]
+async fn custom_ultra_wire_serialization_covers_every_custom_protocol() {
+    use crate::auth::custom::{
+        CustomAuthConfig, CustomCredential, CustomModel, CustomProvider, CustomProviderApi,
+        CustomRegistry,
+    };
+    use octet_ai::{CompatibilityMode, Message, Request, UserMessage, UserPart};
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    const CHAT: &str = concat!(
+        "data: {\"id\":\"chat\",\"choices\":[{\"delta\":{\"content\":\"answer\"}}]}\n\n",
+        "data: {\"id\":\"chat\",\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n",
+        "data: [DONE]\n\n"
+    );
+    const RESPONSES: &str = concat!(
+        "data: {\"type\":\"response.created\",\"response\":{\"id\":\"resp\"}}\n\n",
+        "data: {\"type\":\"response.content_part.added\",\"output_index\":0,\"content_index\":0,\"part\":{\"type\":\"output_text\"}}\n\n",
+        "data: {\"type\":\"response.output_text.delta\",\"output_index\":0,\"content_index\":0,\"delta\":\"answer\"}\n\n",
+        "data: {\"type\":\"response.output_text.done\",\"output_index\":0,\"content_index\":0}\n\n",
+        "data: {\"type\":\"response.completed\",\"response\":{\"usage\":{\"input_tokens\":2,\"output_tokens\":1,\"total_tokens\":3}}}\n\n"
+    );
+    const MESSAGES: &str = concat!(
+        "event: message_start\n",
+        "data: {\"type\":\"message_start\",\"message\":{\"id\":\"msg\",\"usage\":{\"input_tokens\":1,\"output_tokens\":0}}}\n\n",
+        "event: content_block_start\n",
+        "data: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\n",
+        "event: content_block_delta\n",
+        "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"answer\"}}\n\n",
+        "event: content_block_stop\n",
+        "data: {\"type\":\"content_block_stop\",\"index\":0}\n\n",
+        "event: message_delta\n",
+        "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":1}}\n\n",
+        "event: message_stop\n",
+        "data: {\"type\":\"message_stop\"}\n\n"
+    );
+
+    let server = MockServer::start().await;
+    for (route, body) in [
+        ("/v1/chat/completions", CHAT),
+        ("/v1/responses", RESPONSES),
+        ("/v1/messages", MESSAGES),
+    ] {
+        Mock::given(method("POST"))
+            .and(path(route))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .insert_header("content-type", "text/event-stream")
+                    .set_body_string(body),
+            )
+            .expect(1)
+            .mount(&server)
+            .await;
+    }
+    let directory = tempfile::tempdir().unwrap();
+    let store =
+        crate::auth::custom::CredentialStore::new(directory.path().join("credentials/custom.json"));
+    let provider = |api| CustomProvider {
+        api,
+        kind: None,
+        label: String::new(),
+        credential: CustomCredential {
+            base_url: format!("{}/v1/", server.uri()),
+            api_key: String::new(),
+            api_name: String::new(),
+            headers: Vec::new(),
+            models: vec![CustomModel {
+                api_name: "ultra-model".into(),
+                context_window_asserted: true,
+                discovered_context_window: Some(131_072),
+                tools: true,
+                reasoning: true,
+                reasoning_configurable: true,
+                reasoning_values: ["none", "low", "high", "max", "ultra"]
+                    .into_iter()
+                    .map(str::to_owned)
+                    .collect(),
+                reasoning_default: "high".into(),
+                ..Default::default()
+            }],
+            auto_discover: false,
+        },
+        auth: Some(CustomAuthConfig::None),
+        api_key_env: None,
+        cache: None,
+        startup_timeout_secs: None,
+        lifecycle_feedback: false,
+    };
+    let mut registry =
+        CustomRegistry::single("chat", provider(CustomProviderApi::OpenAiCompletions));
+    registry.providers.insert(
+        "responses".into(),
+        provider(CustomProviderApi::OpenAiResponses),
+    );
+    registry.providers.insert(
+        "messages".into(),
+        provider(CustomProviderApi::AnthropicMessages),
+    );
+    store.save_registry(&registry).unwrap();
+
+    let mut catalog = ModelCatalog::default();
+    register_custom_openai_endpoints_from_store(&mut catalog, &store, true).unwrap();
+    let models = ["chat", "responses", "messages"].map(|provider| {
+        catalog
+            .resolve(&ModelId(format!("custom/{provider}/ultra-model")))
+            .unwrap()
+    });
+    for model in &models {
+        assert_eq!(
+            model.spec.capabilities.agent_delegation,
+            Some(octet_ai::AgentDelegation::V2)
+        );
+    }
+    let request = Request {
+        system: None,
+        messages: vec![Message::User(UserMessage {
+            content: vec![UserPart::Text("hi".into())],
+        })],
+        tools: vec![],
+        tool_choice: octet_ai::ToolChoice::None,
+        max_output_tokens: Some(64),
+        temperature: None,
+        stop: vec![],
+        reasoning: ReasoningConfig::Effort(octet_ai::ReasoningEffort::Ultra),
+        reasoning_mode: ReasoningMode::Standard,
+        responses: None,
+        output_format: octet_ai::OutputFormat::Text,
+        output_modalities: octet_ai::OutputModalities::Text,
+        compatibility: CompatibilityMode::Strict,
+        cache_retention: octet_ai::CacheRetention::None,
+        session_id: None,
+    };
+    let client = AiClient::new();
+    for model in &models {
+        client.complete(model, request.clone()).await.unwrap();
+    }
+    let requests = server.received_requests().await.unwrap();
+    assert_eq!(requests.len(), 3);
+    let body = |route: &str| -> serde_json::Value {
+        let request = requests
+            .iter()
+            .find(|request| request.url.path() == route)
+            .expect("wire request");
+        serde_json::from_slice(&request.body).unwrap()
+    };
+    assert_eq!(body("/v1/chat/completions")["reasoning_effort"], "ultra");
+    let responses = body("/v1/responses");
+    assert_eq!(responses["reasoning"]["effort"], "max");
+    assert_ne!(responses["reasoning"]["effort"], "ultra");
+    let messages = body("/v1/messages");
+    assert_eq!(messages["output_config"]["effort"], "ultra");
+    assert_eq!(messages["thinking"]["type"], "adaptive");
 }
 
 #[test]
