@@ -44,7 +44,7 @@ sha2 = "0.10"
 subtle = "2"
 tempfile = "3"
 flate2 = "=1.1.11"
-tar = "=0.4.46"
+tar = "=0.4.47"
 base64 = "0.23"
 
 # One `libc::kill(-pgid, SIGKILL)` call terminates a cancelled bash tool's whole
