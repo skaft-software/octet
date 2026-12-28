@@ -2,14 +2,11 @@
 
 ## [Unreleased]
 
-### Added
-
-- Set up a LiteLLM proxy from `/setup` or `octet setup --preset litellm`; the limits and prices its `model/info` reports refresh with the model list.
-
-## [0.10.11] - 2026-12-27
+## [0.10.11] - 2026-12-28
 
 ### Added
 
+- Set up a LiteLLM proxy from `/setup` or `octet setup --preset litellm`; the limits and prices its `model/info` reports refresh with the model list. ([#760](https://github.com/skaft-software/octet/pull/760) by [@balcsida](https://github.com/balcsida))
 - Use Claude Opus 5.6 and Claude Sonnet 5.6 with an Anthropic API key, with 1M context, low–max effort (default medium) and official prices.
 - Send audio to GPT-6.3 Astra through the OpenAI Responses API: WAV, MP3, M4A and Ogg Opus. Codex sign-in stays text and images.
 
