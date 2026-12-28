@@ -83,6 +83,8 @@ pub(super) struct ProcessConnection {
     pub(super) next_id: AtomicU64,
     pub(super) closed: Arc<AtomicBool>,
     pub(super) draining: Arc<AtomicBool>,
+    /// The host ended this generation on purpose while it was still running.
+    pub(super) retired: AtomicBool,
     pub(super) active_admissions: AtomicU64,
     pub(super) slots: StdRwLock<Arc<Semaphore>>,
     #[cfg(feature = "agent")]
@@ -2047,7 +2049,18 @@ impl ProcessConnection {
         }
     }
 
+    /// Whether the process crashed or was killed, rather than being reloaded
+    /// or shut down by the host.
+    pub(super) fn lost(&self) -> bool {
+        !self.retired.load(Ordering::Acquire)
+            && (self.closed.load(Ordering::Acquire) || self.draining.load(Ordering::Acquire))
+    }
+
     pub(super) fn begin_drain(&self) -> bool {
+        // Set before `draining`, so a deliberate drain never looks like a loss.
+        if !self.closed.load(Ordering::Acquire) && !self.draining.load(Ordering::Acquire) {
+            self.retired.store(true, Ordering::Release);
+        }
         if self.draining.swap(true, Ordering::AcqRel) {
             return false;
         }
@@ -2068,6 +2081,7 @@ impl ProcessConnection {
         let limit = read_std_lock(&self.protocol).max_concurrent_requests;
         *write_std_lock(&self.slots) = Arc::new(Semaphore::new(limit));
         self.draining.store(false, Ordering::Release);
+        self.retired.store(false, Ordering::Release);
         update_health(&self.health, ExtensionHealthState::Ready, None);
         true
     }

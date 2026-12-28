@@ -378,6 +378,35 @@ fn permanent_codes_and_generic_connect_errors_never_authorize_outage_waiting() {
 }
 
 #[test]
+fn a_lost_extension_process_is_retried_only_before_output_and_counts_as_possible_usage() {
+    for opened in [false, true] {
+        for saw_generation in [false, true] {
+            let recovery = PendingProviderRecovery {
+                error: AiError::Provider(octet_ai::ProviderError {
+                    code: Some(crate::extension_provider::CONNECTION_LOST_CODE.into()),
+                    kind: Some("extension_provider".into()),
+                    message: "the extension process crashed during the request".into(),
+                    request_id: None,
+                }),
+                qualified: false,
+                saw_generation,
+                opened,
+                exposure: None,
+            };
+            assert_eq!(
+                recovery.replacement_limit(),
+                if saw_generation {
+                    0
+                } else {
+                    MAX_PROVIDER_RETRIES
+                }
+            );
+            assert!(recovery.usage_unknown());
+        }
+    }
+}
+
+#[test]
 fn presend_credential_unavailability_has_no_unknown_billable_usage() {
     for qualified in [false, true] {
         let recovery = PendingProviderRecovery {

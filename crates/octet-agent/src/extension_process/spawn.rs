@@ -387,6 +387,7 @@ pub(super) async fn spawn_connection(
         artifact_store,
         artifact_leases: AtomicU64::new(0),
         artifact_leases_changed: Notify::new(),
+        retired: AtomicBool::new(false),
         artifacts_settled: AtomicBool::new(false),
         provider_registry: config.provider_registry.clone(),
         provider_owner,

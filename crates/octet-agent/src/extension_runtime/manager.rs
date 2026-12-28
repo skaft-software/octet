@@ -982,6 +982,8 @@ impl ExtensionRuntimeManager {
                     ExtensionManagedRuntimeState::ResourceExhausted
                 };
                 runtime.state = runtime_state;
+                // The monitor leaves a runtime in either state alone.
+                runtime.process.set_restart_expected(false);
                 let recent = RecentStatus {
                     provenance: runtime.provenance.clone(),
                     state: runtime_state,
@@ -1090,6 +1092,9 @@ impl ExtensionRuntimeManager {
                             runtime.state = ExtensionManagedRuntimeState::Ready;
                             runtime.restart_attempt = 0;
                             runtime.next_restart = None;
+                            runtime.process.set_restart_expected(
+                                runtime.lifecycle != ExtensionLifecycleProfile::OneShot,
+                            );
                             Some(old_usage)
                         }
                         _ => None,
@@ -1150,6 +1155,7 @@ impl ExtensionRuntimeManager {
             } else if runtime.process.is_running() {
                 ExtensionManagedRuntimeState::Ready
             } else {
+                runtime.process.set_restart_expected(false);
                 ExtensionManagedRuntimeState::Parked
             };
         }
@@ -1282,6 +1288,7 @@ impl Drop for ReloadTransition {
         ) {
             ExtensionManagedRuntimeState::Ready
         } else {
+            runtime.process.set_restart_expected(false);
             ExtensionManagedRuntimeState::Parked
         };
     }
@@ -1727,6 +1734,7 @@ impl ExtensionSessionBinding {
                         // Transfer the charge under the same state lock as the
                         // runtime insertion; shutdown cannot release it twice.
                         reservation.disarm();
+                        process.set_restart_expected(!one_shot);
                         state.active.insert(
                             key.clone(),
                             ManagedRuntime {

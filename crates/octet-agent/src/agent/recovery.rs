@@ -114,6 +114,18 @@ pub(super) fn provider_requests_connection_refresh(error: &octet_ai::ProviderErr
         || (code.contains("websocket") && code.contains("connection") && code.contains("limit"))
 }
 
+/// The extension process serving the request crashed, and its supervised
+/// replacement can take the turn. The provider may have received the request.
+pub(super) fn extension_connection_lost(error: &AiError) -> bool {
+    match error {
+        AiError::StreamFailure { inner, .. } => extension_connection_lost(inner),
+        AiError::Provider(error) => {
+            error.code.as_deref() == Some(crate::extension_provider::CONNECTION_LOST_CODE)
+        }
+        _ => false,
+    }
+}
+
 pub(super) fn permanent_provider_error(error: &octet_ai::ProviderError) -> bool {
     error.is_permanent()
 }
@@ -207,6 +219,7 @@ pub(super) fn retryable_stream_start(error: &AiError) -> bool {
     // A dropped body before output may be replaced, but it is not a pre-send
     // failure: usage_unknown() still charges the attempt's exposure.
     retryable_before_generation(error)
+        || extension_connection_lost(error)
         || matches!(error, AiError::Transport(transport) if transport.phase == octet_ai::TransportPhase::Body && !transport.timeout)
         || matches!(
             error,
@@ -421,7 +434,7 @@ impl PendingProviderRecovery {
         } else if self.qualified && interrupted_inference_error(&self.error) {
             MAX_INFERENCE_REPLACEMENTS
         } else if !self.saw_generation
-            && if self.opened {
+            && if self.opened || extension_connection_lost(&self.error) {
                 retryable_stream_start(&self.error)
             } else {
                 retryable_before_generation(&self.error)
@@ -437,6 +450,7 @@ impl PendingProviderRecovery {
         self.saw_generation
             // A replay-authorized gateway 5xx is not proof of zero billing.
             || http_usage_unknown(&self.error)
+            || extension_connection_lost(&self.error)
             || (self.opened && !retryable_before_generation(&self.error))
             || interrupted_inference_error(&self.error)
     }

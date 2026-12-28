@@ -220,6 +220,21 @@ while True:
         text = "LOCAL-PROVIDER-%s" % os.getpid()
         with open(VARIANT_PATH + ".streams", "a") as trace:
             trace.write(text + "\n")
+        # The first process dies mid-turn; its supervised replacement answers.
+        if variant.startswith("crash") and not os.path.exists(VARIANT_PATH + ".crashed"):
+            open(VARIANT_PATH + ".crashed", "w").close()
+            if variant == "crash-after-output":
+                for sequence, (kind, payload) in enumerate([
+                        ("started", {"response_id": stream_id}), ("text_start", {"index": 0}),
+                        ("text_delta", {"index": 0, "delta": "partial"})]):
+                    send({"jsonrpc": "2.0", "method": "provider/event", "params": {
+                        "stream_id": stream_id, "sequence": sequence, "kind": kind, "payload": payload}})
+                time.sleep(0.3)
+            if variant == "crash-changed":
+                open(VARIANT_PATH, "w").write("limits")
+            sys.stderr.write("fixture adapter fault\n")
+            sys.stderr.flush()
+            os._exit(9)
         events = [("started", {"response_id": stream_id}), ("text_start", {"index": 0}),
                   ("text_delta", {"index": 0, "delta": text}), ("text_end", {"index": 0}),
                   ("finished", {"stop_reason": "stop"})]
@@ -1043,5 +1058,108 @@ async fn the_same_identity_from_another_extension_is_not_rebound() {
     );
     assert_eq!(app.model.endpoint.id, first);
     assert_eq!(app.agent.model().endpoint.id, first);
+    app.executable_extensions.shutdown().await;
+}
+
+fn provider_stream_calls(directory: &Path) -> usize {
+    std::fs::read_to_string(directory.join("extensions/rebind-provider/variant.streams"))
+        .unwrap()
+        .lines()
+        .count()
+}
+
+/// The adapter process dies after accepting a turn but before any output. The
+/// supervised replacement declares the same model, so the turn is sent again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_provider_crash_before_output_is_retried_on_the_restarted_process() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut app = provider_app_with(directory.path(), &[("rebind-provider", "crash")]);
+    let first = app.model.endpoint.id.clone();
+    let output = tokio::time::timeout(
+        Duration::from_secs(40),
+        app.agent.complete("survive the crash"),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(output.text.starts_with("LOCAL-PROVIDER-"));
+    assert_eq!(provider_stream_calls(directory.path()), 2);
+
+    // The next prompt binds to the replacement without selecting the model again.
+    app.synchronize_extension_provider_catalog_for_request()
+        .unwrap();
+    assert_eq!(app.model.endpoint.id, first);
+    assert_bound_to_live_route(&app);
+    app.agent.complete("next prompt").await.unwrap();
+    assert_eq!(provider_stream_calls(directory.path()), 3);
+    app.executable_extensions.shutdown().await;
+}
+
+/// Output already reached the user, so sending the turn again could repeat it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_provider_crash_after_output_fails_the_turn_once() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut app = provider_app_with(
+        directory.path(),
+        &[("rebind-provider", "crash-after-output")],
+    );
+    let result = tokio::time::timeout(Duration::from_secs(40), app.agent.complete("partial"))
+        .await
+        .unwrap();
+    assert!(result.is_err());
+    assert_eq!(provider_stream_calls(directory.path()), 1);
+    app.executable_extensions.shutdown().await;
+}
+
+/// A replacement that declares a different model never receives the turn.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_provider_crash_never_resends_to_a_changed_declaration() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut app = provider_app_with(directory.path(), &[("rebind-provider", "crash-changed")]);
+    let result = tokio::time::timeout(Duration::from_secs(40), app.agent.complete("changed"))
+        .await
+        .unwrap();
+    assert!(result.is_err());
+    assert_eq!(provider_stream_calls(directory.path()), 1);
+    app.executable_extensions.shutdown().await;
+}
+
+/// The adapter dies between prompts. The model stays selected while its process
+/// restarts, and the next prompt waits for the replacement.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_provider_crash_between_prompts_keeps_the_model_selected() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut app = provider_app(directory.path());
+    let endpoint = app.model.endpoint.id.clone();
+    let first = app.agent.complete("before the crash").await.unwrap().text;
+    let pid = first.strip_prefix("LOCAL-PROVIDER-").unwrap();
+    assert!(std::process::Command::new("kill")
+        .args(["-9", pid])
+        .status()
+        .unwrap()
+        .success());
+    let manager = app.executable_extensions.runtime_manager().unwrap().clone();
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while manager.statuses().iter().any(|status| {
+            status.state == octet_agent::extension_runtime::ExtensionManagedRuntimeState::Ready
+        }) {
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+    })
+    .await
+    .unwrap();
+    app.synchronize_extension_provider_catalog_for_request()
+        .unwrap();
+    assert_eq!(app.model.endpoint.id, endpoint);
+    let second = tokio::time::timeout(
+        Duration::from_secs(40),
+        app.agent.complete("after the crash"),
+    )
+    .await
+    .unwrap()
+    .unwrap()
+    .text;
+    assert!(second.starts_with("LOCAL-PROVIDER-"));
+    assert_ne!(second, first);
     app.executable_extensions.shutdown().await;
 }

@@ -198,10 +198,13 @@ pub(super) async fn wait_for_supervisor_revival(
             return false;
         }
         let active_generation = read_std_lock(&current_inner.connection).generation;
-        drop(current_inner);
         if active_generation != parked_generation {
+            current_inner
+                .restart_expected
+                .store(true, Ordering::Release);
             return true;
         }
+        drop(current_inner);
         tokio::time::sleep(SUPERVISOR_POLL).await;
     }
 }
@@ -279,6 +282,9 @@ pub(super) async fn supervise_extension(inner: Weak<ExtensionProcessInner>) {
                     current_inner.descriptor.manifest.name
                 ),
             });
+            current_inner
+                .restart_expected
+                .store(false, Ordering::Release);
             drop(current_inner);
             if wait_for_supervisor_revival(&inner, generation).await {
                 restart_attempts = 0;
@@ -343,6 +349,9 @@ pub(super) async fn supervise_extension(inner: Weak<ExtensionProcessInner>) {
                         current_inner.descriptor.manifest.name
                     ),
                 });
+                current_inner
+                    .restart_expected
+                    .store(false, Ordering::Release);
                 drop(current_inner);
                 if wait_for_supervisor_revival(&inner, generation).await {
                     restart_attempts = 0;

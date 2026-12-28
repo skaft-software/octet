@@ -494,6 +494,7 @@ bounds below count UTF-8 bytes; encoded JSON bounds count serialized bytes.
 | Encoded stream event payload / events | 65,536 bytes / 100,000 |
 | Stream ingress buffer / acceptance timeout | 32 events / 30 s |
 | Stream idle timeout / overall deadline | 15 min / 60 min |
+| Wait for a crashed provider process to restart | 30 s |
 | Portable service integer magnitude / nesting depth | 9,007,199,254,740,991 / 32 |
 | Result content parts / referenced media | 256 / 64 MiB |
 | Structured result / metadata | 256 KiB / 64 KiB |
@@ -501,6 +502,12 @@ bounds below count UTF-8 bytes; encoded JSON bounds count serialized bytes.
 Service-specific resource, UI, schema, artifact and snapshot profiles are in the
 [protocol reference](PROTOCOL-REFERENCE.md); do not replace those checks with
 these common data limits.
+
+If a provider process crashes, the host restarts it. A replacement that declares
+the same provider and model keeps the selected model and takes later requests.
+A turn that had produced no output is sent again to the replacement, up to the
+normal provider retry limit, so a provider can receive one turn twice. A turn that
+had produced output fails and is not sent again. A deliberate reload is not a crash.
 
 ## Optional API 0.4 cache-warming advice
 

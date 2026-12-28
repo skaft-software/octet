@@ -131,6 +131,14 @@ pub trait HostStreamTransport: Send + Sync {
         diagnostics: Vec<Diagnostic>,
     ) -> Result<ResponseStream, AiError>;
 
+    /// Waits, within a bound, until this transport can take a request.
+    ///
+    /// The client calls it once per request, before it selects the route. A
+    /// transport whose backing process is being restarted waits here.
+    async fn ready(&self) -> Result<(), AiError> {
+        Ok(())
+    }
+
     #[allow(missing_docs)]
     fn supports_request_hooks(&self) -> bool {
         false

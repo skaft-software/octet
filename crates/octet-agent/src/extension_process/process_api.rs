@@ -81,6 +81,7 @@ impl ExtensionProcess {
             false,
         )
         .await?;
+        let restart_expected = config.supervise;
         let process = Self {
             inner: Arc::new(ExtensionProcessInner {
                 host_state: StdRwLock::new(config.host_state.clone()),
@@ -98,6 +99,7 @@ impl ExtensionProcess {
                 generation_changed: Arc::new(Notify::new()),
                 reload_guard: Mutex::new(()),
                 supervisor_cancelled: AtomicBool::new(false),
+                restart_expected: AtomicBool::new(restart_expected),
                 artifact_store,
                 approval_store,
                 lifecycle: StdMutex::new(ActiveLifecycleState::default()),
@@ -408,11 +410,35 @@ impl ExtensionProcess {
                 return Err(provider_unavailable_error());
             }
         }
+        let selected_matches = |route: &crate::extension_provider::ExtensionProviderRoute| {
+            provider_protocol_name(selected.protocol) == Some(route.model.protocol.as_str())
+                && selected.pricing
+                    == route
+                        .model_metadata
+                        .as_ref()
+                        .and_then(|metadata| metadata.pricing.clone())
+        };
+        let projected = match self.inner.provider_route_state(projected) {
+            ProviderRouteState::Live(route) => route,
+            // The stream itself waits for the replacement and checks its route.
+            ProviderRouteState::Restarting if selected_matches(projected) => {
+                return Ok(Arc::new(ExtensionProviderStreamTransport {
+                    process: Arc::downgrade(&self.inner),
+                    binding: provider_stream::ProviderRouteBinding::Prepared {
+                        captured: projected.clone(),
+                        selected,
+                    },
+                }));
+            }
+            ProviderRouteState::Restarting | ProviderRouteState::Gone => {
+                return Err(provider_unavailable_error());
+            }
+        };
         if !connection_is_usable(&connection)
+            || projected.owner != connection.provider_owner
             || connection
                 .require_api_v03_host_method(methods::PROVIDER_STREAM)
                 .is_err()
-            || projected.owner != connection.provider_owner
         {
             return Err(provider_unavailable_error());
         }
@@ -429,12 +455,7 @@ impl ExtensionProcess {
             || captured.provider != projected.provider
             || captured.model != projected.model
             || captured.model_metadata != projected.model_metadata
-            || provider_protocol_name(selected.protocol) != Some(captured.model.protocol.as_str())
-            || selected.pricing
-                != captured
-                    .model_metadata
-                    .as_ref()
-                    .and_then(|metadata| metadata.pricing.clone())
+            || !selected_matches(&captured)
         {
             return Err(provider_unavailable_error());
         }
@@ -442,6 +463,36 @@ impl ExtensionProcess {
             process: Arc::downgrade(&self.inner),
             binding: provider_stream::ProviderRouteBinding::Prepared { captured, selected },
         }))
+    }
+
+    /// Whether `route` is callable on this process, or will be once the
+    /// supervised replacement of its crashed generation is ready.
+    pub fn serves_provider_route(
+        &self,
+        route: &crate::extension_provider::ExtensionProviderRoute,
+    ) -> bool {
+        !matches!(
+            self.inner.provider_route_state(route),
+            ProviderRouteState::Gone
+        )
+    }
+
+    /// Whether `route` was lost in a crash and its replacement is not ready yet.
+    pub fn provider_route_is_restarting(
+        &self,
+        route: &crate::extension_provider::ExtensionProviderRoute,
+    ) -> bool {
+        matches!(
+            self.inner.provider_route_state(route),
+            ProviderRouteState::Restarting
+        )
+    }
+
+    /// Records whether the owning supervisor restarts this process after a crash.
+    pub(crate) fn set_restart_expected(&self, expected: bool) {
+        self.inner
+            .restart_expected
+            .store(expected, Ordering::Release);
     }
 
     /// Builds the current ambient execution context for command, hook,
@@ -2774,6 +2825,21 @@ impl ExtensionProcess {
                     "extension process generation space is exhausted".to_owned(),
                 )
             })?;
+        let previous = read_std_lock(&self.inner.connection).clone();
+        if let Some(registry) = previous
+            .provider_registry
+            .as_ref()
+            .filter(|_| previous.lost())
+        {
+            registry.record_crash_replacement(
+                &previous.provider_owner,
+                &ExtensionProviderOwner {
+                    extension_instance_id: self.inner.instance_id.clone(),
+                    generation,
+                },
+            );
+        }
+        drop(previous);
         let host_state = read_std_lock(&self.inner.host_state).clone();
         let (candidate_events, candidate_event_rx) = broadcast::channel(EXTENSION_EVENT_CAPACITY);
         let (replacement, contributions) = spawn_connection(

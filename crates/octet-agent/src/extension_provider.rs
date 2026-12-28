@@ -113,6 +113,10 @@ pub struct ExtensionProviderCatalogEntry {
     pub authorization: ExtensionProviderAuthorizationStatus,
 }
 
+/// Host-owned error code for a request whose extension process crashed under it
+/// while a supervised replacement is expected.
+pub(crate) const CONNECTION_LOST_CODE: &str = "extension_connection_lost";
+
 /// Route selected for a currently callable extension-provider model.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ExtensionProviderRoute {
@@ -121,6 +125,9 @@ pub struct ExtensionProviderRoute {
     pub registration_revision: usize,
     /// Generation that owns the provider stream endpoint.
     pub owner: ExtensionProviderOwner,
+    /// First generation of the unbroken run of crash replacements that `owner`
+    /// belongs to. A crash restart keeps it; a deliberate reload starts a new one.
+    pub lineage: u64,
     /// Secret-free provider declaration.
     pub provider: api_v04::ProviderDefinition,
     /// Selected model declaration.
@@ -177,6 +184,18 @@ struct RegistryState {
     revision: usize,
     providers: BTreeMap<String, ProviderRecord>,
     initial_catalog_complete: BTreeSet<ExtensionProviderOwner>,
+    /// First generation of the lineage each crash replacement belongs to.
+    /// Holds at most the newest replacement and its predecessor per instance.
+    lineages: BTreeMap<ExtensionProviderOwner, u64>,
+}
+
+impl RegistryState {
+    fn lineage(&self, owner: &ExtensionProviderOwner) -> u64 {
+        self.lineages
+            .get(owner)
+            .copied()
+            .unwrap_or(owner.generation)
+    }
 }
 
 /// Shared registry for all executable extension provider declarations.
@@ -385,6 +404,57 @@ impl ExtensionProviderRegistry {
         }
     }
 
+    /// Records that `replacement` takes over from the crashed `previous` in the
+    /// same instance. Call it before the replacement can publish its catalog.
+    pub(crate) fn record_crash_replacement(
+        &self,
+        previous: &ExtensionProviderOwner,
+        replacement: &ExtensionProviderOwner,
+    ) {
+        let mut state = lock_registry(&self.state);
+        let lineage = state.lineage(previous);
+        state.lineages.retain(|owner, _| {
+            owner.extension_instance_id != replacement.extension_instance_id || owner == previous
+        });
+        state.lineages.insert(replacement.clone(), lineage);
+    }
+
+    /// The callable route that continues `route` on `owner`: the same model,
+    /// declared again by a crash replacement of the process that declared it.
+    pub(crate) fn crash_successor(
+        &self,
+        route: &ExtensionProviderRoute,
+        owner: &ExtensionProviderOwner,
+    ) -> Option<ExtensionProviderRoute> {
+        self.resolve(&route.provider.id, &route.model.id)
+            .filter(|successor| {
+                successor.owner == *owner
+                    && owner.extension_instance_id == route.owner.extension_instance_id
+                    && successor.lineage == route.lineage
+                    && successor.provider == route.provider
+                    && successor.model == route.model
+                    && successor.model_metadata == route.model_metadata
+            })
+    }
+
+    /// Whether `owner` is the process that declared `route` or one of its crash
+    /// replacements.
+    pub(crate) fn owner_continues(
+        &self,
+        route: &ExtensionProviderRoute,
+        owner: &ExtensionProviderOwner,
+    ) -> bool {
+        owner.extension_instance_id == route.owner.extension_instance_id
+            && lock_registry(&self.state).lineage(owner) == route.lineage
+    }
+
+    /// Whether `owner` finished declaring its initial providers.
+    pub(crate) fn initial_catalog_is_complete(&self, owner: &ExtensionProviderOwner) -> bool {
+        lock_registry(&self.state)
+            .initial_catalog_complete
+            .contains(owner)
+    }
+
     /// Marks an owner's complete initial provider-registration batch as settled.
     ///
     /// The API 0.3 `providers/complete` notification is intentionally
@@ -486,6 +556,7 @@ impl ExtensionProviderRegistry {
                     .map(|model| ExtensionProviderRoute {
                         registration_revision: record.revision,
                         owner: record.owner.clone(),
+                        lineage: state.lineage(&record.owner),
                         provider: record.provider.clone(),
                         model: model.clone(),
                         model_metadata: record.model_metadata.get(model_id).cloned(),
@@ -513,6 +584,7 @@ impl ExtensionProviderRegistry {
         let route = ExtensionProviderRoute {
             registration_revision: record.revision,
             owner: record.owner.clone(),
+            lineage: state.lineage(&record.owner),
             provider: record.provider.clone(),
             model: expected.model.clone(),
             model_metadata: expected.model_metadata.clone(),
@@ -1320,6 +1392,37 @@ mod tests {
             .unwrap();
         assert!(!registry.route_is_active(&authorized));
         assert!(registry.route_is_active(&registry.resolve("fixture", "model").unwrap()));
+    }
+
+    #[test]
+    fn a_route_continues_through_repeated_crashes_but_not_a_deliberate_reload() {
+        let registry = ExtensionProviderRegistry::new();
+        let declare = |generation| {
+            registry
+                .register(owner(generation), register_params("fixture", "model"))
+                .unwrap();
+            registry.complete_initial_catalog(&owner(generation));
+        };
+        declare(1);
+        let route = registry.resolve("fixture", "model").unwrap();
+        for crashed in [1, 2] {
+            registry.remove_owner(&owner(crashed));
+            registry.record_crash_replacement(&owner(crashed), &owner(crashed + 1));
+            assert!(registry.owner_continues(&route, &owner(crashed + 1)));
+            assert!(registry
+                .crash_successor(&route, &owner(crashed + 1))
+                .is_none());
+            declare(crashed + 1);
+            let successor = registry
+                .crash_successor(&route, &owner(crashed + 1))
+                .unwrap();
+            assert_eq!(successor.lineage, route.lineage);
+        }
+        // Nothing is recorded for a deliberate reload.
+        registry.remove_owner(&owner(3));
+        declare(4);
+        assert!(!registry.owner_continues(&route, &owner(4)));
+        assert!(registry.crash_successor(&route, &owner(4)).is_none());
     }
 
     #[test]

@@ -90,7 +90,8 @@ impl ExecutableExtensions {
             .find(|process| {
                 let descriptor = process.descriptor();
                 process.extension_instance_id() == route.owner.extension_instance_id
-                    && process.health_snapshot().generation == route.owner.generation
+                    && (process.health_snapshot().generation == route.owner.generation
+                        || process.serves_provider_route(route))
                     && descriptor.manifest.name == facts.extension.0
                     && descriptor.manifest_path == facts.extension.1
             })
@@ -418,6 +419,8 @@ pub(super) struct ProviderCatalogProjection {
     pub(super) problems: Vec<String>,
     pub(super) facts: BTreeMap<String, ProjectedProviderRoute>,
     reload: Option<ProviderReloadSelection>,
+    /// When a projected provider's process crashed and began restarting.
+    restarting_since: Option<std::time::Instant>,
 }
 
 struct ProviderReloadSelection {
@@ -689,8 +692,8 @@ impl ExtensionProviderRuntime {
 
     /// Reconciles ready provider declarations into the local model catalog.
     ///
-    /// Each synthesized endpoint is fenced by the owner instance and process
-    /// generation. A replacement or authorization revocation therefore removes
+    /// Each synthesized endpoint is fenced by the owner instance and lineage. A
+    /// deliberate replacement or authorization revocation therefore removes
     /// the old model and host stream transport before a newer route is made
     /// selectable. Extension-declared URLs, headers, credentials, and leases
     /// never enter this projection.
@@ -739,20 +742,43 @@ impl ExtensionProviderRuntime {
             };
         }
 
+        // A crashed provider comes back under the same endpoints, so its models
+        // stay selected while it restarts. Withdrawing them here would drop the
+        // transport under turns and subagents that are waiting for it.
+        let restarting = projection.facts.values().any(|facts| {
+            processes.iter().any(|process| {
+                process.extension_instance_id() == facts.route.owner.extension_instance_id
+                    && process.provider_route_is_restarting(&facts.route)
+            })
+        });
+        if restarting {
+            let since = *projection
+                .restarting_since
+                .get_or_insert_with(std::time::Instant::now);
+            if since.elapsed() < PROVIDER_RESTART_HOLD {
+                return ProviderCatalogReport {
+                    problems: projection.problems.clone(),
+                    ..Default::default()
+                };
+            }
+        } else {
+            projection.restarting_since = None;
+        }
+
         // A synchronization after the first projection is a live change to a
         // running session. Models that were not projected before are reported
         // through the existing notice surface; the first projection stays quiet.
         let live_change = projection.revision.is_some();
         let previously_projected = projection.routes.keys().cloned().collect::<BTreeSet<_>>();
         let mut newly_live = Vec::new();
-        for (model, endpoint) in std::mem::take(&mut projection.routes) {
+        let previous_routes = std::mem::take(&mut projection.routes);
+        for (model, endpoint) in previous_routes.clone() {
             projection.facts.remove(&model);
             let model = ModelId(model);
             catalog.remove_model_if_endpoint(&model, &endpoint);
             if let Some(native) = projection.native_models.remove(&model.0) {
                 let _ = catalog.register_model((*native.spec).clone());
             }
-            client.remove_host_stream_transport(&endpoint);
             catalog.remove_endpoint_if_unused(&endpoint);
         }
 
@@ -950,6 +976,18 @@ impl ExtensionProviderRuntime {
                 projection.routes.insert(model_id.0, endpoint_id);
             }
         }
+        // An endpoint that is projected again already has its new transport.
+        // Removing the old one first would briefly expose the endpoint's
+        // placeholder URL to a concurrent subagent request.
+        let live = projection
+            .routes
+            .values()
+            .collect::<std::collections::HashSet<_>>();
+        for endpoint in previous_routes.values() {
+            if !live.contains(endpoint) {
+                client.remove_host_stream_transport(endpoint);
+            }
+        }
         projection.revision = Some(revision);
         projection.desired = desired;
         projection.problems = diagnostics.clone();
@@ -1043,6 +1081,9 @@ impl ExtensionProviderRuntime {
     }
 }
 
+/// Matches the time a request waits for the same restart.
+const PROVIDER_RESTART_HOLD: Duration = Duration::from_secs(30);
+
 pub(super) fn extension_provider_model_id(provider_id: &str, model_id: &str) -> ModelId {
     ModelId(format!("{provider_id}/{model_id}"))
 }
@@ -1065,7 +1106,9 @@ pub(super) fn extension_provider_endpoint_id(
     digest.update(b"octet-coding-agent-extension-provider-endpoint-v2\0");
     digest.update(route.owner.extension_instance_id.as_bytes());
     digest.update([0]);
-    digest.update(route.owner.generation.to_le_bytes());
+    // The lineage survives a crash restart, which keeps the selected model, but
+    // changes on a deliberate reload, which needs the host's reload receipt.
+    digest.update(route.lineage.to_le_bytes());
     digest.update(
         serde_json::to_vec(&(&route.provider, &route.model, &route.model_metadata))
             .expect("provider route declarations serialize"),

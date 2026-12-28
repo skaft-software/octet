@@ -15,6 +15,92 @@ pub(super) enum ProviderRouteBinding {
     },
 }
 
+impl ProviderRouteBinding {
+    fn captured(&self) -> &crate::extension_provider::ExtensionProviderRoute {
+        match self {
+            Self::Projected(route) => route,
+            Self::Prepared { captured, .. } => captured,
+        }
+    }
+}
+
+/// How long a request waits for the replacement of a crashed extension.
+const PROVIDER_RESTART_WAIT: Duration = Duration::from_secs(30);
+const PROVIDER_RESTART_POLL: Duration = Duration::from_millis(50);
+
+/// Where a captured provider route stands after its process may have crashed.
+pub(super) enum ProviderRouteState {
+    /// The captured route, or the same declaration on the crash replacement.
+    Live(Box<crate::extension_provider::ExtensionProviderRoute>),
+    /// The process crashed and its supervised replacement is not ready yet.
+    Restarting,
+    /// Reloaded, stopped, parked, or declared differently by the replacement.
+    Gone,
+}
+
+impl ExtensionProcessInner {
+    fn restart_expected(&self) -> bool {
+        self.restart_expected.load(Ordering::Acquire) && !supervisor_is_stopping(self)
+    }
+
+    pub(super) fn provider_route_state(
+        &self,
+        captured: &crate::extension_provider::ExtensionProviderRoute,
+    ) -> ProviderRouteState {
+        let connection = read_std_lock(&self.connection).clone();
+        let owner = &connection.provider_owner;
+        let Some(registry) = connection.provider_registry.as_ref() else {
+            return ProviderRouteState::Gone;
+        };
+        if !registry.owner_continues(captured, owner) {
+            return ProviderRouteState::Gone;
+        }
+        if connection.lost() {
+            return if self.restart_expected() {
+                ProviderRouteState::Restarting
+            } else {
+                ProviderRouteState::Gone
+            };
+        }
+        if captured.owner == *owner {
+            return ProviderRouteState::Live(Box::new(captured.clone()));
+        }
+        // Completion is read first: it is published after the declarations.
+        let complete = registry.initial_catalog_is_complete(owner);
+        match registry.crash_successor(captured, owner) {
+            Some(successor) => ProviderRouteState::Live(Box::new(successor)),
+            None if complete => ProviderRouteState::Gone,
+            None => ProviderRouteState::Restarting,
+        }
+    }
+}
+
+/// The error for a request whose extension process was lost under it. When a
+/// supervised replacement is expected the caller may send the turn again, so
+/// the error carries a host-owned retryable code; otherwise it is `fallback`.
+/// The request may already have reached the provider.
+fn lost_or(
+    process: &Weak<ExtensionProcessInner>,
+    connection: &ProcessConnection,
+    fallback: AiError,
+) -> AiError {
+    if !connection.lost()
+        || !process
+            .upgrade()
+            .is_some_and(|process| process.restart_expected())
+    {
+        return fallback;
+    }
+    AiError::Provider(ProviderError {
+        code: Some(crate::extension_provider::CONNECTION_LOST_CODE.to_owned()),
+        kind: Some("extension_provider".to_owned()),
+        message:
+            "the extension process crashed during the request; octet restarts it automatically"
+                .to_owned(),
+        request_id: None,
+    })
+}
+
 pub(super) struct ProviderStreamCancellation {
     pub(super) connection: Weak<ProcessConnection>,
     pub(super) stream_id: String,
@@ -382,8 +468,8 @@ pub(super) fn provider_protocol_name(protocol: Protocol) -> Option<&'static str>
     }
 }
 
-pub(super) fn extension_provider_response_stream(
-    connection: Arc<ProcessConnection>,
+fn extension_provider_response_stream(
+    (process, connection): (Weak<ExtensionProcessInner>, Arc<ProcessConnection>),
     stream_id: String,
     mut receiver: mpsc::Receiver<api_v04::ProviderStreamEvent>,
     model: HostStreamModel,
@@ -409,12 +495,13 @@ pub(super) fn extension_provider_response_stream(
         let deadline = started_at + connection.provider_stream_deadline;
         let mut last_event_at = started_at;
 
+        let lost_or = |fallback| lost_or(&process, &connection, fallback);
         loop {
             if !connection_is_usable(&connection) {
-                Err(connection_unavailable_error(&connection))?;
+                Err(lost_or(connection_unavailable_error(&connection)))?;
             }
             if !route.0.route_is_active(&route.1) {
-                Err(provider_unavailable_error())?;
+                Err(lost_or(provider_unavailable_error()))?;
             }
             let idle_deadline = last_event_at + connection.provider_stream_idle_timeout;
             let waiting = tokio::select! {
@@ -424,7 +511,7 @@ pub(super) fn extension_provider_response_stream(
                 _ = route.0.route_invalidated(&route.1) => ProviderStreamWait::RouteInvalidated,
             };
             let event = match waiting {
-                ProviderStreamWait::RouteInvalidated => Err(connection_unavailable_error(&connection))?,
+                ProviderStreamWait::RouteInvalidated => Err(lost_or(connection_unavailable_error(&connection)))?,
                 ProviderStreamWait::Deadline => Err(provider_transport_error(
                     TransportPhase::Body,
                     true,
@@ -437,14 +524,14 @@ pub(super) fn extension_provider_response_stream(
                 ))?,
                 ProviderStreamWait::Event(Some(event)) => event,
                 ProviderStreamWait::Event(None) => {
-                    Err(AiError::StreamProtocol(octet_ai::StreamProtocolError::MissingFinish))?
+                    Err(lost_or(AiError::StreamProtocol(octet_ai::StreamProtocolError::MissingFinish)))?
                 }
             };
             if !connection_is_usable(&connection) {
-                Err(connection_unavailable_error(&connection))?;
+                Err(lost_or(connection_unavailable_error(&connection)))?;
             }
             if !route.0.route_is_active(&route.1) {
-                Err(provider_unavailable_error())?;
+                Err(lost_or(provider_unavailable_error()))?;
             }
             last_event_at = tokio::time::Instant::now();
             assembler.observe_transport_event()?;
@@ -503,8 +590,41 @@ pub(super) fn extension_provider_response_stream(
     })
 }
 
+/// `captured`, or the route that continues it on a crash replacement. Callers
+/// still check that the returned route is active before using it.
+fn live_route(
+    process: &ExtensionProcessInner,
+    captured: &crate::extension_provider::ExtensionProviderRoute,
+) -> crate::extension_provider::ExtensionProviderRoute {
+    match process.provider_route_state(captured) {
+        ProviderRouteState::Live(route) => *route,
+        ProviderRouteState::Restarting | ProviderRouteState::Gone => captured.clone(),
+    }
+}
+
 #[async_trait::async_trait]
 impl HostStreamTransport for ExtensionProviderStreamTransport {
+    async fn ready(&self) -> Result<(), AiError> {
+        let deadline = tokio::time::Instant::now() + PROVIDER_RESTART_WAIT;
+        loop {
+            let Some(process) = self.process.upgrade() else {
+                return Ok(());
+            };
+            if !matches!(
+                process.provider_route_state(self.binding.captured()),
+                ProviderRouteState::Restarting
+            ) {
+                return Ok(());
+            }
+            if tokio::time::Instant::now() >= deadline {
+                let connection = read_std_lock(&process.connection).clone();
+                return Err(connection_unavailable_error(&connection));
+            }
+            drop(process);
+            tokio::time::sleep(PROVIDER_RESTART_POLL).await;
+        }
+    }
+
     fn supports_request_hooks(&self) -> bool {
         self.process.upgrade().is_some_and(|process| {
             let connection = read_std_lock(&process.connection);
@@ -527,15 +647,12 @@ impl HostStreamTransport for ExtensionProviderStreamTransport {
     }
 
     fn custom_http_model(&self, selected: &octet_ai::Model) -> Option<octet_ai::Model> {
-        let captured = match &self.binding {
-            ProviderRouteBinding::Projected(route) => route,
-            ProviderRouteBinding::Prepared { captured, .. } => captured,
-        };
+        let process = self.process.upgrade()?;
+        let captured = &live_route(&process, self.binding.captured());
         let metadata = captured.model_metadata.as_ref()?;
         if metadata.inherit_provider.is_some() || metadata.base_url.is_empty() {
             return None;
         }
-        let process = self.process.upgrade()?;
         let connection = read_std_lock(&process.connection).clone();
         if !connection_is_usable(&connection) || captured.owner != connection.provider_owner {
             return None;
@@ -573,16 +690,13 @@ impl HostStreamTransport for ExtensionProviderStreamTransport {
     }
 
     fn native_model(&self) -> Option<octet_ai::Model> {
-        let captured = match &self.binding {
-            ProviderRouteBinding::Projected(route) => route,
-            ProviderRouteBinding::Prepared { captured, .. } => captured,
-        };
+        let process = self.process.upgrade()?;
+        let captured = &live_route(&process, self.binding.captured());
         captured
             .model_metadata
             .as_ref()?
             .inherit_provider
             .as_ref()?;
-        let process = self.process.upgrade()?;
         let connection = read_std_lock(&process.connection).clone();
         if !connection_is_usable(&connection) || captured.owner != connection.provider_owner {
             return None;
@@ -743,21 +857,19 @@ impl ExtensionProviderStreamTransport {
         let Some(registry) = connection.provider_registry.clone() else {
             return Err(provider_unavailable_error());
         };
-        let (projected, mut route) = match &self.binding {
-            ProviderRouteBinding::Projected(projected) => {
-                let route = registry
-                    .resolve(&projected.provider.id, &projected.model.id)
-                    .ok_or_else(provider_unavailable_error)?;
-                (projected, route)
-            }
-            ProviderRouteBinding::Prepared { captured, selected } => {
+        let projected = &live_route(&process, self.binding.captured());
+        let mut route = match &self.binding {
+            ProviderRouteBinding::Projected(_) => registry
+                .resolve(&projected.provider.id, &projected.model.id)
+                .ok_or_else(provider_unavailable_error)?,
+            ProviderRouteBinding::Prepared { selected, .. } => {
                 if model.id != selected.id
                     || model.protocol != selected.protocol
                     || model.pricing != selected.pricing
                 {
                     return Err(provider_unavailable_error());
                 }
-                (captured, captured.clone())
+                projected.clone()
             }
         };
         let Some(provider_protocol) = provider_protocol_name(model.protocol) else {
@@ -914,7 +1026,16 @@ impl ExtensionProviderStreamTransport {
             })?,
             Err(error) => {
                 connection.cancel_provider_stream(&stream_id, "stream request failed");
-                return Err(provider_stream_request_error(error));
+                let closed = matches!(
+                    error,
+                    ExtensionRuntimeError::Closed(_) | ExtensionRuntimeError::Cancelled { .. }
+                );
+                let error = provider_stream_request_error(error);
+                return Err(if closed {
+                    lost_or(&self.process, &connection, error)
+                } else {
+                    error
+                });
             }
         };
         if accepted.stream_id != stream_id {
@@ -936,12 +1057,16 @@ impl ExtensionProviderStreamTransport {
         if !connection_is_usable(&connection) || !registry.route_is_active(&route) {
             connection
                 .cancel_provider_stream(&stream_id, "provider route changed before admission");
-            return Err(provider_unavailable_error());
+            return Err(lost_or(
+                &self.process,
+                &connection,
+                provider_unavailable_error(),
+            ));
         }
 
         opening_cancellation.disarm();
         Ok(extension_provider_response_stream(
-            connection,
+            (self.process.clone(), connection),
             stream_id,
             receiver,
             model,

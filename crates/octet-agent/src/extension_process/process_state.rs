@@ -260,6 +260,8 @@ pub(super) struct ExtensionProcessInner {
     pub(super) generation_changed: Arc<Notify>,
     pub(super) reload_guard: Mutex<()>,
     pub(super) supervisor_cancelled: AtomicBool,
+    /// Whether a supervisor restarts this process after a crash.
+    pub(super) restart_expected: AtomicBool,
     pub(super) artifact_store: ArtifactStore,
     pub(super) approval_store: Arc<ExtensionApprovalStore>,
     pub(super) lifecycle: StdMutex<ActiveLifecycleState>,

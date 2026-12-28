@@ -608,6 +608,23 @@ impl AiClient {
                 .cloned()
         });
         let host_transport = transport.is_some();
+        let opened_at = tokio::time::Instant::now();
+        if let Some(transport) = &transport {
+            match overrides.timeout_ms {
+                Some(timeout) => {
+                    tokio::time::timeout(Duration::from_millis(timeout), transport.ready())
+                        .await
+                        .map_err(|_| {
+                            AiError::Transport(TransportError {
+                                phase: TransportPhase::Connect,
+                                timeout: true,
+                                message: "request-local opening deadline exceeded".into(),
+                            })
+                        })??
+                }
+                None => transport.ready().await?,
+            }
+        }
         let native = transport
             .as_ref()
             .and_then(|transport| transport.native_model());
@@ -691,11 +708,9 @@ impl AiClient {
         let mut client = self.with_environment_overlay(&overrides.env)?;
         let deadline = if let Some(timeout) = overrides.timeout_ms {
             let timeout = Duration::from_millis(timeout);
-            let deadline = tokio::time::Instant::now()
-                .checked_add(timeout)
-                .ok_or_else(|| {
-                    crate::ConfigError::Parse("request timeout is not representable".into())
-                })?;
+            let deadline = opened_at.checked_add(timeout).ok_or_else(|| {
+                crate::ConfigError::Parse("request timeout is not representable".into())
+            })?;
             Arc::make_mut(&mut model.endpoint).timeout = timeout;
             client.stream_initial_timeout = client.stream_initial_timeout.min(timeout);
             client.stream_idle_timeout = client.stream_idle_timeout.min(timeout);
