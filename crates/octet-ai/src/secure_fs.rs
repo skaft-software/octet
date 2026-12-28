@@ -18,11 +18,14 @@
 //! One host can refuse to open an ancestor directory and still let lookups
 //! pass through it: a filesystem sandbox such as macOS Seatbelt or Linux
 //! Landlock, for a directory it has not granted. On Unix the walk then
-//! retries the refused components in one lookup below the last descriptor it
-//! did open, after checking that none is a symbolic link, and binds a
-//! descriptor again as soon as the host lets one open. Reads finish through
-//! the remainder of the path when even the parent is refused; every other
-//! operation still needs the parent's descriptor.
+//! retries the refused components in one kernel lookup below the last
+//! descriptor it did open that refuses symbolic links in every component
+//! (macOS `O_NOFOLLOW_ANY`, Linux `openat2` with `RESOLVE_NO_SYMLINKS`), and
+//! binds a descriptor again as soon as the host lets one open. Reads finish
+//! through the remainder of the path with the same no-symlink lookup when even
+//! the parent is refused; every other operation still needs the parent's
+//! descriptor. When the host cannot make that lookup, the original refusal is
+//! kept.
 //!
 //! This file owns the platform-independent surface only: the single
 //! `SecureFileError` vocabulary, and the free functions and handle types

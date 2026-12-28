@@ -19,6 +19,8 @@ use super::*;
 use rustix::fd::OwnedFd;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use rustix::fs::RenameFlags;
+#[cfg(target_os = "linux")]
+use rustix::fs::ResolveFlags;
 use rustix::fs::{AtFlags, FlockOperation, Mode, OFlags};
 use rustix::io::Errno;
 use std::ffi::{OsStr, OsString};
@@ -204,6 +206,91 @@ fn open_directory(parent: &OwnedFd, name: &OsStr) -> Result<OwnedFd, Errno> {
     )
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Forces kernel no-symlink lookups to report this error, so tests can
+    /// exercise classification on hosts that do not produce it.
+    static NO_SYMLINK_LOOKUP_ERROR: std::cell::Cell<Option<i32>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// Opens `path` below `parent` with one kernel lookup that refuses a symbolic
+/// link in every component: macOS `O_NOFOLLOW_ANY`, Linux `openat2` with
+/// `RESOLVE_NO_SYMLINKS`. Hosts with neither report an unavailable error, so
+/// callers keep their original refusal instead of using a racy check.
+///
+/// macOS rejects `O_NOFOLLOW_ANY` combined with `O_NOFOLLOW`, so callers
+/// pass flags without `O_NOFOLLOW` and each platform adds its own.
+fn open_no_symlinks(
+    parent: &OwnedFd,
+    path: &OsStr,
+    flags: OFlags,
+    mode: Mode,
+) -> Result<OwnedFd, Errno> {
+    #[cfg(test)]
+    if let Some(raw) = NO_SYMLINK_LOOKUP_ERROR.with(|error| error.get()) {
+        return Err(Errno::from_raw_os_error(raw));
+    }
+    open_no_symlinks_platform(parent, path, flags, mode)
+}
+
+#[cfg(target_os = "macos")]
+fn open_no_symlinks_platform(
+    parent: &OwnedFd,
+    path: &OsStr,
+    flags: OFlags,
+    mode: Mode,
+) -> Result<OwnedFd, Errno> {
+    rustix::fs::openat(parent, path, flags | OFlags::NOFOLLOW_ANY, mode)
+}
+
+#[cfg(target_os = "linux")]
+fn open_no_symlinks_platform(
+    parent: &OwnedFd,
+    path: &OsStr,
+    flags: OFlags,
+    mode: Mode,
+) -> Result<OwnedFd, Errno> {
+    rustix::fs::openat2(
+        parent,
+        path,
+        flags | OFlags::NOFOLLOW,
+        mode,
+        ResolveFlags::NO_SYMLINKS,
+    )
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+fn open_no_symlinks_platform(
+    _parent: &OwnedFd,
+    _path: &OsStr,
+    _flags: OFlags,
+    _mode: Mode,
+) -> Result<OwnedFd, Errno> {
+    Err(Errno::NOSYS)
+}
+
+/// Whether the host cannot perform one lookup that refuses symbolic links.
+fn no_symlinks_lookup_unavailable(error: Errno) -> bool {
+    error == Errno::NOSYS
+        || error == Errno::NOTSUP
+        || error == Errno::OPNOTSUPP
+        || error == Errno::INVAL
+        // A seccomp filter blocking `openat2` answers `EPERM`; Landlock
+        // refuses with `EACCES`, while macOS Seatbelt `EPERM` is a genuine
+        // directory refusal that stays retryable.
+        || (cfg!(target_os = "linux") && error == Errno::PERM)
+}
+
+fn open_directory_no_symlinks(parent: &OwnedFd, path: &OsStr) -> Result<OwnedFd, Errno> {
+    open_no_symlinks(
+        parent,
+        path,
+        OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC,
+        Mode::empty(),
+    )
+}
+
 /// Directories created while walking a path. On an unsuccessful walk these
 /// are removed deepest-first, but only while their original parent entry
 /// still names the exact directory we created.
@@ -352,6 +439,8 @@ struct Refused {
     components: Vec<OsString>,
     /// `EPERM` or `EACCES`, as the host last reported it.
     error: Errno,
+    /// The host cannot perform a lookup that refuses symbolic links.
+    no_symlink_lookup_unavailable: bool,
 }
 
 /// A walk from `/` through the directories of one absolute path, each opened
@@ -367,9 +456,10 @@ enum Anchor {
     /// The directory's descriptor.
     Directory(OwnedFd),
     /// Every directory down to the last one was refused. `path` is what
-    /// remains below `base`; one lookup resolves it, after which only its
-    /// final component was protected by `O_NOFOLLOW`. `error` is the last
-    /// refusal, for callers that need the descriptor.
+    /// remains below `base`; a read resolves it with one kernel lookup that
+    /// refuses symbolic links in every component, or keeps `error` when the
+    /// host cannot make that lookup. `error` is the last refusal, for callers
+    /// that need the descriptor.
     Remainder {
         base: OwnedFd,
         path: OsString,
@@ -396,22 +486,6 @@ fn joined(components: &[OsString]) -> OsString {
     joined
 }
 
-/// Refuses a symbolic link anywhere in `components`, which one lookup below
-/// `current` would otherwise follow below its last component. The check is
-/// not atomic with the lookup; the last component is the kernel's own
-/// `O_NOFOLLOW` check.
-fn reject_symlinks(current: &OwnedFd, components: &[OsString]) -> Result<(), SecureFileError> {
-    for end in 1..=components.len() {
-        let prefix = joined(&components[..end]);
-        let metadata = rustix::fs::statat(current, &prefix, AtFlags::SYMLINK_NOFOLLOW)
-            .map_err(|error| SecureFileError::Io(io_error(error)))?;
-        if rustix::fs::FileType::from_raw_mode(metadata.st_mode) == rustix::fs::FileType::Symlink {
-            return Err(SecureFileError::Io(io_error(Errno::LOOP)));
-        }
-    }
-    Ok(())
-}
-
 impl DirectoryWalk {
     fn start() -> Result<Self, SecureFileError> {
         Ok(Self {
@@ -424,20 +498,33 @@ impl DirectoryWalk {
     /// Returns `false` when the component is missing.
     ///
     /// When the host refuses to open the directory, the walk keeps the
-    /// component and retries it with each following one, in one lookup below
-    /// the last descriptor that did open. No component of that lookup is
-    /// followed: each is checked first, and the last is the kernel's own
-    /// `O_NOFOLLOW` check. The walk binds a descriptor again as soon as the
-    /// host lets one open, and nothing is created below a refused directory.
+    /// component and retries it with each following one, in one kernel lookup
+    /// below the last descriptor that did open that refuses a symbolic link in
+    /// every component (macOS `O_NOFOLLOW_ANY`, Linux `openat2` with
+    /// `RESOLVE_NO_SYMLINKS`). The walk binds a descriptor again as soon as
+    /// the host lets one open, and nothing is created below a refused
+    /// directory. When the host cannot make that lookup, the walk keeps the
+    /// original refusal.
     fn open(&mut self, index: usize, component: &OsStr) -> Result<bool, SecureFileError> {
         let Some(mut refused) = self.refused.take() else {
             return self.open_below(index, component);
         };
         refused.components.push(component.to_os_string());
-        reject_symlinks(&self.current, &refused.components)?;
+        if refused.no_symlink_lookup_unavailable {
+            self.refused = Some(refused);
+            return Ok(true);
+        }
         let below = joined(&refused.components);
-        match open_directory(&self.current, &below) {
+        match open_directory_no_symlinks(&self.current, &below) {
             Ok(next) => self.current = next,
+            // An unavailable lookup is checked before a refusal: Linux
+            // seccomp answers `EPERM` for `openat2`, which must keep the
+            // refusal already seen. macOS Seatbelt `EPERM` is not
+            // unavailable, so it stays a retryable refusal.
+            Err(error) if no_symlinks_lookup_unavailable(error) => {
+                refused.no_symlink_lookup_unavailable = true;
+                self.refused = Some(refused);
+            }
             Err(error) if refused_directory(error) => {
                 refused.error = error;
                 self.refused = Some(refused);
@@ -463,6 +550,7 @@ impl DirectoryWalk {
                 self.refused = Some(Refused {
                     components: vec![component.to_os_string()],
                     error,
+                    no_symlink_lookup_unavailable: false,
                 })
             }
             Err(error) => return Err(SecureFileError::Io(io_error(error))),
@@ -915,15 +1003,93 @@ pub(super) fn read_regular_file_bounded_by(
 }
 
 /// Opens one regular file for reading: below its parent's descriptor or, when
-/// the host refused to open that as well, through the remainder of the path.
-/// Either way `O_NOFOLLOW` covers the file and its descriptor is checked to
-/// be a regular file.
+/// the host refused to open that as well, through the remainder of the path
+/// with one kernel lookup that refuses symbolic links in every component. The
+/// opened descriptor is checked to be a regular file. When the host cannot
+/// make that lookup, the walk's original refusal is returned.
 fn open_regular_through_walk(path: &Path) -> Result<std::fs::File, SecureFileError> {
     let (anchor, name) = walk_parent(path, false)?;
     match anchor {
         Anchor::Directory(directory) => open_regular_at(&directory, &name),
-        Anchor::Remainder { base, path, .. } => open_regular_at(&base, &path),
+        Anchor::Remainder {
+            base,
+            path,
+            error: refused,
+        } => open_regular_no_symlinks_at(&base, &path, refused),
     }
+}
+
+/// Opens one regular file through a refused path remainder with one kernel
+/// lookup that refuses any symbolic link. When the host cannot make that
+/// lookup, the walk's original refusal (`refused`) is returned instead of a
+/// lookup that could follow a symbolic link.
+fn open_regular_no_symlinks_at(
+    parent: &OwnedFd,
+    path: &OsStr,
+    refused: Errno,
+) -> Result<std::fs::File, SecureFileError> {
+    let descriptor = match open_no_symlinks(
+        parent,
+        path,
+        OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC,
+        Mode::empty(),
+    ) {
+        Ok(descriptor) => descriptor,
+        Err(error) if no_symlinks_lookup_unavailable(error) => {
+            return Err(SecureFileError::Io(io_error(refused)));
+        }
+        Err(error) => return Err(SecureFileError::Io(io_error(error))),
+    };
+    let file = std::fs::File::from(descriptor);
+    if !file.metadata()?.file_type().is_file() {
+        return Err(SecureFileError::NotRegular);
+    }
+    Ok(file)
+}
+
+#[cfg(all(test, any(target_os = "linux", target_os = "macos")))]
+pub(super) fn open_regular_remainder_for_test(
+    parent: &Path,
+    path: &OsStr,
+) -> Result<std::fs::File, SecureFileError> {
+    let parent = rustix::fs::open(
+        parent,
+        OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC,
+        Mode::empty(),
+    )
+    .map_err(|error| SecureFileError::Io(io_error(error)))?;
+    open_regular_no_symlinks_at(&parent, path, Errno::ACCESS)
+}
+
+#[cfg(all(test, any(target_os = "linux", target_os = "macos")))]
+pub(super) fn open_directory_no_symlinks_for_test(
+    parent: &Path,
+    path: &OsStr,
+) -> Result<OwnedFd, Errno> {
+    let parent = rustix::fs::open(
+        parent,
+        OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC,
+        Mode::empty(),
+    )?;
+    open_directory_no_symlinks(&parent, path)
+}
+
+#[cfg(all(test, any(target_os = "linux", target_os = "macos")))]
+pub(super) fn no_symlinks_lookup_unavailable_for_test(raw: i32) -> bool {
+    no_symlinks_lookup_unavailable(Errno::from_raw_os_error(raw))
+}
+
+#[cfg(all(test, any(target_os = "linux", target_os = "macos")))]
+pub(super) fn with_no_symlink_lookup_error_for_test<R>(raw: i32, run: impl FnOnce() -> R) -> R {
+    struct Reset;
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            NO_SYMLINK_LOOKUP_ERROR.with(|error| error.set(None));
+        }
+    }
+    NO_SYMLINK_LOOKUP_ERROR.with(|error| error.set(Some(raw)));
+    let _reset = Reset;
+    run()
 }
 
 pub(super) fn open_regular_file_for_read(path: &Path) -> Result<std::fs::File, SecureFileError> {

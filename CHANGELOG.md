@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- Read config, files and skills and save sessions inside a path-granting OS sandbox (Seatbelt, Landlock) that refuses to open ancestor directories.
+- Read config, files, skills and sessions inside a path-granting OS sandbox (Seatbelt, Landlock) that refuses to open ancestors without following symlinks.
 
 ## [0.10.11] - 2026-12-28
 

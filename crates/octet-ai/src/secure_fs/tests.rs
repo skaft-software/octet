@@ -944,7 +944,7 @@ impl Drop for SearchOnly {
 #[cfg(unix)]
 /// Whether a read was refused because a component is a symbolic link: Linux
 /// answers `ELOOP`, macOS answers `ENOTDIR` when `O_DIRECTORY` meets a link.
-fn refused_link(result: Result<Vec<u8>, SecureFileError>) -> bool {
+fn refused_link<T>(result: Result<T, SecureFileError>) -> bool {
     matches!(
         result,
         Err(SecureFileError::Io(error))
@@ -972,7 +972,7 @@ fn read_opens_through_every_ancestor_when_each_one_opens() {
     )));
 }
 
-#[cfg(unix)]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 #[test]
 fn walk_continues_below_directories_the_host_refuses_to_open() {
     use std::io::Write as _;
@@ -1051,7 +1051,7 @@ fn private_directory_creation_leaves_a_refused_targets_parent_untouched() {
     );
 }
 
-#[cfg(unix)]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 #[test]
 fn refused_directory_does_not_make_a_read_follow_symlinks() {
     use std::os::unix::fs::symlink;
@@ -1089,7 +1089,7 @@ fn refused_directory_does_not_make_a_read_follow_symlinks() {
     )));
 }
 
-#[cfg(unix)]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 #[test]
 fn read_below_a_refused_directory_still_requires_a_regular_file() {
     use std::os::unix::ffi::OsStrExt;
@@ -1123,4 +1123,88 @@ fn read_below_a_refused_directory_still_requires_a_regular_file() {
             Err(SecureFileError::NotRegular)
         ));
     }
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[test]
+fn kernel_no_symlink_lookup_rejects_an_intermediate_symlink() {
+    use std::ffi::OsStr;
+    use std::os::unix::fs::symlink;
+
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().canonicalize().unwrap();
+    let outside = root.join("outside");
+    std::fs::create_dir_all(outside.join("inner")).unwrap();
+    std::fs::write(outside.join("inner/state.json"), b"outside").unwrap();
+    symlink(&outside, root.join("alias")).unwrap();
+
+    // A component swapped for a symbolic link after the walk refused its
+    // ancestor cannot redirect the read remainder.
+    assert!(refused_link(imp::open_regular_remainder_for_test(
+        &root,
+        OsStr::new("alias/inner/state.json"),
+    )));
+
+    // The same kernel lookup refuses an intermediate link when retrying a
+    // refused directory.
+    let error =
+        imp::open_directory_no_symlinks_for_test(&root, OsStr::new("alias/inner")).unwrap_err();
+    assert!(matches!(error.raw_os_error(), libc::ELOOP | libc::ENOTDIR));
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[test]
+fn unsupported_no_symlink_lookup_is_classified_for_original_refusal() {
+    assert!(imp::no_symlinks_lookup_unavailable_for_test(libc::ENOSYS));
+    assert!(imp::no_symlinks_lookup_unavailable_for_test(libc::EINVAL));
+    assert!(imp::no_symlinks_lookup_unavailable_for_test(libc::ENOTSUP));
+    assert!(!imp::no_symlinks_lookup_unavailable_for_test(libc::ELOOP));
+    assert!(!imp::no_symlinks_lookup_unavailable_for_test(libc::EACCES));
+    #[cfg(target_os = "linux")]
+    assert!(imp::no_symlinks_lookup_unavailable_for_test(libc::EPERM));
+    #[cfg(not(target_os = "linux"))]
+    assert!(!imp::no_symlinks_lookup_unavailable_for_test(libc::EPERM));
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[test]
+fn unavailable_no_symlink_lookup_keeps_original_refusal() {
+    if !permission_bits_apply() {
+        eprintln!("skipped: root opens a directory whatever its mode");
+        return;
+    }
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().canonicalize().unwrap();
+    let hidden = root.join("opaque/hidden");
+    std::fs::create_dir_all(&hidden).unwrap();
+    let path = hidden.join("state.json");
+    std::fs::write(&path, b"state").unwrap();
+    let _opaque = SearchOnly::new(&root.join("opaque"));
+    let _hidden = SearchOnly::new(&hidden);
+
+    // An unavailable kernel lookup keeps the refusal the first open saw, in
+    // the retried directory walk and in the read remainder.
+    let result = imp::with_no_symlink_lookup_error_for_test(libc::ENOSYS, || {
+        read_regular_file_bounded(&path, 64)
+    });
+    assert!(matches!(
+        result,
+        Err(SecureFileError::Io(error)) if error.raw_os_error() == Some(libc::EACCES)
+    ));
+
+    // Linux `openat2` blocked by seccomp answers `EPERM`, which is classified
+    // as unavailable before refusal and keeps `EACCES`. macOS Seatbelt `EPERM`
+    // is not unavailable and stays a retryable refusal.
+    let result = imp::with_no_symlink_lookup_error_for_test(libc::EPERM, || {
+        read_regular_file_bounded(&path, 64)
+    });
+    let expected = if cfg!(target_os = "linux") {
+        libc::EACCES
+    } else {
+        libc::EPERM
+    };
+    assert!(matches!(
+        result,
+        Err(SecureFileError::Io(error)) if error.raw_os_error() == Some(expected)
+    ));
 }
