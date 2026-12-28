@@ -40,7 +40,9 @@ Offline dummy codec bytes are not live recognition fixtures.
 | Vertex AI, authorized project/location/model | Same formats inline; explicit GCS fileData | UNTESTED | UNTESTED |
 | OpenCode Go `gemini-4-argon` (0.10.5) | Recorded audio attachment | PASS | PASS |
 | OpenCode Google-compatible route, exact model | Same formats inline | UNTESTED | UNTESTED |
-| Responses/Codex, Anthropic, Bedrock, Mistral Conversations, Pi Messages, extension stream | Native audio is not implemented; verify local route-named continuation/refusal only | UNTESTED (no native audio route) | UNTESTED |
+| OpenAI Responses API, `gpt-6.3-astra` | WAV, MP3, M4A, Ogg Opus inline | UNTESTED | UNTESTED |
+| Codex sign-in, `gpt-6.3-astra` (0.10.11, 2026-12-28) | WAV, MP3, M4A, Ogg Opus inline through `read`; corrupt, too-short and too-long clips left out, session usable | PASS | PASS |
+| Other Responses/Codex models, Anthropic, Bedrock, Mistral Conversations, Pi Messages, extension stream | Native audio is not implemented; verify local route-named continuation/refusal only | UNTESTED (no native audio route) | UNTESTED |
 
 Each accessible model gets its own row; never copy one model's result to its
 provider, a subscription route, another account, or a compatible gateway.

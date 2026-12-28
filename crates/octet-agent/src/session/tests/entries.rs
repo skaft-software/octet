@@ -75,6 +75,7 @@ fn prompt_metadata_persists_safe_identity_and_exact_normalized_color() {
                 tool_duration_us: None,
                 native_steering: None,
                 local_synthetic_assistant: false,
+                rejected_audio: None,
                 extension_metadata: Default::default(),
             }),
         )
@@ -97,6 +98,7 @@ fn prompt_metadata_persists_safe_identity_and_exact_normalized_color() {
                 tool_duration_us: None,
                 native_steering: None,
                 local_synthetic_assistant: false,
+                rejected_audio: None,
                 extension_metadata: Default::default(),
             }),
         )
@@ -121,6 +123,7 @@ fn prompt_metadata_persists_safe_identity_and_exact_normalized_color() {
             tool_duration_us: None,
             native_steering: None,
             local_synthetic_assistant: false,
+            rejected_audio: None,
             extension_metadata: Default::default(),
         })
     );

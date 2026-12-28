@@ -688,3 +688,51 @@ fn http_slow_down_with_rate_ramp_preserves_only_retry_evidence() {
         assert!(!http.to_string().contains("private details"));
     }
 }
+
+#[test]
+fn refused_audio_keeps_its_reason_but_not_provider_text_through_redaction() {
+    use crate::AudioRejection::{self, *};
+    for (code, message, expected) in [
+        ("audio_too_short", "private prose", Some(TooShort)),
+        ("audio_too_large", "private prose", Some(TooLarge)),
+        (
+            "audio_too_large",
+            "The combined audio input is too large.",
+            Some(CombinedTooLarge),
+        ),
+        ("invalid_audio", "private prose", Some(Unreadable)),
+        ("invalid_audio_data", "private prose", Some(Unreadable)),
+        ("invalid_audio_format", "private prose", Some(Unreadable)),
+        (
+            "missing_audio_sample_rate",
+            "private prose",
+            Some(Unreadable),
+        ),
+        ("invalid_prompt", "private prose about audio", None),
+    ] {
+        let http = AiError::Http(HttpError {
+            status: http::StatusCode::BAD_REQUEST,
+            request_id: None,
+            retry_after: None,
+            provider_code: Some(code.into()),
+            body_snippet: Some(
+                serde_json::json!({"error": {
+                    "code": code, "message": message, "type": "invalid_request_error"
+                }})
+                .to_string(),
+            ),
+            retryable: false,
+        });
+        let frame = AiError::ResponsesFailed(crate::ProviderError {
+            code: Some(code.into()),
+            kind: None,
+            message: message.into(),
+            request_id: None,
+        });
+        let http = sanitize_ai_error(&CredentialRedactor::default(), http);
+        assert_eq!(AudioRejection::from_error(&http), expected, "{code}");
+        assert!(!http.to_string().contains("private prose"), "{http}");
+        let frame = sanitize_ai_error(&CredentialRedactor::default(), frame);
+        assert_eq!(AudioRejection::from_error(&frame), expected, "{code}");
+    }
+}

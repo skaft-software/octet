@@ -518,6 +518,10 @@ pub struct EntryMetadata {
     /// authoritative provider sidecar.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub local_synthetic_assistant: bool,
+    /// Earlier messages whose audio a provider refused. Their clips stay in the
+    /// session but are replaced by a note whenever this branch is replayed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rejected_audio: Option<BTreeSet<EntryId>>,
     /// Extension-owned metadata keyed by a host-validated namespace.
     ///
     /// This is deliberately separate from host-owned presentation fields and
@@ -641,6 +645,7 @@ impl EntryMetadata {
             || self.tool_composition.is_some()
             || self.replay_safe_tool_calls.is_some()
             || self.local_synthetic_assistant
+            || self.rejected_audio.is_some()
             || !self.extension_metadata.is_empty())
         .then_some(self)
     }
@@ -1350,6 +1355,7 @@ pub use journal::{
 mod context;
 mod entries;
 mod journal;
+mod rejected_audio;
 mod replay;
 mod store;
 mod tool_inference;

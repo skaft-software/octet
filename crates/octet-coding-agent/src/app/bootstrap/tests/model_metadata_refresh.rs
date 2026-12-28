@@ -14,8 +14,8 @@ fn codex_refresh_entry(id: &str) -> serde_json::Value {
 
 #[test]
 fn codex_refresh_keeps_modalities_and_exact_thinking_without_a_model_patch() {
-    for id in ["gpt-6.1-terra", "future-account-model"] {
-        assert_eq!(codex_supports_image_input(id), id == "gpt-6.1-terra");
+    for id in ["gpt-6.3-astra", "gpt-6.1-terra", "future-account-model"] {
+        assert_eq!(codex_supports_image_input(id), id != "future-account-model");
         let models =
             codex_models_from_response(&serde_json::json!({"models":[codex_refresh_entry(id)]}))
                 .unwrap();
@@ -31,7 +31,11 @@ fn codex_refresh_keeps_modalities_and_exact_thinking_without_a_model_patch() {
         let capabilities = codex_inference_capabilities(model);
         assert!(capabilities.input_modalities.contains(Modality::Image));
         assert!(capabilities.input_modalities.contains(Modality::Pdf));
-        assert!(!capabilities.input_modalities.contains(Modality::Audio));
+        // Only GPT-6.3 Astra is known to accept `input_audio` on this backend.
+        assert_eq!(
+            capabilities.input_modalities.contains(Modality::Audio),
+            id == "gpt-6.3-astra"
+        );
         assert_eq!(capabilities.output_modalities, ModalitySet::none());
         let reasoning = capabilities.reasoning.unwrap();
         let options = reasoning.options.as_ref().unwrap();

@@ -5300,7 +5300,8 @@ impl InteractiveShell {
             }
         }
         match event {
-            AgentEvent::ExtensionObservationWarning { message } => {
+            AgentEvent::ExtensionObservationWarning { message }
+            | AgentEvent::AudioLeftOut { message, .. } => {
                 state.push_block(TranscriptBlock::Notice(format!("warning: {message}")));
             }
             AgentEvent::CacheWarmed { .. } => {}

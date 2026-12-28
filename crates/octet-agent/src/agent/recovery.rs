@@ -114,6 +114,46 @@ pub(super) fn provider_requests_connection_refresh(error: &octet_ai::ProviderErr
         || (code.contains("websocket") && code.contains("connection") && code.contains("limit"))
 }
 
+/// Leave out audio the provider just refused. `Some` when the request changed,
+/// so sending it again can succeed.
+pub(super) fn leave_out_rejected_audio(
+    session: &mut Session,
+    model: &Model,
+    error: &AiError,
+) -> Result<Option<AgentEvent>, AgentError> {
+    use octet_ai::AudioRejection::*;
+    let Some(rejection) = octet_ai::AudioRejection::from_error(error) else {
+        return Ok(None);
+    };
+    let clips = session.leave_out_rejected_audio(&model.spec.id, rejection)?;
+    if clips == 0 {
+        return Ok(None);
+    }
+    let (reason, action) = match rejection {
+        TooShort => ("is too short", "attach a longer recording"),
+        TooLarge => (
+            "is too long or too large",
+            "attach a shorter or smaller recording",
+        ),
+        CombinedTooLarge => (
+            "exceeds the combined limit",
+            "attach older clips again if you still need them",
+        ),
+        Unreadable => (
+            "could not be read",
+            "convert it to WAV or MP3 and attach it again",
+        ),
+    };
+    let noun = if clips == 1 { "clip" } else { "clips" };
+    Ok(Some(AgentEvent::AudioLeftOut {
+        clips,
+        message: format!(
+            "{} refused audio that {reason}. octet left out {clips} {noun} and continued; {action}.",
+            model.spec.display_name.as_deref().unwrap_or(&model.spec.api_name),
+        ),
+    }))
+}
+
 /// The extension process serving the request crashed, and its supervised
 /// replacement can take the turn. The provider may have received the request.
 pub(super) fn extension_connection_lost(error: &AiError) -> bool {

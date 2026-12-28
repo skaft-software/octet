@@ -1209,6 +1209,15 @@ impl Agent {
                             if let Err(record_error) = session.record_usage_uncertainty(model.endpoint.id.clone(), model.spec.id.clone(), "native_steering") { break 'run FinishReason::Failed(record_error.into()); }
                             let event = AgentEvent::ProviderUsageUncertain; notify_observers(&observers, &event); yield event;
                         }
+                        // A native connection cannot be reopened here; the next prompt works.
+                        match leave_out_rejected_audio(session, &model, &error) {
+                            Ok(Some(event)) => {
+                                notify_observers(&observers, &event);
+                                yield event;
+                            }
+                            Ok(None) => {}
+                            Err(error) => break 'run FinishReason::Failed(error),
+                        }
                         break 'run FinishReason::Failed(error.into());
                     }
                     Err(error) if context_retries < MAX_PROVIDER_RETRIES && looks_like_context_error(&error) => {
@@ -1294,6 +1303,18 @@ impl Agent {
                         continue 'run;
                     }
                     Err(error) => {
+                        // Each pass leaves out at least one more message's audio, so
+                        // this ends once none is left.
+                        match leave_out_rejected_audio(session, &model, &error) {
+                            Ok(Some(event)) => {
+                                notify_observers(&observers, &event);
+                                yield event;
+                                context_capacity.invalidate();
+                                continue 'run;
+                            }
+                            Ok(None) => {}
+                            Err(error) => break 'run FinishReason::Failed(error),
+                        }
                         pending_recovery = Some(PendingProviderRecovery {
                             error, qualified, saw_generation: false, opened: false,
                             exposure: attempt_bound,
@@ -1464,6 +1485,14 @@ impl Agent {
                                 native.connection = response_stream.into_native();
                                 if let Err(record_error) = session.record_usage_uncertainty(model.endpoint.id.clone(), model.spec.id.clone(), "native_steering") { break 'run FinishReason::Failed(record_error.into()); }
                                 let event = AgentEvent::ProviderUsageUncertain; notify_observers(&observers, &event); yield event;
+                                match leave_out_rejected_audio(session, &model, &error) {
+                                    Ok(Some(event)) => {
+                                        notify_observers(&observers, &event);
+                                        yield event;
+                                    }
+                                    Ok(None) => {}
+                                    Err(error) => break 'run FinishReason::Failed(error),
+                                }
                                 break 'run FinishReason::Failed(error.into());
                             }
                             // Retire the failed stream before hooks, backoff,
@@ -1560,6 +1589,19 @@ impl Agent {
                                     Err(error) => {
                                         break 'run FinishReason::Failed(error);
                                     }
+                                }
+                            }
+                            if !attempt_saw_generation {
+                                match leave_out_rejected_audio(session, &model, &error) {
+                                    Ok(Some(event)) => {
+                                        notify_observers(&observers, &event);
+                                        yield event;
+                                        stream_context.provider_retry();
+                                        context_capacity.invalidate();
+                                        continue 'run;
+                                    }
+                                    Ok(None) => {}
+                                    Err(error) => break 'run FinishReason::Failed(error),
                                 }
                             }
                             pending_recovery = Some(PendingProviderRecovery {

@@ -252,6 +252,7 @@ impl Session {
         self.invocation_entries
             .record(&entry, &self.index, &settled);
 
+        let rejects_audio = rejected_audio::marker(&entry).is_some();
         self.index.insert(id.clone(), self.entries.len());
         self.entries.push(entry);
         self.head = Some(id.clone());
@@ -265,6 +266,10 @@ impl Session {
                 }
             }
             EntryValue::ResponsesReasoning { .. } | EntryValue::ResponsesCompaction { .. } => {
+                self.context_generation += 1;
+            }
+            EntryValue::Config { .. } if rejects_audio => {
+                *cache = None;
                 self.context_generation += 1;
             }
             EntryValue::ResponsesSteering { .. }

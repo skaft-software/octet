@@ -506,6 +506,17 @@ impl EventObserver for TelemetryObserver {
                     fields,
                 );
             }
+            AgentEvent::AudioLeftOut { clips, message } => {
+                let mut fields = Map::new();
+                fields.insert("clips".into(), Value::from(*clips));
+                fields.insert("message".into(), Value::String(bounded_text(message)));
+                inner.emit(
+                    Some(resource_owner),
+                    Some(&run_id),
+                    "audio_left_out",
+                    fields,
+                );
+            }
             AgentEvent::ProviderUsageUncertain => {
                 inner.emit(
                     Some(resource_owner),
@@ -1085,6 +1096,7 @@ fn event_label(event: &AgentEvent) -> &'static str {
         AgentEvent::ProviderWaitingForNetwork { .. } => "provider_waiting_for_network",
         AgentEvent::ProviderOperationRetry { .. } => "provider_operation_retry",
         AgentEvent::ExtensionObservationWarning { .. } => "extension_observation_warning",
+        AgentEvent::AudioLeftOut { .. } => "audio_left_out",
         AgentEvent::ProviderUsageUncertain => "provider_usage_uncertain",
         AgentEvent::CacheWarmed { .. } => "cache_warmed",
         AgentEvent::ToolStarted { .. } => "tool_started",

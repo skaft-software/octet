@@ -452,6 +452,10 @@ impl EventTranslator {
                 output
                     .send(json!({"type": "extension_observation_warning", "message": message}))?;
             }
+            AgentEvent::AudioLeftOut { clips, message } => {
+                output
+                    .send(json!({"type": "audio_left_out", "clips": clips, "message": message}))?;
+            }
             AgentEvent::ProviderUsageUncertain => {
                 self.usage_uncertain = true;
                 output.send(json!({"type": "provider_usage_uncertain"}))?;

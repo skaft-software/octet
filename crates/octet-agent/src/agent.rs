@@ -1002,6 +1002,7 @@ impl Agent {
             tool_duration_us: None,
             native_steering: None,
             local_synthetic_assistant: false,
+            rejected_audio: None,
             extension_metadata: Default::default(),
         }
     }

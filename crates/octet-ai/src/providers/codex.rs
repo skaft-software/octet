@@ -508,10 +508,12 @@ pub fn codex_user_agent() -> String {
 
 pub fn codex_inference_capabilities(model: &DiscoveredCodexModel) -> Capabilities {
     Capabilities {
-        // The Codex backend has rejected `input_audio` for models its inventory
-        // lists with audio, and a rejected clip fails every later turn that
-        // replays it. Audio stays on the documented OpenAI API route.
-        input_modalities: model.input_modalities.without(crate::Modality::Audio),
+        // The inventory also lists audio for models that refuse `input_audio`.
+        input_modalities: if crate::types::responses_model_accepts_audio(&model.id) {
+            model.input_modalities
+        } else {
+            model.input_modalities.without(crate::Modality::Audio)
+        },
         output_modalities: conversation_output_modalities(
             Protocol::OpenAiResponses,
             model.output_modalities,

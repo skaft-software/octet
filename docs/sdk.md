@@ -317,7 +317,7 @@ Streaming events include:
 - opt-in `provider_lifecycle` readiness telemetry;
 - `provider_inference` frozen client/server measurements (unreleased);
 - `provider_retry`, `provider_waiting_for_network`, `provider_operation_retry`,
-  `provider_usage_uncertain`, `candidate_rejected`;
+  `provider_usage_uncertain`, `audio_left_out`, `candidate_rejected`;
 - `tool_start`, `tool_policy`, `tool_progress`, `tool_finish`;
 - `model_step` usage/cost accounting;
 - `cache_warmed` auxiliary `usage`, exact integer `cost` and
@@ -386,6 +386,10 @@ It does **not** invalidate main-answer output or settle the run. Its
 `maxAttempts`, `delayMs`, and `errorMessage`. The nullable maximum is JSON `null`
 for pre-send waiting. These fields are additive, not an additional API-version
 negotiation.
+
+`audio_left_out` carries `clips` and a host-written `message`: the provider
+refused audio, and octet left it out and continued. CLI RPC sends the same fields
+at the top level.
 
 The unit core event `AgentEvent::ProviderUsageUncertain` maps to native-host
 `{"type":"provider_usage_uncertain","data":{}}` (plus ordinary envelope fields)

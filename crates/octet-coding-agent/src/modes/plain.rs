@@ -418,7 +418,8 @@ async fn run_prompt(
                             crate::output::stderr_line(crate::commands::cache_warmed_notice(*cost, *extension_override));
                         }
                     }
-                    AgentEvent::ExtensionObservationWarning { message } => {
+                    AgentEvent::ExtensionObservationWarning { message }
+            | AgentEvent::AudioLeftOut { message, .. } => {
                         crate::output::stderr!("warning: {message}");
                     }
                     AgentEvent::ProviderUsageUncertain => {

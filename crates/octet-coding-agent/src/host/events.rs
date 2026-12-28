@@ -121,6 +121,14 @@ pub(crate) async fn translate(
                 )
                 .await?;
         }
+        AgentEvent::AudioLeftOut { clips, message } => {
+            emitter
+                .emit(
+                    "audio_left_out",
+                    serde_json::json!({"clips":clips,"message":message}),
+                )
+                .await?;
+        }
         AgentEvent::ProviderUsageUncertain => {
             emitter
                 .emit("provider_usage_uncertain", serde_json::json!({}))

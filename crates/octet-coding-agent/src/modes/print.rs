@@ -316,7 +316,8 @@ async fn run_prompt(
                     ));
                 }
             }
-            AgentEvent::ExtensionObservationWarning { message } => {
+            AgentEvent::ExtensionObservationWarning { message }
+            | AgentEvent::AudioLeftOut { message, .. } => {
                 crate::output::stderr!("warning: {message}");
             }
             AgentEvent::ProviderUsageUncertain => {

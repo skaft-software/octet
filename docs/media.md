@@ -51,8 +51,8 @@ audio needs both a capable model and a supported format on its selected route.
 Gemini, Vertex AI and Google-compatible OpenCode routes send inline audio bytes
 as `inlineData`; OpenRouter keeps its Chat WAV/MP3 format contract. The OpenAI
 API's Responses route sends inline audio to GPT-6.3 Astra, the only Responses
-model OpenAI documents for audio; Codex sign-in doesn't send audio, because its
-backend has rejected `input_audio` that its model list advertises. Anthropic isn't a native-audio route, and an arbitrary OpenAI-compatible
+model OpenAI documents for audio, and so does Codex sign-in when its model list
+shows audio for GPT-6.3 Astra. Anthropic isn't a native-audio route, and an arbitrary OpenAI-compatible
 endpoint does not establish audio support. Raw PCM16 is not supported on Google
 or Responses because the canonical format lacks required sample-rate metadata. Google audio
 output is not implemented. Gemini Files and Vertex GCS audio references use
@@ -247,6 +247,18 @@ text with a shell tool such as `pdftotext`. Switching to a model that cannot
 read PDFs replaces earlier PDFs in the conversation with a placeholder naming
 the file. Tools cannot return documents.
 
+### Refused audio
+
+OpenAI Responses and Codex can refuse a clip that is too short, too long or
+unreadable. octet then leaves the clip out, shows a warning that says what to do,
+and sends the turn again with a note in the clip's place. The clip stays in the
+session file but isn't sent again on that branch, including after a resume.
+
+The provider doesn't say which clip it refused. octet leaves out the clips added
+since the model last answered, because earlier ones were accepted; if you
+attached several at once, attach the good ones again. When all clips together
+are over the limit, the older ones are left out first.
+
 ### Oversized audio
 
 The **20 MiB audio cap counts raw file bytes** and is an octet safety bound, not
@@ -346,7 +358,8 @@ malformed assertions stay authoritative over catalog fallback. Custom normalized
 cache tests retain configured positive and negative audio assertions.
 
 Live recorded-audio input is qualified on OpenCode Go's `gemini-4-argon` in
-0.10.5: the model receives and understands attached audio. The
+0.10.5, and on GPT-6.3 Astra through Codex sign-in in 0.10.11: each model receives
+and understands the audio. The
 [qualification checklist](maintainers/recorded-audio-qualification.md) records
 per-route transport and recognition results; other routes are listed there.
 

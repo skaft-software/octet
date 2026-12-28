@@ -199,6 +199,13 @@ pub enum AgentEvent {
         /// Bounded diagnostic identifying the failed observation boundary.
         message: String,
     },
+    /// The provider refused audio, so octet left it out and kept the session usable.
+    AudioLeftOut {
+        /// Clips no longer sent. The session still holds the originals.
+        clips: usize,
+        /// What happened and what to do, in octet's own words.
+        message: String,
+    },
     /// A custom message has been durably committed, including native image preparation.
     CustomMessageCommitted {
         /// Actual session entry identity.

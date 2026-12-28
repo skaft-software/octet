@@ -459,7 +459,7 @@ impl RunTracker {
             // Auxiliary recovery belongs to the operation already in progress;
             // it must not reset the main answer or its compaction phase.
             AgentEvent::ProviderOperationRetry { .. } | AgentEvent::CacheWarmed { .. } => {}
-            AgentEvent::ExtensionObservationWarning { .. } => {
+            AgentEvent::ExtensionObservationWarning { .. } | AgentEvent::AudioLeftOut { .. } => {
                 run.warnings = run.warnings.saturating_add(1);
             }
             AgentEvent::ProviderUsageUncertain => {

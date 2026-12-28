@@ -204,6 +204,15 @@ fn sanitize_http_error(redactor: &CredentialRedactor, error: &mut crate::error::
             ))
         .then(|| code.to_owned())
     };
+    // The code is a fixed word that names which attachment problem to recover
+    // from; the combined limit is told apart by its message, which is dropped.
+    let audio = error
+        .provider_code
+        .clone()
+        .or_else(|| field("code"))
+        .filter(|code| {
+            crate::error::AudioRejection::from_code(code, field("message").as_deref()).is_some()
+        });
     let kind = field("type")
         .or_else(|| field("status"))
         .as_deref()
@@ -239,6 +248,16 @@ fn sanitize_http_error(redactor: &CredentialRedactor, error: &mut crate::error::
             500..=599 => "The provider or gateway failed to handle the request.",
             _ => "The provider rejected the request. Check the model and request settings.",
         }
+    };
+    let code = match audio {
+        Some(code)
+            if crate::error::AudioRejection::from_code(&code, field("message").as_deref())
+                == Some(crate::error::AudioRejection::CombinedTooLarge) =>
+        {
+            Some(crate::error::COMBINED_AUDIO_TOO_LARGE.to_owned())
+        }
+        Some(code) => Some(code),
+        None => code,
     };
     // Preserve classification, not remote prose, across the HTTP diagnostic boundary.
     error.provider_code = code.clone().or_else(|| kind.clone());

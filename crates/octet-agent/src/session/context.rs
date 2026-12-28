@@ -366,14 +366,17 @@ impl Session {
         let mut newest_first: Vec<Message> = Vec::new();
         let mut summary: Option<(String, Option<SnapcompactCheckpoint>)> = None;
         let mut boundary: Option<EntryId> = None;
+        // Markers follow the messages they name, so this walk meets them first.
+        let mut rejected = rejected_audio::Rejected::default();
 
         let mut cursor = self.head.as_ref();
         while let Some(id) = cursor {
             let entry = self
                 .entry(id)
                 .ok_or_else(|| SessionError::UnknownEntry(id.clone()))?;
+            rejected.observe(entry);
             match &entry.value {
-                EntryValue::Message(m) => newest_first.push(m.clone()),
+                EntryValue::Message(m) => newest_first.push(rejected.project(id, m)),
                 EntryValue::BranchSummary { summary, .. } => {
                     newest_first.push(branch_summary_message(summary));
                 }
@@ -435,6 +438,7 @@ impl Session {
             .iter()
             .position(|entry| &entry.id == first_kept)
             .ok_or_else(|| SessionError::UnknownEntry(first_kept.clone()))?;
+        let rejected = rejected_audio::Rejected::on(&branch);
         let mut messages = vec![Message::User(UserMessage {
             content: compaction_parts(summary, Some(checkpoint)),
         })];
@@ -442,7 +446,7 @@ impl Session {
             branch[start..]
                 .iter()
                 .filter_map(|entry| match &entry.value {
-                    EntryValue::Message(message) => Some(message.clone()),
+                    EntryValue::Message(message) => Some(rejected.project(&entry.id, message)),
                     EntryValue::BranchSummary { summary, .. } => {
                         Some(branch_summary_message(summary))
                     }
@@ -511,11 +515,14 @@ impl Session {
             cursor = entry.parent.as_ref();
         }
         reverse.reverse();
+        let rejected = rejected_audio::Rejected::on(&self.active_branch_entries()?);
 
         let mut messages = Vec::new();
         for entry in reverse {
             match &entry.value {
-                EntryValue::Message(message) => messages.push(message.clone()),
+                EntryValue::Message(message) => {
+                    messages.push(rejected.project(&entry.id, message));
+                }
                 EntryValue::BranchSummary { summary, .. } => {
                     messages.push(branch_summary_message(summary))
                 }

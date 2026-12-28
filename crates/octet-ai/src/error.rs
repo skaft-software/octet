@@ -142,6 +142,60 @@ impl HttpError {
     }
 }
 
+/// Why a provider refused the audio in a request.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AudioRejection {
+    /// One recording is too short to use.
+    TooShort,
+    /// One recording is too long or too large.
+    TooLarge,
+    /// The recordings are too large together; each may be usable alone.
+    CombinedTooLarge,
+    /// One recording could not be decoded.
+    Unreadable,
+}
+
+/// Host-authored stand-in for `audio_too_large` with the combined-limit message,
+/// because redaction drops the message that tells the two limits apart.
+pub(crate) const COMBINED_AUDIO_TOO_LARGE: &str = "combined_audio_too_large";
+
+impl AudioRejection {
+    /// OpenAI Responses refuses audio with these codes, as a 400 or inside the
+    /// stream. Both size limits share one code; only this exact message is the
+    /// combined limit.
+    pub(crate) fn from_code(code: &str, message: Option<&str>) -> Option<Self> {
+        Some(match code {
+            COMBINED_AUDIO_TOO_LARGE => Self::CombinedTooLarge,
+            "audio_too_large"
+                if message.map(str::trim) == Some("The combined audio input is too large.") =>
+            {
+                Self::CombinedTooLarge
+            }
+            "audio_too_large" => Self::TooLarge,
+            "audio_too_short" => Self::TooShort,
+            "invalid_audio"
+            | "invalid_audio_data"
+            | "invalid_audio_format"
+            | "missing_audio_sample_rate" => Self::Unreadable,
+            _ => return None,
+        })
+    }
+
+    /// Classifies a request failure. `None` when audio was not the reason.
+    pub fn from_error(error: &AiError) -> Option<Self> {
+        match error {
+            AiError::StreamFailure { inner, .. } => Self::from_error(inner),
+            AiError::Http(error) if error.status == http::StatusCode::BAD_REQUEST => {
+                Self::from_code(error.provider_code.as_deref()?, None)
+            }
+            AiError::Provider(error) | AiError::ResponsesFailed(error) => {
+                Self::from_code(error.code.as_deref()?, Some(&error.message))
+            }
+            _ => None,
+        }
+    }
+}
+
 pub(crate) fn permanent_provider_code(code: &str) -> bool {
     matches!(
         code,

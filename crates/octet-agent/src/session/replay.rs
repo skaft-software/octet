@@ -76,7 +76,8 @@ impl Session {
                     EntryValue::Compaction { .. }
                         | EntryValue::ResponsesCompaction { .. }
                         | EntryValue::ResponsesReasoning { .. }
-                ) {
+                ) || rejected_audio::marker(entry).is_some()
+                {
                     rebuild = true;
                     break;
                 }
@@ -242,6 +243,7 @@ impl Session {
             }
         }
 
+        let rejected = rejected_audio::Rejected::on(sidecar_entries);
         for entry in entries {
             match &entry.value {
                 EntryValue::ResponsesReasoning {
@@ -282,7 +284,9 @@ impl Session {
                     replay.push(octet_ai::responses::ResponsesReplayItem::User(user));
                 }
                 EntryValue::Message(Message::User(user)) => {
-                    replay.push(octet_ai::responses::ResponsesReplayItem::User(user.clone()));
+                    replay.push(octet_ai::responses::ResponsesReplayItem::User(
+                        rejected.project_user(&entry.id, user),
+                    ));
                 }
                 EntryValue::Message(Message::Assistant(assistant))
                     if entry.metadata.as_ref().is_some_and(|metadata| {

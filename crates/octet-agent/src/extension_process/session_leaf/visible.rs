@@ -76,7 +76,8 @@ impl Serialize for VisibleMetadata<'_> {
             replay_safe_tool_calls,
             tool_started_unix_ms,
             tool_finished_unix_ms,
-            tool_duration_us
+            tool_duration_us,
+            rejected_audio
         );
         if metadata.local_synthetic_assistant {
             map.serialize_entry("local_synthetic_assistant", &true)?;
@@ -179,6 +180,7 @@ pub(super) fn clone_entry(entry: &Entry, namespace: &str) -> Result<Entry, Exten
         tool_finished_unix_ms: m.tool_finished_unix_ms,
         tool_duration_us: m.tool_duration_us,
         local_synthetic_assistant: m.local_synthetic_assistant,
+        rejected_audio: m.rejected_audio.clone(),
         extension_metadata: m
             .extension_metadata
             .iter()

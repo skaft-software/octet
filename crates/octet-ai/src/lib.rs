@@ -102,9 +102,9 @@ pub use deferred::{
     DeferredHandle, DeferredHandleRejection, DeferredPollPermit, DeferredPollRefusalKind,
 };
 pub use error::{
-    AiError, AuthError, ConfigError, DecodeError, Diagnostic, HttpError, PricingError,
-    ProviderError, StreamProgress, StreamProtocolError, TransportError, TransportPhase,
-    UnsupportedError, ValidationError,
+    AiError, AudioRejection, AuthError, ConfigError, DecodeError, Diagnostic, HttpError,
+    PricingError, ProviderError, StreamProgress, StreamProtocolError, TransportError,
+    TransportPhase, UnsupportedError, ValidationError,
 };
 pub use faux::{
     FauxDeferredStatus, FauxMessage, FauxOptions, FauxProvider, FauxResponse, FauxState,
