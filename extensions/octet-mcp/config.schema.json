@@ -77,7 +77,7 @@
           "additionalProperties": {"type": "string"}
         },
         "inheritEnv": {
-          "description": "Names copied from the bridge process environment into this server. Only reviewed non-secret desktop-session names are accepted; the bridge never forwards arbitrary ambient variables. These are desktop session grants and should be listed only for servers that genuinely need the user's display session.",
+          "description": "Names copied from the bridge process environment into this server. Only reviewed names are accepted: non-secret desktop-session names, and the host's proxy/CA locations for a server that needs network access. The bridge never forwards arbitrary ambient variables and nothing is forwarded ambiently: a proxy URL can embed credentials, so list these only for servers that genuinely need the display session or the host's network route.",
           "type": "array",
           "maxItems": 24,
           "uniqueItems": true,
@@ -100,7 +100,18 @@
               "XDG_DATA_DIRS",
               "XDG_DATA_HOME",
               "XDG_RUNTIME_DIR",
-              "XDG_SESSION_TYPE"
+              "XDG_SESSION_TYPE",
+              "http_proxy",
+              "HTTP_PROXY",
+              "https_proxy",
+              "HTTPS_PROXY",
+              "all_proxy",
+              "ALL_PROXY",
+              "no_proxy",
+              "NO_PROXY",
+              "SSL_CERT_FILE",
+              "SSL_CERT_DIR",
+              "NODE_EXTRA_CA_CERTS"
             ]
           }
         },

@@ -18,13 +18,16 @@
 
 ### Fixed
 
-- Forward the host's proxy and CA environment (`http_proxy`/`HTTP_PROXY`,
+- Accept the host's proxy and CA locations (`http_proxy`/`HTTP_PROXY`,
   `https_proxy`/`HTTPS_PROXY`, `all_proxy`/`ALL_PROXY`, `no_proxy`/`NO_PROXY`,
-  `SSL_CERT_FILE`, `SSL_CERT_DIR`, `NODE_EXTRA_CA_CERTS`) to stdio server
-  children, exactly as the host already forwards them to its extension and bash
-  children. Behind a proxy, a network-capable MCP server previously failed every
-  request with `connect: operation not permitted`: the bridge kept only
-  `PATH`/`LANG`/`LC_*`/`TMP*` from its own environment.
+  `SSL_CERT_FILE`, `SSL_CERT_DIR`, `NODE_EXTRA_CA_CERTS`) in a stdio server's
+  `inheritEnv`, so a network-capable server behind a proxy reaches endpoints
+  instead of failing every request with `connect: operation not permitted`. They
+  are never forwarded ambiently: a server receives only the names its descriptor
+  lists, an explicit `env` value still wins, and a proxy URL that embeds
+  credentials crosses only because that server asked for the exact variable.
+  Requires the host change that forwards proxy/CA locations to extension
+  children (#783); on an older host the bridge has no value to copy.
 
 ### Changed
 
