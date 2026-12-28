@@ -1162,3 +1162,227 @@ fn custom_audio_assertion_survives_normalized_cache_and_configured_override() {
         assert_eq!(merged[0].preset.audio_input, assertion.or(Some(true)));
     }
 }
+
+fn litellm_model(api_name: &str) -> crate::auth::custom::CustomModel {
+    crate::auth::custom::CustomModel {
+        api_name: api_name.into(),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn litellm_model_info_url_stays_under_the_configured_endpoint() {
+    let url = |endpoint: &str| {
+        litellm_model_info_url(&url::Url::parse(endpoint).unwrap())
+            .unwrap()
+            .to_string()
+    };
+    assert_eq!(
+        url("https://proxy.example.com/v1/"),
+        "https://proxy.example.com/v1/model/info"
+    );
+    assert_eq!(
+        url("https://example.com/litellm/v1/"),
+        "https://example.com/litellm/v1/model/info"
+    );
+    // A proxy served under a prefix keeps the key inside that prefix instead of
+    // asking the host root.
+    assert_eq!(
+        url("https://example.com/litellm/"),
+        "https://example.com/litellm/model/info"
+    );
+}
+
+#[test]
+fn litellm_model_info_fixture_supplies_limits_and_prices() {
+    use crate::auth::custom::CustomPricing;
+
+    // A sanitized `/model/info` row from pi-provider-litellm's test fixtures.
+    let model_info: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../fixtures/providers/litellm-model-info.json"
+    ))
+    .unwrap();
+    let mut models = vec![litellm_model("commandcode/deepseek/deepseek-v4.1-flash")];
+    apply_litellm_model_info(&mut models, Some(&model_info));
+
+    let model = &models[0];
+    assert_eq!(model.context_window, 1_000_000);
+    assert_eq!(model.discovered_context_window, Some(1_000_000));
+    assert!(model.context_window_asserted);
+    assert_eq!(model.max_output_tokens, 384_000);
+    assert!(model.max_output_tokens_asserted);
+    assert_eq!(
+        model.pricing,
+        Some(CustomPricing {
+            input: 300_000,
+            output: 1_200_000,
+            cache_read: 6_000,
+            // The row reports no cache-write rate, so the input rate stands in.
+            cache_write_5m: 300_000,
+        })
+    );
+}
+
+#[test]
+fn litellm_model_info_reduces_each_route_conservatively() {
+    use crate::auth::custom::CustomPricing;
+
+    let model_info = serde_json::json!({"data": [
+        {"model_name": "shared", "model_info": {
+            "mode": "chat", "max_input_tokens": 200_000, "max_output_tokens": 64_000,
+            "input_cost_per_token": 3e-6, "output_cost_per_token": 1.5e-5
+        }},
+        {"model_name": "shared", "model_info": {
+            "max_input_tokens": 128_000.0, "max_output_tokens": 32_000,
+            "input_cost_per_token": 2.5e-6, "output_cost_per_token": 2e-5,
+            "cache_read_input_token_cost": 3e-7
+        }},
+        // Paused: never routed to, so its tiny limits and free rates don't count.
+        {"model_name": "shared", "model_info": {
+            "blocked": true, "max_input_tokens": 1, "max_output_tokens": 1,
+            "input_cost_per_token": 0.0, "output_cost_per_token": 0.0
+        }},
+        {"model_name": "embeddings", "model_info": {"mode": "embedding"}},
+        {"model_name": "partial", "model_info": {
+            "max_input_tokens": 32_000, "input_cost_per_token": 1e-6
+        }},
+        {"model_name": "partial", "model_info": {"input_cost_per_token": 1e-6}},
+        {"model_name": "configured", "model_info": {
+            "input_cost_per_token": 1e-6, "output_cost_per_token": 1e-6
+        }}
+    ]});
+    let configured_pricing = CustomPricing {
+        input: 1,
+        output: 2,
+        ..Default::default()
+    };
+    let mut models = vec![
+        litellm_model("configured"),
+        litellm_model("embeddings"),
+        litellm_model("not-in-model-info"),
+        litellm_model("partial"),
+        litellm_model("shared"),
+    ];
+    models[0].pricing = Some(configured_pricing);
+    let untouched = litellm_model("partial");
+    apply_litellm_model_info(&mut models, Some(&model_info));
+
+    let names: Vec<_> = models.iter().map(|model| model.api_name.as_str()).collect();
+    assert_eq!(
+        names,
+        ["configured", "not-in-model-info", "partial", "shared"]
+    );
+    assert_eq!(models[0].pricing, Some(configured_pricing));
+    assert_eq!(models[1].context_window, untouched.context_window);
+    assert_eq!(models[1].pricing, None);
+
+    // Only one of two deployments reports a limit, and none an output rate.
+    let partial = &models[2];
+    assert!(!partial.context_window_asserted);
+    assert_eq!(partial.context_window, untouched.context_window);
+    assert_eq!(partial.pricing, None);
+
+    let shared = &models[3];
+    assert_eq!(shared.context_window, 128_000);
+    assert_eq!(shared.max_output_tokens, 32_000);
+    assert_eq!(
+        shared.pricing,
+        Some(CustomPricing {
+            input: 3_000_000,
+            output: 20_000_000,
+            // One deployment lacks a cache-read rate, so the input rate stands in.
+            cache_read: 3_000_000,
+            cache_write_5m: 3_000_000,
+        })
+    );
+}
+
+#[test]
+fn litellm_model_info_charges_each_deployment_its_own_cache_fallback() {
+    use crate::auth::custom::CustomPricing;
+
+    // Both deployments cost the same to prompt, but only one reports what a
+    // cache write costs. Falling back per deployment, rather than once for the
+    // route, keeps that higher rate instead of hiding it behind the input rate.
+    let model_info = serde_json::json!({"data": [
+        {"model_name": "shared", "model_info": {
+            "mode": "chat", "max_input_tokens": 200_000, "max_output_tokens": 8_000,
+            "input_cost_per_token": 3e-6, "output_cost_per_token": 6e-6
+        }},
+        {"model_name": "shared", "model_info": {
+            "mode": "chat", "max_input_tokens": 200_000, "max_output_tokens": 8_000,
+            "input_cost_per_token": 3e-6, "output_cost_per_token": 6e-6,
+            "cache_creation_input_token_cost": 3.75e-6
+        }}
+    ]});
+    let mut models = vec![litellm_model("shared")];
+    apply_litellm_model_info(&mut models, Some(&model_info));
+
+    assert_eq!(
+        models[0].pricing,
+        Some(CustomPricing {
+            input: 3_000_000,
+            output: 6_000_000,
+            cache_read: 3_000_000,
+            cache_write_5m: 3_750_000,
+        })
+    );
+}
+
+#[test]
+fn litellm_model_info_drops_a_route_any_non_chat_deployment_answers() {
+    // The router may pick either deployment, so a route that still reaches an
+    // embedding one cannot be offered as a chat model at all.
+    let model_info = serde_json::json!({"data": [
+        {"model_name": "mixed", "model_info": {
+            "mode": "chat", "max_input_tokens": 200_000, "max_output_tokens": 8_000
+        }},
+        {"model_name": "mixed", "model_info": {"mode": "embedding"}},
+        {"model_name": "retired", "model_info": {
+            "mode": "chat", "max_input_tokens": 200_000, "max_output_tokens": 8_000
+        }},
+        // Paused, so the router never reaches it and the route survives.
+        {"model_name": "retired", "model_info": {"mode": "embedding", "blocked": true}}
+    ]});
+    let mut models = vec![litellm_model("mixed"), litellm_model("retired")];
+    apply_litellm_model_info(&mut models, Some(&model_info));
+
+    let names: Vec<_> = models.iter().map(|model| model.api_name.as_str()).collect();
+    assert_eq!(names, ["retired"]);
+    assert_eq!(models[0].context_window, 200_000);
+}
+
+#[test]
+fn litellm_model_info_ignores_limits_and_rates_beyond_anything_real() {
+    let plain = litellm_model("absurd");
+    let model_info = serde_json::json!({"data": [{"model_name": "absurd", "model_info": {
+        "mode": "chat",
+        "max_input_tokens": 1e30,
+        "max_output_tokens": 9_999_999_999_999_u64,
+        "input_cost_per_token": 1e30,
+        "output_cost_per_token": 1e30
+    }}]});
+    let mut models = vec![plain.clone()];
+    apply_litellm_model_info(&mut models, Some(&model_info));
+
+    // Saturating would publish u64::MAX as a genuine limit and rate.
+    assert!(!models[0].context_window_asserted);
+    assert_eq!(models[0].context_window, plain.context_window);
+    assert!(!models[0].max_output_tokens_asserted);
+    assert_eq!(models[0].pricing, None);
+}
+
+#[test]
+fn litellm_model_info_without_a_readable_inventory_changes_nothing() {
+    for model_info in [
+        None,
+        Some(serde_json::json!({"error": "forbidden"})),
+        Some(serde_json::json!({"data": "not a list"})),
+    ] {
+        let mut models = vec![litellm_model("a")];
+        apply_litellm_model_info(&mut models, model_info.as_ref());
+        assert_eq!(models.len(), 1);
+        assert!(!models[0].context_window_asserted);
+        assert_eq!(models[0].pricing, None);
+    }
+}

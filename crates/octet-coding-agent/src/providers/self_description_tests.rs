@@ -262,7 +262,7 @@ async fn custom_discovery_round_trip_and_explicit_override_preserve_contract() {
     let cred: crate::auth::custom::CustomCredential =
         serde_json::from_value(json!({"base_url":format!("{}/v1/",server.uri())})).unwrap();
     let models = tokio::task::spawn_blocking(move || {
-        discover_models_blocking(&cred, "fixture-provider", false)
+        discover_models_blocking(&cred, "fixture-provider", None, false)
     })
     .await
     .unwrap();

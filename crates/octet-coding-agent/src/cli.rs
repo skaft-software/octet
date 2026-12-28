@@ -183,8 +183,9 @@ use {
 /// Deterministic, non-interactive setup input for one OpenAI-compatible endpoint.
 #[derive(Clone, Debug, Args)]
 pub struct SetupCommand {
-    /// Setup profile. Select `lm-studio` to use its documented URL; an explicit
-    /// --endpoint otherwise implies `openai-compatible`.
+    /// Setup profile. Select `lm-studio` to use its documented URL, or
+    /// `litellm` with --endpoint for a LiteLLM proxy; an explicit --endpoint
+    /// without a preset implies `openai-compatible`.
     #[arg(long, value_enum)]
     pub preset: Option<SetupPreset>,
     /// Explicit OpenAI-compatible versioned base URL. This is the only endpoint
@@ -244,6 +245,9 @@ pub enum SetupPreset {
     /// A user-supplied OpenAI-compatible endpoint.
     #[value(name = "openai-compatible")]
     OpenAiCompatible,
+    /// A user-supplied LiteLLM proxy whose `/model/info` reports limits and prices.
+    #[value(name = "litellm")]
+    LiteLlm,
 }
 
 #[derive(Clone, Debug, Subcommand)]

@@ -15,6 +15,7 @@ fn custom_registry_registers_labeled_providers_with_isolated_auth_and_models() {
         crate::auth::custom::CredentialStore::new(directory.path().join("credentials/custom.json"));
     let provider = |label: &str, base_url: &str, model_id: &str, auth| CustomProvider {
         api: Default::default(),
+        kind: None,
         label: label.into(),
         credential: CustomCredential {
             base_url: base_url.into(),
@@ -363,6 +364,7 @@ fn custom_model_cache_is_scoped_to_endpoint_and_reuses_discovery() {
         reasoning_default: String::new(),
         reasoning_uses_system_message: true,
         pricing: None,
+        pricing_asserted: false,
         preset: Default::default(),
         native_metadata: None,
     }];
@@ -790,6 +792,7 @@ fn custom_registry_api_selects_the_protocol_and_presents_anthropic_keys_as_x_api
         crate::auth::custom::CredentialStore::new(directory.path().join("credentials/custom.json"));
     let provider = |api, auth| CustomProvider {
         api,
+        kind: None,
         label: String::new(),
         credential: CustomCredential {
             base_url: "http://127.0.0.1:8000/v1/".into(),
@@ -884,4 +887,290 @@ fn custom_provider_api_accepts_the_chat_alias_and_rejects_unknown_protocols() {
         CustomProviderApi::AnthropicMessages
     );
     assert!(parse("google-generative-ai").is_err());
+}
+
+/// A LiteLLM proxy whose `/v1/models` publishes bare ids, with the limits and
+/// prices only on `/model/info`, which is how a real proxy answers a key that
+/// may call the models it lists.
+async fn litellm_proxy(model_info_requests: u64) -> wiremock::MockServer {
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+    const ROUTE: &str = "commandcode/deepseek/deepseek-v4.1-flash";
+
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/models"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "data": [{"id": ROUTE, "object": "model"}]
+        })))
+        .mount(&server)
+        .await;
+    let model_info: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../fixtures/providers/litellm-model-info.json"
+    ))
+    .unwrap();
+    Mock::given(method("GET"))
+        .and(path("/v1/model/info"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(model_info))
+        .expect(model_info_requests)
+        .mount(&server)
+        .await;
+    server
+}
+
+fn litellm_registry(base_url: &str, marked: bool) -> crate::auth::custom::CustomRegistry {
+    // The inventory setup reviewed and saved: the limits came from
+    // `/model/info`, so they are asserted rather than configured.
+    let provider: crate::auth::custom::CustomProvider = serde_json::from_value(serde_json::json!({
+        "base_url": base_url,
+        "auth": {"kind": "none"},
+        "auto_discover": true,
+        "kind": marked.then_some("litellm"),
+        "models": [{
+            "api_name": "commandcode/deepseek/deepseek-v4.1-flash",
+            "context_window": 1_000_000,
+            "context_window_asserted": true,
+            "discovered_context_window": 1_000_000,
+            "max_output_tokens": 384_000,
+            "max_output_tokens_asserted": true,
+            "pricing": {"input": 300_000, "output": 1_200_000},
+            "pricing_asserted": true
+        }]
+    }))
+    .unwrap();
+    crate::auth::custom::CustomRegistry::single("litellm", provider)
+}
+
+#[tokio::test]
+async fn a_failed_model_info_read_keeps_the_discovered_limits_and_prices() {
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+    const ROUTE: &str = "commandcode/deepseek/deepseek-v4.1-flash";
+
+    // A 500 says nothing about the models. Reading it as "the proxy reports
+    // nothing" would drop the model when `/v1/models` lists bare ids, and would
+    // zero its price, so a paid model counted as free, when the model stays.
+    for (listed, context_window) in [
+        // Bare ids: the saved context is all there is, so it stands.
+        (serde_json::json!({"id": ROUTE}), 1_000_000),
+        // `/v1/models` asserts a context of its own, which is live and wins.
+        (
+            serde_json::json!({"id": ROUTE, "context_window": 200_000}),
+            200_000,
+        ),
+    ] {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/v1/models"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(serde_json::json!({"data": [listed]})),
+            )
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/v1/model/info"))
+            .respond_with(ResponseTemplate::new(500))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let directory = tempfile::tempdir().unwrap();
+        let store = crate::auth::custom::CredentialStore::new(
+            directory.path().join("credentials/custom.json"),
+        );
+        store
+            .save_registry(&litellm_registry(&format!("{}/v1/", server.uri()), true))
+            .unwrap();
+
+        let (limits, pricing) = tokio::task::spawn_blocking(move || {
+            let mut catalog = ModelCatalog::default();
+            register_custom_openai_endpoints_from_store(&mut catalog, &store, false).unwrap();
+            catalog
+                .resolve(&ModelId(format!("custom/litellm/{ROUTE}")))
+                .map(|model| (model.spec.limits, model.spec.pricing.clone()))
+        })
+        .await
+        .unwrap()
+        .expect("the model stays in the catalog");
+        assert_eq!(limits.context_window, context_window);
+        let pricing = pricing.expect("custom models carry pricing");
+        assert_eq!(pricing.input, TokenRate(300_000));
+        assert_eq!(pricing.output, TokenRate(1_200_000));
+    }
+}
+
+#[tokio::test]
+async fn a_saved_litellm_proxy_keeps_its_models_through_a_refresh() {
+    // The marker is the whole point: a refresh re-reads `/model/info`, so the
+    // asserted context survives. Without it the refresh asserts nothing, and a
+    // model with no known context is dropped from the catalog entirely.
+    let server = litellm_proxy(1).await;
+    let directory = tempfile::tempdir().unwrap();
+    let store =
+        crate::auth::custom::CredentialStore::new(directory.path().join("credentials/custom.json"));
+    store
+        .save_registry(&litellm_registry(&format!("{}/v1/", server.uri()), true))
+        .unwrap();
+
+    let model = tokio::task::spawn_blocking(move || {
+        let mut catalog = ModelCatalog::default();
+        register_custom_openai_endpoints_from_store(&mut catalog, &store, false).unwrap();
+        catalog
+            .resolve(&ModelId(
+                "custom/litellm/commandcode/deepseek/deepseek-v4.1-flash".into(),
+            ))
+            .map(|model| model.spec.limits)
+    })
+    .await
+    .unwrap()
+    .expect("a marked proxy keeps its model across a refresh");
+    assert_eq!(model.context_window, 1_000_000);
+    assert_eq!(model.max_output_tokens, 384_000);
+}
+
+#[tokio::test]
+async fn an_unmarked_proxy_asks_for_no_metadata_and_loses_the_model() {
+    // The same registry without the marker: this is the regression the marker
+    // fixes, pinned so it cannot come back silently.
+    let server = litellm_proxy(0).await;
+    let directory = tempfile::tempdir().unwrap();
+    let store =
+        crate::auth::custom::CredentialStore::new(directory.path().join("credentials/custom.json"));
+    store
+        .save_registry(&litellm_registry(&format!("{}/v1/", server.uri()), false))
+        .unwrap();
+
+    let resolved = tokio::task::spawn_blocking(move || {
+        let mut catalog = ModelCatalog::default();
+        register_custom_openai_endpoints_from_store(&mut catalog, &store, false).unwrap();
+        catalog
+            .resolve(&ModelId(
+                "custom/litellm/commandcode/deepseek/deepseek-v4.1-flash".into(),
+            ))
+            .is_ok()
+    })
+    .await
+    .unwrap();
+    assert!(!resolved);
+}
+
+#[tokio::test]
+async fn a_denied_model_info_keeps_the_plain_inventory_without_warning() {
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/models"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "data": [{"id": "shared", "object": "model", "context_window": 8_192}]
+        })))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/v1/model/info"))
+        .respond_with(ResponseTemplate::new(403))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let provider: crate::auth::custom::CustomProvider = serde_json::from_value(serde_json::json!({
+        "base_url": format!("{}/v1/", server.uri()),
+        "auth": {"kind": "none"},
+        "auto_discover": true,
+        "kind": "litellm"
+    }))
+    .unwrap();
+    let directory = tempfile::tempdir().unwrap();
+    let store =
+        crate::auth::custom::CredentialStore::new(directory.path().join("credentials/custom.json"));
+    store
+        .save_registry(&crate::auth::custom::CustomRegistry::single(
+            "litellm", provider,
+        ))
+        .unwrap();
+
+    let limits = tokio::task::spawn_blocking(move || {
+        let mut catalog = ModelCatalog::default();
+        register_custom_openai_endpoints_from_store(&mut catalog, &store, false).unwrap();
+        catalog
+            .resolve(&ModelId("custom/litellm/shared".into()))
+            .map(|model| model.spec.limits)
+    })
+    .await
+    .unwrap()
+    .expect("a key that cannot read /model/info still gets the listed models");
+    assert_eq!(limits.context_window, 8_192);
+}
+
+#[test]
+fn the_litellm_marker_round_trips_and_is_omitted_when_absent() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("credentials/custom.json");
+    let store = crate::auth::custom::CredentialStore::new(&path);
+    let mut registry = litellm_registry("http://127.0.0.1:4000/v1/", true);
+    let mut plain = registry.providers["litellm"].clone();
+    plain.kind = None;
+    registry.providers.insert("plain".into(), plain);
+    store.save_registry(&registry).unwrap();
+
+    let raw: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    assert_eq!(raw["providers"]["litellm"]["kind"], "litellm");
+    assert!(raw["providers"]["plain"].get("kind").is_none());
+
+    let loaded = store.load_registry().unwrap().unwrap();
+    assert_eq!(
+        loaded.providers["litellm"].kind,
+        Some(crate::auth::custom::CustomProviderKind::LiteLlm)
+    );
+    assert_eq!(loaded.providers["plain"].kind, None);
+}
+
+#[test]
+fn a_discovered_price_refreshes_while_a_configured_one_stands() {
+    use crate::auth::custom::{CustomModel, CustomPricing};
+
+    let price = |input| CustomPricing {
+        input,
+        ..Default::default()
+    };
+    let discovered = |input| CustomModel {
+        api_name: "shared".into(),
+        context_window_asserted: true,
+        discovered_context_window: Some(8_192),
+        pricing: Some(price(input)),
+        pricing_asserted: true,
+        ..Default::default()
+    };
+    let configured = |pricing, asserted| CustomModel {
+        api_name: "shared".into(),
+        pricing,
+        pricing_asserted: asserted,
+        ..Default::default()
+    };
+
+    // A price this code discovered earlier follows the endpoint.
+    let merged = apply_configured_custom_model_overrides(
+        vec![discovered(20)],
+        &[configured(Some(price(10)), true)],
+        true,
+    );
+    assert_eq!(merged[0].pricing, Some(price(20)));
+    assert!(merged[0].pricing_asserted);
+
+    // A price the user wrote in the registry is theirs to keep.
+    let merged = apply_configured_custom_model_overrides(
+        vec![discovered(20)],
+        &[configured(Some(price(10)), false)],
+        true,
+    );
+    assert_eq!(merged[0].pricing, Some(price(10)));
+    assert!(!merged[0].pricing_asserted);
+
+    // No configured price at all takes the discovered one.
+    let merged = apply_configured_custom_model_overrides(
+        vec![discovered(20)],
+        &[configured(None, false)],
+        true,
+    );
+    assert_eq!(merged[0].pricing, Some(price(20)));
+    assert!(merged[0].pricing_asserted);
 }

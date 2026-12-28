@@ -19,7 +19,8 @@ use octet_ai::{ModelCatalog, ModelId};
 
 use crate::auth::custom::{
     CredentialStore, CustomAuthConfig, CustomCredential, CustomModel, CustomNativeMetadata,
-    CustomProvider, CustomRegistry, HeaderEntry, RegistryCommitError, RegistrySnapshot,
+    CustomProvider, CustomProviderKind, CustomRegistry, HeaderEntry, RegistryCommitError,
+    RegistrySnapshot,
 };
 
 const DISCOVERY_TIMEOUT: Duration = Duration::from_secs(10);
@@ -453,6 +454,7 @@ impl Drop for SecretInput {
 pub(crate) enum DiscoveryProfile {
     OpenAiCompatible,
     LmStudioNative,
+    LiteLlm,
 }
 
 /// User-provided setup values before any network traffic or persistence.
@@ -1043,20 +1045,28 @@ impl SetupProbe for HttpSetupProbe {
         }
         let body = bounded_json(response).map_err(|_| ProbeFailure::InvalidDiscovery)?;
         let mut models = models_from_json(&body)?;
-        if profile == DiscoveryProfile::LmStudioNative {
-            let native_inventory = crate::app::bootstrap::lm_studio_native_models_url(endpoint)
-                .and_then(|url| {
-                    let request = client.get(url).headers(authorization);
-                    let response = request.send().ok()?;
-                    if !response.status().is_success() {
-                        return None;
-                    }
-                    bounded_json(response).ok()
-                });
-            crate::app::bootstrap::apply_lm_studio_native_metadata(
-                &mut models,
-                native_inventory.as_ref(),
-            );
+        // A native metadata route only enriches `/models`; any failure keeps the plain inventory.
+        let native = |url: Option<url::Url>| {
+            let response = client.get(url?).headers(authorization).send().ok()?;
+            if !response.status().is_success() {
+                return None;
+            }
+            bounded_json(response).ok()
+        };
+        match profile {
+            DiscoveryProfile::OpenAiCompatible => {}
+            DiscoveryProfile::LmStudioNative => {
+                let inventory =
+                    native(crate::app::bootstrap::lm_studio_native_models_url(endpoint));
+                crate::app::bootstrap::apply_lm_studio_native_metadata(
+                    &mut models,
+                    inventory.as_ref(),
+                );
+            }
+            DiscoveryProfile::LiteLlm => {
+                let model_info = native(crate::app::bootstrap::litellm_model_info_url(endpoint));
+                crate::app::bootstrap::apply_litellm_model_info(&mut models, model_info.as_ref());
+            }
         }
         Ok(models)
     }
@@ -1111,7 +1121,9 @@ where
                 label: bounded_copy(&provider.label, MAX_LABEL_BYTES),
                 endpoint: sanitized_endpoint(&provider.credential.base_url),
                 authentication: setup_credential_summary(provider, registry.legacy_single_endpoint),
-                discovery_profile: if provider
+                discovery_profile: if provider.kind == Some(CustomProviderKind::LiteLlm) {
+                    DiscoveryProfile::LiteLlm
+                } else if provider
                     .credential
                     .models
                     .iter()
@@ -1192,12 +1204,16 @@ where
                     });
             }
             if draft.discovery_profile.is_none() {
-                draft.discovery_profile = existing
-                    .credential
-                    .models
-                    .iter()
-                    .any(|model| model.native_metadata.is_some())
-                    .then_some(DiscoveryProfile::LmStudioNative);
+                draft.discovery_profile = if existing.kind == Some(CustomProviderKind::LiteLlm) {
+                    Some(DiscoveryProfile::LiteLlm)
+                } else {
+                    existing
+                        .credential
+                        .models
+                        .iter()
+                        .any(|model| model.native_metadata.is_some())
+                        .then_some(DiscoveryProfile::LmStudioNative)
+                };
             }
         } else {
             if matches!(&draft.authentication, SetupAuthentication::PreserveExisting) {
@@ -1405,10 +1421,12 @@ pub(crate) fn run_cli(
     let provider_id = command.provider.clone().unwrap_or_else(|| match preset {
         crate::cli::SetupPreset::LmStudio => "local".to_owned(),
         crate::cli::SetupPreset::OpenAiCompatible => "custom".to_owned(),
+        crate::cli::SetupPreset::LiteLlm => "litellm".to_owned(),
     });
     let label = command.label.clone().unwrap_or_else(|| match preset {
         crate::cli::SetupPreset::LmStudio => "LM Studio".to_owned(),
         crate::cli::SetupPreset::OpenAiCompatible => "OpenAI-compatible endpoint".to_owned(),
+        crate::cli::SetupPreset::LiteLlm => "LiteLLM".to_owned(),
     });
     let authentication = match &command.api_key_env {
         Some(variable) => SetupAuthentication::environment(variable.clone()),
@@ -1422,6 +1440,9 @@ pub(crate) fn run_cli(
         .replace_existing(command.replace);
     if preset == crate::cli::SetupPreset::LmStudio && command.endpoint.is_none() {
         draft = draft.with_discovery_profile(DiscoveryProfile::LmStudioNative);
+    }
+    if preset == crate::cli::SetupPreset::LiteLlm {
+        draft = draft.with_discovery_profile(DiscoveryProfile::LiteLlm);
     }
     let transaction = service.begin(draft)?;
     let prepared = if let Some(model) = command.manual_model.as_deref() {
@@ -1482,7 +1503,9 @@ fn cli_preset_and_endpoint(
     let preset = match (command.preset, command.endpoint.as_ref()) {
         // An entered URL is always a generic compatible endpoint. In
         // particular, it cannot inherit the LM Studio profile merely because
-        // that profile was also named on the command line.
+        // that profile was also named on the command line. LiteLLM has no
+        // default endpoint, so its preset always comes with an entered URL.
+        (Some(crate::cli::SetupPreset::LiteLlm), Some(_)) => crate::cli::SetupPreset::LiteLlm,
         (_, Some(_)) => crate::cli::SetupPreset::OpenAiCompatible,
         (Some(preset), None) => preset,
         (None, None) => anyhow::bail!(
@@ -1494,6 +1517,9 @@ fn cli_preset_and_endpoint(
         (crate::cli::SetupPreset::LmStudio, None) => "http://localhost:1234/v1/".to_owned(),
         (crate::cli::SetupPreset::OpenAiCompatible, None) => {
             anyhow::bail!("--endpoint is required with --preset openai-compatible")
+        }
+        (crate::cli::SetupPreset::LiteLlm, None) => {
+            anyhow::bail!("--endpoint is required with --preset litellm")
         }
     };
     Ok((preset, endpoint))
@@ -1730,6 +1756,7 @@ fn registry_for_prepared(
         endpoint,
         authentication,
         replace_existing,
+        discovery_profile,
         ..
     } = draft;
     let previous = snapshot
@@ -1740,6 +1767,10 @@ fn registry_for_prepared(
     let stored = authentication.into_storage();
     let provider = CustomProvider {
         api: Default::default(),
+        // Remember the gateway so every later refresh reads its metadata route
+        // again, instead of falling back to a bare `GET /models` listing.
+        kind: (discovery_profile == Some(DiscoveryProfile::LiteLlm))
+            .then_some(CustomProviderKind::LiteLlm),
         label,
         credential: CustomCredential {
             base_url,
@@ -2201,6 +2232,57 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn the_http_probe_keeps_the_plain_list_and_never_follows_a_model_info_redirect() {
+        use wiremock::matchers::{method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/v1/models"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "data": [{"id": "commandcode/deepseek/deepseek-v4.1-flash"}]
+            })))
+            .mount(&server)
+            .await;
+        // A redirect is an answer, never somewhere to send the key next.
+        Mock::given(method("GET"))
+            .and(path("/v1/model/info"))
+            .respond_with(
+                ResponseTemplate::new(302)
+                    .insert_header("location", format!("{}/elsewhere", server.uri())),
+            )
+            .expect(1)
+            .mount(&server)
+            .await;
+        // Following it would enrich the model from this body.
+        let model_info: serde_json::Value = serde_json::from_str(include_str!(
+            "../fixtures/providers/litellm-model-info.json"
+        ))
+        .unwrap();
+        Mock::given(method("GET"))
+            .and(path("/elsewhere"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(model_info))
+            .expect(0)
+            .mount(&server)
+            .await;
+
+        let endpoint = url::Url::parse(&format!("{}/v1/", server.uri())).unwrap();
+        let models = tokio::task::spawn_blocking(move || {
+            HttpSetupProbe::default().discover(
+                &endpoint,
+                &SetupAuthentication::no_authentication(),
+                DiscoveryProfile::LiteLlm,
+            )
+        })
+        .await
+        .unwrap()
+        .unwrap();
+        assert_eq!(models.len(), 1);
+        assert!(!models[0].context_window_asserted);
+        assert_eq!(models[0].pricing, None);
+    }
+
     #[test]
     fn cli_requires_an_explicit_endpoint_selection_before_any_probe() {
         let command = cli_command();
@@ -2237,6 +2319,22 @@ mod tests {
                 "https://models.example.test/v1/".to_owned()
             )
         );
+
+        // LiteLLM has no default endpoint, and an entered one keeps the preset.
+        endpoint.preset = Some(crate::cli::SetupPreset::LiteLlm);
+        assert_eq!(
+            cli_preset_and_endpoint(&endpoint).unwrap(),
+            (
+                crate::cli::SetupPreset::LiteLlm,
+                "https://models.example.test/v1/".to_owned()
+            )
+        );
+        let mut litellm = cli_command();
+        litellm.preset = Some(crate::cli::SetupPreset::LiteLlm);
+        assert!(cli_preset_and_endpoint(&litellm)
+            .unwrap_err()
+            .to_string()
+            .contains("--endpoint is required with --preset litellm"));
     }
 
     #[test]
@@ -2355,6 +2453,7 @@ mod tests {
                 "local",
                 CustomProvider {
                     api: Default::default(),
+                    kind: None,
                     label: "Original label".into(),
                     credential: CustomCredential {
                         base_url: "http://127.0.0.1:1234/v1/".into(),
@@ -2538,6 +2637,7 @@ mod tests {
                 "other",
                 CustomProvider {
                     api: Default::default(),
+                    kind: None,
                     label: "Other".to_owned(),
                     credential: CustomCredential {
                         base_url: "http://127.0.0.1:9999/v1/".to_owned(),
