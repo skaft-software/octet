@@ -493,38 +493,10 @@ pub(super) static HOST_SHUTDOWN_REQUESTED: AtomicBool = AtomicBool::new(false);
 
 pub(super) static HOST_SHUTDOWN_NOTIFY: LazyLock<Notify> = LazyLock::new(Notify::new);
 
-/// Proxy and CA locations the host's own HTTP client honours (octet-ai
-/// `ProxyEnvironment::NAMES` plus the CA file/directory names). They are host
-/// network configuration, not credentials: behind a proxy (a sandboxed host
-/// profile, a corporate network) an extension child that loses them cannot
-/// reach any endpoint. The host process inherits them, so its children do too.
-pub(super) const PROXY_ENVIRONMENT_NAMES: &[&str] = &[
-    "http_proxy",
-    "HTTP_PROXY",
-    "https_proxy",
-    "HTTPS_PROXY",
-    "all_proxy",
-    "ALL_PROXY",
-    "no_proxy",
-    "NO_PROXY",
-    "SSL_CERT_FILE",
-    "SSL_CERT_DIR",
-    "NODE_EXTRA_CA_CERTS",
-];
-
 /// Return the non-secret ambient environment permitted for model-controlled
 /// subprocesses. Provider credentials, application tokens, dynamic-loader
-/// controls, and arbitrary dotenv values are intentionally absent. Proxy and CA
-/// locations are forwarded like PATH and HOME, so a network-capable extension
-/// reaches the network the host already uses without a per-machine manifest
-/// literal.
+/// controls, and arbitrary dotenv values are intentionally absent.
 pub fn sanitized_subprocess_environment() -> BTreeMap<std::ffi::OsString, std::ffi::OsString> {
-    sanitized_subprocess_environment_from(|name| std::env::var_os(name))
-}
-
-pub(super) fn sanitized_subprocess_environment_from(
-    mut lookup: impl FnMut(&str) -> Option<std::ffi::OsString>,
-) -> BTreeMap<std::ffi::OsString, std::ffi::OsString> {
     const ALLOWED: &[&str] = &[
         "PATH",
         "HOME",
@@ -548,8 +520,7 @@ pub(super) fn sanitized_subprocess_environment_from(
     ];
     ALLOWED
         .iter()
-        .chain(PROXY_ENVIRONMENT_NAMES)
-        .filter_map(|name| lookup(name).map(|value| (std::ffi::OsString::from(*name), value)))
+        .filter_map(|name| std::env::var_os(name).map(|value| ((*name).into(), value)))
         .collect()
 }
 

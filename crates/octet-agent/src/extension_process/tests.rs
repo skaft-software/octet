@@ -4011,11 +4011,13 @@ fn brokered_environment_is_explicit_narrow_and_not_in_default_subprocesses() {
 }
 
 #[test]
-fn proxy_and_ca_environment_is_ambient_for_extension_children() {
-    // The sandboxed host reaches the network through a proxy, so its children
-    // must receive the proxy/CA locations like PATH and HOME; an extension
+fn proxy_and_ca_environment_reaches_extension_children_only() {
+    // The sandboxed host reaches the network through a proxy, so extension
+    // children receive the proxy/CA locations like PATH and HOME; an extension
     // that loses them gets ECONNREFUSED unless a manifest hardcodes per-machine
-    // values. The same names octet-ai's ProxyEnvironment honours, both cases.
+    // values. The set matches octet-ai's ProxyEnvironment names (both cases)
+    // plus the CA file and directory names.
+    let names = super::spawn::PROXY_ENVIRONMENT_NAMES;
     for pair in [
         ["http_proxy", "HTTP_PROXY"],
         ["https_proxy", "HTTPS_PROXY"],
@@ -4024,18 +4026,18 @@ fn proxy_and_ca_environment_is_ambient_for_extension_children() {
     ] {
         for name in pair {
             assert!(
-                PROXY_ENVIRONMENT_NAMES.contains(&name),
+                names.contains(&name),
                 "{name} must be forwarded to extension children"
             );
         }
     }
     for name in ["SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS"] {
         assert!(
-            PROXY_ENVIRONMENT_NAMES.contains(&name),
+            names.contains(&name),
             "{name} must be forwarded to extension children"
         );
     }
-    let ambient = sanitized_subprocess_environment_from(|name| match name {
+    let ambient = super::spawn::extension_child_environment_from(|name| match name {
         "HTTPS_PROXY" => Some("http://127.0.0.1:8080".into()),
         "NO_PROXY" => Some("localhost,127.0.0.1".into()),
         "NODE_EXTRA_CA_CERTS" => Some("/private/tmp/proxy-ca.pem".into()),
@@ -4067,10 +4069,15 @@ fn proxy_and_ca_environment_is_ambient_for_extension_children() {
             "{name} leaked"
         );
     }
-    // Proxy names stay ambient only; a manifest cannot opt into them as
-    // brokered names, and they never widen the brokered list.
-    for name in PROXY_ENVIRONMENT_NAMES {
+    // Proxy names are forwarded only to extension children: they never widen
+    // the brokered manifest list, and the shared allowlist used by
+    // model-controlled subprocesses (bash, direct exec) keeps them out.
+    for name in names {
         assert!(!BROKERED_EXTENSION_ENVIRONMENT.contains(name));
+        assert!(
+            !sanitized_subprocess_environment().contains_key(std::ffi::OsStr::new(*name)),
+            "{name} leaked into model-controlled subprocesses"
+        );
     }
 }
 

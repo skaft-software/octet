@@ -41,8 +41,9 @@ def failed(kind, value, stack):
 
 
 sys.excepthook = failed
-# Match the host's non-secret sanitized_subprocess_environment allowlist plus
-# the Python/extension launch metadata. All other ambient names remain forbidden.
+# Match the host's extension child ambient allowlist: the sanitized process
+# environment, the host's proxy/CA configuration, and the Python/extension
+# launch metadata. All other ambient names remain forbidden.
 allowed_environment = {
     "PATH", "HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "TMP", "TEMP",
     "LANG", "LC_ALL", "LC_CTYPE", "TERM", "COLORTERM", "NO_COLOR",
