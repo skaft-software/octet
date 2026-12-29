@@ -114,8 +114,16 @@ fn redact_line(line: &str) -> String {
         "\"prompt\"",
         "\"headers\"",
     ];
-    if line.trim_start().starts_with(['{', '[']) || body.iter().any(|key| line.contains(key)) {
-        return "[structured text left out]".to_owned();
+    const LEFT_OUT: &str = "[structured text left out]";
+    if line.trim_start().starts_with('{') || body.iter().any(|key| line.contains(key)) {
+        return LEFT_OUT.to_owned();
+    }
+    // A `[component] message` prefix is ordinary text; only JSON is left out.
+    let json = ["{\"", "[{", "[\"", "[["];
+    if let Some(start) = json.iter().filter_map(|open| line.find(open)).min() {
+        let before = redact_line(&line[..start]);
+        let space = if before.is_empty() { "" } else { " " };
+        return format!("{before}{space}{LEFT_OUT}");
     }
     let home = home_directory();
     let line = match home.as_deref() {
@@ -234,6 +242,15 @@ mod tests {
             ),
             ("id a1b2c3d4e5f6a7b8c9d0e1f2 gone", "id [redacted] gone"),
             ("{\"messages\":[\"hello\"]}", "[structured text left out]"),
+            ("[{\"role\":\"user\"}]", "[structured text left out]"),
+            (
+                "[pi-compat transport] write EPIPE",
+                "[pi-compat transport] write EPIPE",
+            ),
+            (
+                "[pi-compat fallback] {\"text\":\"hello\"}",
+                "[pi-compat fallback] [structured text left out]",
+            ),
             (
                 "bad request \"content\": hello",
                 "[structured text left out]",
