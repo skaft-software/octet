@@ -37,6 +37,25 @@ test('before_agent_start shares normalized options and lazily renders section mu
   assert.deepEqual(f.errors, []);
 });
 
+test('prompt options name the model of the request, and a changed model is rendered', async () => {
+  const seen = [];
+  const f = promptFixture([
+    event => { seen.push({ ...event.systemPromptOptions.model }); assert.equal(event.systemPrompt, 'native base'); },
+    event => { event.systemPromptOptions.model = { id: 'small', name: 'Small', provider: 'local' }; },
+  ], { model_info: { id: 'large-1', name: 'Large', provider: 'lab', contextWindow: 1000 } });
+  assert.equal((await f.run()).systemPrompt, 'native base\n\n<model>\nYou are powered by the model Small (id: small, provider: local).\n</model>');
+  f.store.state.host = { model_info: { id: 'next', name: 'next', provider: 'lab' } };
+  await f.run();
+  assert.deepEqual(seen, [{ id: 'large-1', name: 'Large', provider: 'lab' }, { id: 'next', name: 'next', provider: 'lab' }]);
+  assert.deepEqual(f.errors, []);
+});
+
+test('prompt options have no model when the host names none', async () => {
+  const f = promptFixture([event => { assert.equal(event.systemPromptOptions.model, undefined); }]);
+  assert.equal((await f.run()).systemPrompt, 'native base');
+  assert.deepEqual(f.errors, []);
+});
+
 test('forced prompt dominates options until cleared, including empty strings', async () => {
   const f = promptFixture([
     event => { event.systemPromptOptions.sections.first = 'one'; return { systemPrompt: '' }; },

@@ -4,6 +4,7 @@ import { invalid } from './errors.mjs';
 import { formatSkillsForPrompt } from '../shims/pi-1.0.2/coding-pure.mjs';
 import { createAPI } from './api.mjs';
 import { toolSnapshot, setActiveTools } from './tools.mjs';
+import { currentModel } from './providers.mjs';
 
 export function normalizeSystemPromptOptions(input = {}) {
   return {
@@ -15,11 +16,21 @@ export function normalizeSystemPromptOptions(input = {}) {
     promptGuidelines: [...(input.promptGuidelines ?? [])],
     appendSystemPrompt: input.appendSystemPrompt ?? '',
     sections: { ...(input.sections ?? {}) },
+    model: input.model ? { ...input.model } : undefined,
     cwd: input.cwd,
     contextFiles: (input.contextFiles ?? []).map(file => ({ ...file })),
     skills: (input.skills ?? []).map(skill => ({ ...skill })),
   };
 }
+
+// Pi 1.10 dist/core/agent-session.js:1159-1171 names the model of the next
+// request here, so a switch is seen; dist/core/system-prompt.js:68-71 renders it.
+function promptModel(runtime, host) {
+  const model = currentModel(host, runtime);
+  return model && { id: model.id, name: model.name ?? model.id, provider: model.provider };
+}
+const renderModel = ({ id, name, provider }) =>
+  `You are powered by the model ${name} (${name === id ? '' : `id: ${id}, `}provider: ${provider}).`;
 
 function promptRules(options) {
   const rules = new Set();
@@ -46,7 +57,7 @@ function replaceSection(prompt, name, content) {
 
 export function promptOptions(runtime, store, base, factory) {
   const host = store.state.host;
-  const input = { cwd: store.state.workspace, ...host.system_prompt_options };
+  const input = { cwd: store.state.workspace, model: promptModel(runtime, host), ...host.system_prompt_options };
   if (factory !== undefined && runtime.features.has('command_catalog_v1') && input.skills === undefined) {
     input.skills = runtime.scope.run({ ...store, factory }, () => createAPI(runtime, factory).getCommands())
       .filter(command => command.source === 'skill').map(command => {
@@ -88,9 +99,10 @@ export function promptOptions(runtime, store, base, factory) {
       const readTool = ['read', 'bash'].find(name => options.selectedTools.includes(name));
       sections.skills = readTool ? formatSkillsForPrompt(options.skills, readTool).trim() : '';
     }
+    if (customChanged || changed('model')) sections.model = options.model ? renderModel(options.model) : '';
     if (customChanged || changed('cwd')) sections.cwd = options.cwd.replace(/\\/g, '/');
     for (const [name, content] of Object.entries(options.sections)) if (content) sections[name] = content;
-    const order = ['tools', 'rules', 'docs', 'addendum', 'project_context', 'skills', 'cwd', ...Object.keys(sections).filter(name => !['tools', 'rules', 'docs', 'addendum', 'project_context', 'skills', 'cwd'].includes(name))];
+    const order = ['tools', 'rules', 'docs', 'addendum', 'project_context', 'skills', 'model', 'cwd', ...Object.keys(sections).filter(name => !['tools', 'rules', 'docs', 'addendum', 'project_context', 'skills', 'model', 'cwd'].includes(name))];
     let text = customChanged && options.customPrompt ? options.customPrompt : base;
     for (const name of order) if (Object.hasOwn(sections, name)) text = replaceSection(text, name, sections[name]);
     return text;
