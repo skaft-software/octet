@@ -161,7 +161,7 @@ endpoints](providers.md#local-and-custom-endpoints).
 
 | Option | What it does |
 | --- | --- |
-| `--model ID` | Pick from discovered models. |
+| `--model ID` | Pick from discovered models. Without it, setup takes the first one whose context window is known. |
 | `--manual-model ID` | Supply a model when discovery doesn't work. Conflicts with `--model`. |
 | `--api-key-env VAR` | Point at a credential in the environment instead of embedding one. |
 | `--no-auth` | Use no authentication. Conflicts with `--api-key-env`. |

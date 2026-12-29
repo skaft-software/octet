@@ -1458,7 +1458,10 @@ pub(crate) fn run_cli(
         let selected = command
             .model
             .as_deref()
-            .or_else(|| discovered.first().map(|model| model.api_name.as_str()))
+            .or_else(|| {
+                default_model(&discovered, command.context_window.is_some())
+                    .map(|model| model.api_name.as_str())
+            })
             .ok_or(ProviderSetupError::State(
                 ProviderSetupState::EmptyDiscovery,
             ))?;
@@ -1497,6 +1500,17 @@ pub(crate) fn run_cli(
 /// Resolve the command's endpoint before any credential lookup, registry read,
 /// or network traffic. An LM Studio probe is therefore possible only after its
 /// preset was explicitly selected.
+/// The model setup saves when `--model` isn't given: the first one it can save
+/// as listed. A model whose context the endpoint doesn't report needs
+/// `--context-window`, so it is the pick only when that was supplied or when
+/// nothing else is listed, where the error then says what to add.
+fn default_model(discovered: &[SetupModel], context_supplied: bool) -> Option<&SetupModel> {
+    discovered
+        .iter()
+        .find(|model| context_supplied || !model.requires_context_configuration)
+        .or(discovered.first())
+}
+
 fn cli_preset_and_endpoint(
     command: &crate::cli::SetupCommand,
 ) -> anyhow::Result<(crate::cli::SetupPreset, String)> {
@@ -2281,6 +2295,32 @@ mod tests {
         assert_eq!(models.len(), 1);
         assert!(!models[0].context_window_asserted);
         assert_eq!(models[0].pricing, None);
+    }
+
+    #[test]
+    fn setup_defaults_to_the_first_model_with_a_known_context() {
+        // The endpoint lists a model it reports no context for ahead of one it does.
+        let probe = FixtureProbe::models(&["alpha", "beta"]);
+        {
+            let mut models = probe.result.lock().unwrap();
+            let alpha = &mut models.as_mut().unwrap()[0];
+            alpha.context_window_asserted = false;
+            alpha.discovered_context_window = None;
+        }
+        let (_directory, service) = service(probe);
+        let mut transaction = service.begin(draft()).unwrap();
+        let discovered = service.discover(&mut transaction).unwrap();
+        assert!(discovered[0].requires_context_configuration);
+
+        let pick = |models, context_supplied| {
+            default_model(models, context_supplied).map(|model| model.api_name.as_str())
+        };
+        assert_eq!(pick(&discovered, false), Some("beta"));
+        // An explicit --context-window makes the first one saveable too.
+        assert_eq!(pick(&discovered, true), Some("alpha"));
+        // Nothing saveable: keep the first, so the error says to add a context.
+        assert_eq!(pick(&discovered[..1], false), Some("alpha"));
+        assert_eq!(pick(&[], false), None);
     }
 
     #[test]

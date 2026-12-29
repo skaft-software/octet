@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Pick the first discovered model with a known context window when `octet setup` runs without `--model`, instead of failing on one without.
+
 ## [0.10.11] - 2026-12-28
 
 ### Added
