@@ -321,7 +321,11 @@ pub(super) const DYNAMIC_CATALOG_QUEUE_CAPACITY: usize = 32;
 
 pub(super) const SUPERVISOR_BASE_BACKOFF: Duration = Duration::from_millis(250);
 
+#[cfg(not(test))]
 pub(super) const SUPERVISOR_MAX_BACKOFF: Duration = Duration::from_secs(30);
+/// Tests go through the whole restart budget, so their waits do not grow.
+#[cfg(test)]
+pub(super) const SUPERVISOR_MAX_BACKOFF: Duration = SUPERVISOR_BASE_BACKOFF;
 
 pub(super) const SUPERVISOR_MAX_RESTARTS: u32 = 8;
 

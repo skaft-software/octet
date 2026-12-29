@@ -187,6 +187,26 @@ pub(super) fn supervisor_is_stopping(inner: &ExtensionProcessInner) -> bool {
         || inner.supervisor_cancelled.load(Ordering::Acquire)
 }
 
+/// Tell the user that an extension stays off until they act.
+fn notify_parked(inner: &ExtensionProcessInner, what: &str) {
+    let reason = inner
+        .config
+        .crash_log
+        .as_ref()
+        .map(|path| format!(" The reason is in {}.", path.display()))
+        .unwrap_or_default();
+    let _ = inner.events.send(ExtensionEvent::Notification {
+        notification: ExtensionNotification {
+            level: ExtensionNotificationLevel::Error,
+            title: None,
+            message: format!(
+                "{what}. Its tools and hooks are off; run /reload to start it again.{reason}"
+            ),
+            source: None,
+        },
+    });
+}
+
 pub(super) async fn wait_for_supervisor_revival(
     inner: &Weak<ExtensionProcessInner>,
     parked_generation: u64,
@@ -283,6 +303,10 @@ pub(super) async fn supervise_extension(inner: Weak<ExtensionProcessInner>) {
                     current_inner.descriptor.manifest.name
                 ),
             });
+            notify_parked(
+                &current_inner,
+                "keeps crashing, so octet stopped restarting it",
+            );
             current_inner
                 .restart_expected
                 .store(false, Ordering::Release);
@@ -350,6 +374,7 @@ pub(super) async fn supervise_extension(inner: Weak<ExtensionProcessInner>) {
                         current_inner.descriptor.manifest.name
                     ),
                 });
+                notify_parked(&current_inner, "crashed and cannot be restarted as it is");
                 current_inner
                     .restart_expected
                     .store(false, Ordering::Release);

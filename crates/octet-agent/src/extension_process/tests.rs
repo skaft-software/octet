@@ -7816,6 +7816,61 @@ printf '%s\n' '{"jsonrpc":"2.0","id":2,"result":{}}'
 
 #[cfg(unix)]
 #[tokio::test]
+async fn repeated_crashes_stop_the_restarts_until_a_reload() {
+    let temp = TempDir::new().expect("tempdir");
+    let script_path = temp.path().join("keeps-crashing.sh");
+    write_executable_script(
+        &script_path,
+        r#"#!/bin/sh
+echo start >> starts
+IFS= read -r initialize
+id=$(printf '%s\n' "$initialize" | sed -n 's/.*"id":\([0-9][0-9]*\).*/\1/p')
+printf '{"jsonrpc":"2.0","id":%s,"result":{"api_version":"0.1","tools":[],"commands":[]}}\n' "$id"
+[ -e fixed ] || exit 3
+IFS= read -r shutdown
+"#,
+    );
+    let descriptor = trusted_descriptor(
+        temp.path(),
+        minimal_manifest("keeps-crashing", "keeps-crashing.sh"),
+    );
+    let process = ExtensionProcess::start(descriptor, ExtensionRuntimeConfig::new(temp.path()))
+        .await
+        .expect("handshake completes before the crash");
+    let mut events = process.subscribe();
+    tokio::time::timeout(Duration::from_secs(30), async {
+        while process.health_snapshot().state != ExtensionHealthState::Parked {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("the restarts never stopped");
+    let starts = || {
+        let starts = std::fs::read_to_string(temp.path().join("starts")).unwrap();
+        starts.lines().count()
+    };
+    let allowed = 1 + SUPERVISOR_MAX_RESTARTS as usize;
+    assert_eq!(starts(), allowed);
+    tokio::time::sleep(SUPERVISOR_BASE_BACKOFF + SUPERVISOR_POLL * 2).await;
+    assert_eq!(starts(), allowed, "a stopped extension was started again");
+    let mut notices = Vec::new();
+    while let Ok(event) = events.try_recv() {
+        if let ExtensionEvent::Notification { notification } = event {
+            assert_eq!(notification.level, ExtensionNotificationLevel::Error);
+            notices.push(notification.message);
+        }
+    }
+    assert_eq!(notices.len(), 1, "{notices:?}");
+    assert!(notices[0].contains("/reload"), "{notices:?}");
+
+    std::fs::write(temp.path().join("fixed"), "").unwrap();
+    process.reload().await.expect("a reload starts it again");
+    assert!(process.is_running());
+    process.shutdown().await;
+}
+
+#[cfg(unix)]
+#[tokio::test]
 async fn runtime_commands_may_be_discovered_during_initialization() {
     let temp = TempDir::new().unwrap();
     let script_path = temp.path().join("runtime-commands.py");
