@@ -391,6 +391,9 @@ fn viewport_anchor_for_visual_row(
         commit_id,
         block_hint: block,
         text_offset: position.offset,
+        source_offset: state
+            .assistant_source_map(block)
+            .and_then(|map| map.source_at(position.offset)),
         trailing_affinity: position.trailing_affinity,
         visual_width,
         semantic_row_correction,
@@ -467,6 +470,7 @@ pub(super) fn retain_viewport_anchor(state: &ShellState) {
                 commit_id: block.id,
                 block_hint: block.index,
                 text_offset: 0,
+                source_offset: None,
                 trailing_affinity: false,
                 visual_width: state.transcript_content_width(state.size.0),
                 semantic_row_correction: 0,
@@ -483,6 +487,7 @@ pub(super) fn retain_viewport_anchor(state: &ShellState) {
                 commit_id: 0,
                 block_hint: usize::MAX,
                 text_offset: 0,
+                source_offset: None,
                 trailing_affinity: false,
                 visual_width: state.transcript_content_width(state.size.0),
                 semantic_row_correction: 0,
@@ -607,7 +612,21 @@ fn resolve_viewport_anchor(state: &ShellState, mut anchor: ViewportAnchor) -> us
             offset: anchor.text_offset,
             trailing_affinity: anchor.trailing_affinity,
         };
-        if let Some(row) = visual_line_for_transcript_position(state, position) {
+        if let Some(mut row) = visual_line_for_transcript_position(state, position) {
+            // A late `[ref]: url` turns every earlier `[text][ref]` into
+            // `text (url)`, so the same text offset now names an earlier row.
+            let moved = anchor.source_offset.and_then(|source| {
+                let map = state.assistant_source_map(block)?;
+                (map.source_at(anchor.text_offset) != Some(source))
+                    .then(|| map.plain_at(source))
+                    .flatten()
+            });
+            if let Some(offset) = moved {
+                anchor.text_offset = offset;
+                state.viewport_anchor.set(Some(anchor));
+                let position = TranscriptPosition { offset, ..position };
+                row = visual_line_for_transcript_position(state, position).unwrap_or(row);
+            }
             let row = if width == Some(anchor.visual_width) {
                 row.saturating_add_signed(anchor.semantic_row_correction)
             } else {

@@ -354,6 +354,16 @@ impl SourceMap {
         }
     }
 
+    /// Source offset of the displayed text at `plain`.
+    pub(super) fn source_at(&self, plain: usize) -> Option<usize> {
+        translate(&self.nodes, plain, |node| (&node.plain, &node.source))
+    }
+
+    /// Displayed offset of the source at `source`.
+    pub(super) fn plain_at(&self, source: usize) -> Option<usize> {
+        translate(&self.nodes, source, |node| (&node.source, &node.plain))
+    }
+
     pub(super) fn pieces(&self, from: usize, to: usize) -> Vec<Piece> {
         let source = &self.source;
         let mut output = Vec::new();
@@ -395,6 +405,26 @@ impl SourceMap {
                 Piece::Separator(_) => true,
             })
     }
+}
+
+/// Map `at` from one coordinate space to the other through the deepest node
+/// that starts at or before it. Siblings are ordered in both spaces.
+fn translate(
+    nodes: &[Node],
+    at: usize,
+    spaces: fn(&Node) -> (&Range<usize>, &Range<usize>),
+) -> Option<usize> {
+    let after = nodes.partition_point(|node| spaces(node).0.start <= at);
+    let node = nodes.get(after.checked_sub(1)?)?;
+    if let Some(found) = translate(&node.children, at, spaces) {
+        return Some(found);
+    }
+    let (from, to) = spaces(node);
+    Some(if from.len() == to.len() {
+        to.start + (at - from.start).min(from.len())
+    } else {
+        to.start
+    })
 }
 
 fn trim_line_end(source: &str, mut range: Range<usize>) -> Range<usize> {
@@ -663,6 +693,15 @@ impl super::ShellState {
                 .clone();
         }
         match &self.transcript[index] {
+            super::TranscriptBlock::Assistant(block) => block.source_map.borrow().clone(),
+            _ => None,
+        }
+    }
+
+    /// The source map of the text laid out now, not one retained for a
+    /// selection. `None` until row mapping has prepared it with the layout.
+    pub(super) fn assistant_source_map(&self, index: usize) -> Option<std::sync::Arc<SourceMap>> {
+        match self.transcript.get(index)? {
             super::TranscriptBlock::Assistant(block) => block.source_map.borrow().clone(),
             _ => None,
         }

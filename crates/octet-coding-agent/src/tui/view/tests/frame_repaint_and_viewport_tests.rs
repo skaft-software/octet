@@ -612,6 +612,58 @@ fn application_viewport_stays_anchored_while_one_markdown_block_streams() {
 }
 
 #[test]
+fn a_late_link_reference_does_not_move_the_reader() {
+    const WIDTH: u16 = 80;
+    let mut shell = InteractiveShell::test_shell();
+    shell.set_size(WIDTH, 20);
+    let run_id = shell.begin_run("openai");
+    let stream = |shell: &mut InteractiveShell, text: String| {
+        shell.on_run_event(
+            run_id,
+            &AgentEvent::OutputDelta {
+                channel: OutputChannel::Text,
+                text,
+            },
+        );
+    };
+    for section in 0..12 {
+        stream(
+            &mut shell,
+            format!("See [the guide][ref{section}] first.\n\n- READER-{section:02}-A\n- READER-{section:02}-B\n\n```\nREADER-{section:02}-C\n```\n\n"),
+        );
+    }
+    let reader_rows = |shell: &InteractiveShell| {
+        render_shell_viewport_at(&shell.state.borrow(), WIDTH, Instant::now())
+            .into_iter()
+            .enumerate()
+            .map(|(row, line)| (row, strip_terminal_sequences(&line).trim().to_owned()))
+            .filter(|(_, line)| line.contains("READER-"))
+            .collect::<Vec<_>>()
+    };
+    let _ = reader_rows(&shell);
+    shell.scroll_lines(-20);
+    let before = reader_rows(&shell);
+    assert!(before.len() > 4, "{before:?}");
+
+    // The definitions make every earlier link longer: the visible label gains
+    // its destination, so text offsets before the reader all shift.
+    stream(
+        &mut shell,
+        (0..12)
+            .map(|section| {
+                format!("[ref{section}]: https://example.invalid/a/long/guide/path/{section}\n")
+            })
+            .collect(),
+    );
+    assert_eq!(reader_rows(&shell), before, "the reader was moved");
+    assert_eq!(
+        reader_rows(&shell),
+        before,
+        "the next frame moved the reader"
+    );
+}
+
+#[test]
 fn semantic_viewport_anchor_survives_wrapped_markdown_resize() {
     let mut shell = InteractiveShell::test_shell();
     shell.set_size(80, 16);

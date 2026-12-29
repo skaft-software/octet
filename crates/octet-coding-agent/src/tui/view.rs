@@ -1596,6 +1596,9 @@ struct ViewportAnchor {
     commit_id: u64,
     block_hint: usize,
     text_offset: usize,
+    /// The same place in the Markdown source. Source only grows while an answer
+    /// streams, but its displayed text can change above the reader.
+    source_offset: Option<usize>,
     trailing_affinity: bool,
     visual_width: u16,
     semantic_row_correction: isize,

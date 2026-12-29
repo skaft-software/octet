@@ -203,6 +203,9 @@ text offset/affinity, visual fallback, and desired screen row to select one
 bounded viewport. A threaded visual receipt is promoted to a text position using
 the renderer's old content width before accepting the next model or reflowing;
 padding/separator rows search within the old viewport for semantic text.
+For Markdown answers the anchor also keeps the source offset: source only grows
+while streaming, but a late link definition lengthens displayed text above the
+reader, so a displayed-text offset alone would move them.
 `scroll_from_bottom` remains only the cheap navigation delta;
 the semantic anchor rebases it after growth, contraction, deferred-history
 prepends, and width/height changes. Scrolling above the tail keeps semantic rows
