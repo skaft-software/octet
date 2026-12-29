@@ -934,6 +934,111 @@ async fn native_restart_fails_closed_at_each_intent_materialization_boundary() {
     }
 }
 
+/// Answer one POST with a complete event stream.
+async fn serve_http_answer(listener: &TcpListener, body: &str) {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let mut socket = listener.accept().await.unwrap().0;
+    let mut request = Vec::new();
+    let mut buffer = [0u8; 4096];
+    loop {
+        let read = socket.read(&mut buffer).await.unwrap();
+        assert_ne!(read, 0, "request ended early");
+        request.extend_from_slice(&buffer[..read]);
+        let Some(end) = request.windows(4).position(|bytes| bytes == b"\r\n\r\n") else {
+            continue;
+        };
+        let head = String::from_utf8_lossy(&request[..end]).to_ascii_lowercase();
+        assert!(head.starts_with("post "), "{head}");
+        let length = head
+            .lines()
+            .find_map(|line| line.strip_prefix("content-length:"))
+            .map_or(0, |value| value.trim().parse::<usize>().unwrap());
+        if request.len() >= end + 4 + length {
+            break;
+        }
+    }
+    let head = "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\nconnection: close\r\n\r\n";
+    socket.write_all(head.as_bytes()).await.unwrap();
+    socket.write_all(body.as_bytes()).await.unwrap();
+    socket.shutdown().await.unwrap();
+}
+
+/// With no steering message sent, a lost live-steering connection is an ordinary
+/// interrupted answer. It and every later prompt are answered over HTTP.
+#[tokio::test]
+async fn native_disconnect_without_a_steer_starts_the_answer_again() {
+    for lost_while_opening in [false, true] {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let mut route = model(&format!("http://{}/", listener.local_addr().unwrap()));
+        Arc::make_mut(&mut route.spec)
+            .capabilities
+            .responses_features
+            .steering = true;
+        let endpoint = Arc::make_mut(&mut route.endpoint);
+        endpoint.runtime.responses_features.steering = true;
+        endpoint.transport = octet_ai::EndpointTransport::WebSocketPreferred;
+        let server = tokio::spawn(async move {
+            let first = listener.accept().await.unwrap().0;
+            if lost_while_opening {
+                drop(first);
+            } else {
+                let mut socket = accept_async(first).await.unwrap();
+                ws_command(&mut socket).await;
+                let partial =
+                    responses_text_turn("first", "provisional", "response.completed", "first");
+                ws_events(&mut socket, &partial, false).await;
+                socket.close(None).await.unwrap();
+            }
+            for (id, text) in [("second", "whole answer"), ("third", "next answer")] {
+                let whole = responses_text_turn(id, text, "response.completed", id);
+                serve_http_answer(&listener, &whole).await;
+            }
+        });
+        let workspace = tempfile::tempdir().unwrap();
+        let sessions = tempfile::tempdir().unwrap();
+        let path = sessions.path().join("native.jsonl");
+        let mut agent = build_agent_with_reasoning(
+            route,
+            &path,
+            workspace.path(),
+            ReasoningConfig::Off,
+            Some(4),
+        );
+        for (prompt, answer, retries) in
+            [("original", "whole answer", 1), ("next", "next answer", 0)]
+        {
+            let mut run = agent.prompt(prompt).await.unwrap();
+            let events = tokio::time::timeout(Duration::from_secs(10), collect(&mut run))
+                .await
+                .unwrap();
+            drop(run);
+            assert!(
+                matches!(assert_single_run_finished(&events), FinishReason::Completed),
+                "opening={lost_while_opening} {prompt}: {events:?}"
+            );
+            assert_eq!(
+                events
+                    .iter()
+                    .filter(|event| matches!(event, AgentEvent::ProviderRetry { .. }))
+                    .count(),
+                retries,
+                "opening={lost_while_opening} {prompt}: {events:?}"
+            );
+            assert!(events.iter().any(|event| matches!(
+                event, AgentEvent::OutputDelta { text, .. } if text == answer
+            )));
+            assert!(!events
+                .iter()
+                .any(|event| matches!(event, AgentEvent::RecoveredOutput { .. })));
+        }
+        drop(agent);
+        assert!(!std::fs::read_to_string(&path)
+            .unwrap()
+            .contains("provisional"));
+        server.await.unwrap();
+    }
+}
+
 #[tokio::test]
 async fn native_disconnect_and_abrupt_drop_preserve_uncertainty_without_replay() {
     for abrupt_drop in [false, true] {

@@ -437,7 +437,9 @@ impl Agent {
 
             let mut native = native_steering::NativeState::default();
             let (native_updates_tx, mut native_updates_rx) = mpsc::channel(128);
-            let native_enabled = prepared_authority.is_none() && model.responses_features().steering
+            // Cleared when its WebSocket fails: the client then serves this
+            // session over HTTP, where steering waits in the ordinary queue.
+            let mut native_enabled = prepared_authority.is_none() && model.responses_features().steering
                 && extension_host.provider_request_hooks.is_empty()
                 && extension_host.provider_context_hooks.is_empty()
                 && model.endpoint.transport == octet_ai::EndpointTransport::WebSocketPreferred
@@ -1202,13 +1204,25 @@ impl Agent {
                         }
                     }
                 };
+                let native_open_failed = native_enabled && native.is_replaceable() && opened.is_err();
+                if native_open_failed {
+                    native_enabled = false;
+                    native.retire();
+                }
                 let mut response_stream = match opened {
+                    // Nothing was sent, so the ordinary route can answer instead,
+                    // as it does for every other WebSocket connection failure.
+                    Err(AiError::Transport(error)) if native_open_failed
+                        && error.phase == octet_ai::TransportPhase::Connect => {
+                        stream_context.provider_retry();
+                        continue 'run;
+                    }
                     Err(error) if native_enabled => {
                         if opening_client.request_may_have_been_sent() {
                             if let Err(record_error) = session.record_usage_uncertainty(model.endpoint.id.clone(), model.spec.id.clone(), "native_steering") { break 'run FinishReason::Failed(record_error.into()); }
                             let event = AgentEvent::ProviderUsageUncertain; notify_observers(&observers, &event); yield event;
                         }
-                        // A native connection cannot be reopened here; the next prompt works.
+                        // A sent steer may have been applied, so nothing is resent here.
                         match leave_out_rejected_audio(session, &model, &error) {
                             Ok(Some(event)) => {
                                 notify_observers(&observers, &event);
@@ -1480,7 +1494,13 @@ impl Agent {
                                 Next::Event(Some(Err(error))) => error,
                                 _ => AiError::StreamProtocol(octet_ai::StreamProtocolError::MissingFinish),
                             };
-                            if native_enabled {
+                            // An observed failure is settled, unlike an undriven
+                            // Run drop. Its prefix must not block the replacement
+                            // journal or reappear with a later prompt.
+                            if let Some(journal) = assistant_frame_journal.as_mut() {
+                                journal.settle();
+                            }
+                            if native_enabled && !native.is_replaceable() {
                                 native.connection = response_stream.into_native();
                                 if let Err(record_error) = session.record_usage_uncertainty(model.endpoint.id.clone(), model.spec.id.clone(), "native_steering") { break 'run FinishReason::Failed(record_error.into()); }
                                 let event = AgentEvent::ProviderUsageUncertain; notify_observers(&observers, &event); yield event;
@@ -1497,12 +1517,8 @@ impl Agent {
                             // Retire the failed stream before hooks, backoff,
                             // compaction or any replacement can open a transport.
                             drop(response_stream);
-                            // An observed failure is settled, unlike an undriven
-                            // Run drop. Its prefix must not block the replacement
-                            // journal or reappear after a successful retry.
-                            if let Some(journal) = assistant_frame_journal.as_mut() {
-                                journal.settle();
-                            }
+                            native_enabled = false;
+                            native.retire();
                             if !attempt_saw_generation
                                 && context_retries < MAX_PROVIDER_RETRIES
                                 && looks_like_context_error(&error)

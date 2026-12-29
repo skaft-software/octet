@@ -158,8 +158,8 @@ streamed starts again on every route, within the same finite limits as a cut
 before output. `ProviderRetry` invalidates all provisional output of the failed
 attempt, so consumers drop it. Nothing from that attempt is saved or sent back
 to the model, and its tool calls never run: tools start only after the assistant
-message is persisted. Requests with native steering and body timeouts on
-unqualified routes still end the turn. Auxiliary requests do not stream output
+message is persisted. A live-steering connection that has carried a steer and body
+timeouts on unqualified routes still end the turn. Auxiliary requests do not stream output
 to the user. `ProviderWaitingForNetwork` represents
 unbounded-count pre-send waiting without a fictional retry denominator. Both
 leave the run, session, accepted controls, and children alive. Controls are

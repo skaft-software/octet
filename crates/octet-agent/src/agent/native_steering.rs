@@ -77,6 +77,18 @@ impl NativeState {
     pub(super) fn has_pending(&self) -> bool {
         !self.pending.is_empty()
     }
+    /// Whether a failed connection may be replaced like any other interrupted
+    /// answer. False once a steer was sent: the provider may have applied it.
+    pub(super) fn is_replaceable(&self) -> bool {
+        self.pending.is_empty() && self.materialized.is_empty()
+    }
+    /// Forget a failed connection so that the retry opens its own.
+    pub(super) fn retire(&mut self) {
+        self.connection = None;
+        self.control = None;
+        self.current_response = None;
+        self.required_input = false;
+    }
     pub(super) fn completed_prefix(&mut self) {
         self.prefix_complete = true;
     }

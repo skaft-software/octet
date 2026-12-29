@@ -1040,8 +1040,8 @@ Model and endpoint feature declarations must **both** opt in:
 - **Native steering.** Public GPT-6 uses `response.steer` on the active socket,
   with durable admission before dispatch and separate accounting and persistence
   for every response segment. Provider acceptance isn't proof that an
-  instruction was followed, and ambiguous disconnects aren't automatically
-  replayed. Routes or input forms without qualification keep ordinary queued
+  instruction was followed. A disconnect after a steering message was sent isn't
+  automatically replayed; without one, the answer starts again as usual. Routes or input forms without qualification keep ordinary queued
   steering, and Codex doesn't gain native steering from its model name. Hard
   cumulative ceilings keep the ordinary queue boundary.
 - **Thinking changes.** Qualified `/thinking` changes queue for the next
