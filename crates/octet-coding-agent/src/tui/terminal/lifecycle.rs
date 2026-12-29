@@ -82,6 +82,37 @@ fn with_tty_fd<T>(apply: impl FnOnce(libc::c_int) -> T) -> Option<T> {
     Some(apply(tty.as_raw_fd()))
 }
 
+/// Take the terminal back after a child that owned it has exited.
+///
+/// An editor started through an interactive shell makes itself the foreground
+/// job. If it exits without handing that back, octet is a background job and
+/// its next terminal access suspends it (#648). When the user's shell is in
+/// front, octet really was put in the background and must not take over.
+#[cfg(unix)]
+pub(crate) fn reclaim_foreground() {
+    // SAFETY: plain process-group queries plus a signal mask that is local to
+    // this thread and restored before returning.
+    with_tty_fd(|fd| unsafe {
+        let own = libc::getpgrp();
+        let front = libc::tcgetpgrp(fd);
+        if front == own || front == libc::getsid(0) || front == libc::getpgid(libc::getppid()) {
+            return;
+        }
+        // `tcsetpgrp` from the background raises SIGTTOU, which would stop us.
+        let mut blocked = std::mem::zeroed::<libc::sigset_t>();
+        let mut previous = std::mem::zeroed::<libc::sigset_t>();
+        libc::sigemptyset(&mut blocked);
+        libc::sigaddset(&mut blocked, libc::SIGTTOU);
+        if libc::pthread_sigmask(libc::SIG_BLOCK, &blocked, &mut previous) == 0 {
+            libc::tcsetpgrp(fd, own);
+            libc::pthread_sigmask(libc::SIG_SETMASK, &previous, std::ptr::null_mut());
+        }
+    });
+}
+
+#[cfg(not(unix))]
+pub(crate) fn reclaim_foreground() {}
+
 pub(super) fn lock_keyboard_mode() -> std::sync::MutexGuard<'static, ()> {
     KEYBOARD_MODE_LOCK
         .lock()

@@ -32,6 +32,26 @@ const INTERPRETER_START_TIMEOUT: Duration = Duration::from_secs(30);
 // Escape followed quickly by Ctrl-D can instead arrive as one Alt+Ctrl-D key.
 const PICKER_ESCAPE: &[u8] = b"\x1b[27u";
 
+/// What the external editor does depends on the draft it is given.
+const EDITOR_FIXTURE: &str = r#"#!/bin/sh
+read draft < "$1"
+case "$draft" in
+  'keep this draft')
+    printf 'discarded result\n' > "$1"
+    exit 7;;
+  'take the terminal')
+    exec python3 -c '
+import os, signal, sys
+signal.signal(signal.SIGTTOU, signal.SIG_IGN)
+os.setpgid(0, 0)
+os.tcsetpgrp(0, os.getpid())
+open(sys.argv[1], "w").write("edited by a foreground job")
+' "$1";;
+  *)
+    printf 'edited draft from subprocess\n' > "$1";;
+esac
+"#;
+
 #[test]
 fn external_editor_round_trips_draft_and_preserves_it_on_failure() {
     let mut octet = PtyOctet::spawn(Path::new(env!("CARGO_BIN_EXE_octet")));
@@ -46,6 +66,23 @@ fn external_editor_round_trips_draft_and_preserves_it_on_failure() {
     octet.pty.write_input(b"\x07");
     octet.pty.wait_for(b"draft unchanged");
     assert!(!contains_bytes(&octet.pty.output, b"discarded result"));
+    octet.pty.write_input(b"\x03");
+    octet.shutdown();
+}
+
+/// An editor started through an interactive shell makes itself the terminal's
+/// foreground job. If it exits without handing that back, octet is a background
+/// job whose next terminal access suspends it (#648).
+#[test]
+fn external_editor_that_takes_the_terminal_leaves_octet_usable() {
+    let mut octet = PtyOctet::spawn(Path::new(env!("CARGO_BIN_EXE_octet")));
+    octet.pty.wait_for(b"probe");
+    octet.pty.write_input(b"take the terminal");
+    octet.pty.wait_for(b"take the terminal");
+    octet.pty.write_input(b"\x07");
+    octet.pty.wait_for(b"edited by a foreground job");
+    octet.pty.write_input(b" typed afterwards");
+    octet.pty.wait_for(b"typed afterwards");
     octet.pty.write_input(b"\x03");
     octet.shutdown();
 }
@@ -184,7 +221,7 @@ impl PtyOctet {
         }
 
         let editor = root.path().join("editor-fixture");
-        fs::write(&editor, "#!/bin/sh\nread draft < \"$1\"\ncase \"$draft\" in\n  'keep this draft') printf 'discarded result\\n' > \"$1\"; exit 7;;\n  *) printf 'edited draft from subprocess\\n' > \"$1\";;\nesac\n").unwrap();
+        fs::write(&editor, EDITOR_FIXTURE).unwrap();
         fs::set_permissions(&editor, fs::Permissions::from_mode(0o700)).unwrap();
         let pty = Pty::open();
         let stdin = duplicate_stdio(pty.slave.as_raw_fd());

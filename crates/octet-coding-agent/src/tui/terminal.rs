@@ -29,6 +29,7 @@ pub(crate) use background_probe::AutoBackgroundProbe;
 pub use capabilities::{ColorDepth, ColorMode, TerminalCapabilities};
 pub(crate) use input::{InputInterceptors, TerminalThemeColors, ThemeColorHandler};
 pub use input::{Packet as InputPacket, TerminalInput};
+pub(crate) use lifecycle::reclaim_foreground;
 pub use lifecycle::{force_restore, install_panic_hook, restore_starting_attributes};
 pub use signal::{
     exit_if_signaled, install_signal_restore, received_shutdown_signal,

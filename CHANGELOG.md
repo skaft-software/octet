@@ -23,6 +23,7 @@
 - Explain a full disk and keep the session usable: octet removes the half-written record, so saving works again once there is space.
 - Show a failed turn as failed after resuming, instead of octet's internal note as a reply, and keep recovered reasoning hidden.
 - Keep your terminal's earlier output when octet starts with `--tui-mode inline` or `tui_mode = "inline"`, instead of erasing it.
+- Return to octet after an external editor that takes over the terminal, instead of being suspended with "tty output".
 - Hold your place when you scroll up to read and the answer finishes with link definitions, instead of jumping several rows.
 - Start provider errors with what happened and what to do, such as "The connection to openai dropped"; technical details follow in brackets.
 - Recover when an extension provider crashes: its model stays selected, and the interrupted answer is sent again after the restart.

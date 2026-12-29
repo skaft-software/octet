@@ -39,6 +39,7 @@ pub(super) async fn edit(shell: &mut InteractiveShell, config: &Config) -> anyho
         _ = crate::tui::terminal::wait_for_shutdown_signal() => None,
         result = editor.current_dir(&config.invocation_cwd).status() => Some(result),
     };
+    crate::tui::terminal::reclaim_foreground();
     shell.release_terminal_input();
     shell.resume()?;
 
