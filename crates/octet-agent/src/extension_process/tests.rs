@@ -3925,11 +3925,14 @@ fn manifest_accepts_matching_optional_octet_requirement_and_rejects_mismatch() {
         &format!("requires_octet = \"={}\"", env!("CARGO_PKG_VERSION")),
         "requires_octet = \"=99.0.0\"",
     );
+    // Its own error, not an invalid manifest: the frontend offers the update.
+    let error = ExtensionManifest::parse(&mismatch).unwrap_err();
     assert!(matches!(
-        ExtensionManifest::parse(&mismatch),
-        Err(ExtensionRuntimeError::InvalidManifest(message))
-            if message.contains("requires octet")
+        &error,
+        ExtensionRuntimeError::IncompatibleOctet { requires, host }
+            if requires == "=99.0.0" && host == env!("CARGO_PKG_VERSION")
     ));
+    assert!(error.to_string().contains("requires octet"), "{error}");
 }
 
 #[test]
