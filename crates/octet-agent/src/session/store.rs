@@ -93,6 +93,7 @@ impl Session {
             #[cfg(feature = "agent")]
             run_appends: None,
             view_identity: SessionViewIdentity::fresh(),
+            presence: None,
         })
     }
 
@@ -735,6 +736,7 @@ impl Session {
             #[cfg(feature = "agent")]
             run_appends: None,
             view_identity: SessionViewIdentity::fresh(),
+            presence: None,
         })
     }
 

@@ -799,6 +799,41 @@ fn a_malformed_handle_is_rejected_before_path_work_and_a_forged_entry_cannot_esc
     );
 }
 
+/// Two windows on one session: whichever saves second makes the other one's next
+/// save fail, so the second one says so as soon as it opens.
+#[test]
+fn resuming_a_session_that_is_open_elsewhere_warns_and_still_works() {
+    let api = LoopbackApi::start();
+    let fixture = Fixture::new(&api.url);
+    let parent = fixture.create_parent_session();
+    let resume = |prompt: &str| {
+        let output = fixture.run(&[
+            "--model",
+            "custom/probe",
+            "--resume",
+            "parent",
+            "--print",
+            prompt,
+        ]);
+        assert_success(&output);
+        stderr_of(&output)
+    };
+    let mut open_here = octet_agent::Session::open(&parent).unwrap();
+    assert!(open_here.claim_presence());
+
+    let warned = resume("from the second window");
+    assert!(
+        warned.contains("already open in another octet"),
+        "missing warning: {warned}"
+    );
+    assert!(warned.contains("/fork"), "no way out named: {warned}");
+    assert!(read(&parent).contains("from the second window"));
+
+    drop(open_here);
+    let quiet = resume("from the only window");
+    assert!(!quiet.contains("already open"), "false warning: {quiet}");
+}
+
 /// Ordinary `--resume <session-id>` and the session picker are untouched: an id
 /// still resolves to its own transcript, the picker lists only ordinary
 /// sessions, and the picker's own bounded refusal is unchanged.

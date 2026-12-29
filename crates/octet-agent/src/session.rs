@@ -1289,6 +1289,8 @@ pub struct Session {
     pub(crate) run_appends: Option<crate::agent::extension_appends::RunAppends>,
     /// Content identity of this live handle; see [`SessionViewIdentity`].
     view_identity: SessionViewIdentity,
+    /// Held while a frontend has this session open; see [`Session::claim_presence`].
+    presence: Option<presence::SessionPresence>,
 }
 
 /// Identity of the extension-visible content of one live [`Session`] handle.
@@ -1355,6 +1357,7 @@ pub use journal::{
 mod context;
 mod entries;
 mod journal;
+mod presence;
 mod rejected_audio;
 mod replay;
 mod store;

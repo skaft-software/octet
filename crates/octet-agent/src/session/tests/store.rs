@@ -165,6 +165,46 @@ fn stale_handle_cannot_append_a_duplicate_entry_id() {
 }
 
 #[test]
+fn a_session_open_in_another_process_is_reported_until_it_closes() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = temp_path(&dir);
+    let mut session = Session::create(&path).unwrap();
+    session.append(user("first")).unwrap();
+    assert!(session.claim_presence());
+    assert!(session.claim_presence(), "claiming twice is harmless");
+
+    // The same process may reopen its own session, as a resume does.
+    let mut reopened = Session::open(&path).unwrap();
+    assert!(reopened.claim_presence());
+    drop(session);
+    let marker = std::fs::read_dir(dir.path())
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .find(|entry| *entry != path)
+        .expect("an open session is marked");
+    drop(reopened);
+    assert!(!marker.exists(), "closing the last handle removes the mark");
+
+    // Another process holds the same mark through its own file handle.
+    let other = std::fs::File::create(&marker).unwrap();
+    #[cfg(unix)]
+    std::fs::set_permissions(&marker, std::os::unix::fs::PermissionsExt::from_mode(0o600)).unwrap();
+    fs2::FileExt::lock_exclusive(&other).unwrap();
+    let mut second = Session::open(&path).unwrap();
+    assert!(!second.claim_presence());
+    second
+        .append(user("a warning never blocks saving"))
+        .unwrap();
+    drop(second);
+    assert!(marker.exists(), "another process's mark is left alone");
+
+    // A crash releases the lock but leaves the file; that is not "open".
+    fs2::FileExt::unlock(&other).unwrap();
+    drop(other);
+    assert!(Session::open(&path).unwrap().claim_presence());
+}
+
+#[test]
 fn append_preflights_the_file_limit_without_partial_mutation() {
     let dir = tempfile::tempdir().unwrap();
     let path = temp_path(&dir);

@@ -60,6 +60,10 @@ recoverable. The session stays on disk, hidden from the picker, and the web UI's
 trash can restore it. You can't trash the current session. A session from
 another workspace can't be resumed into the same live app.
 
+If a session is already open in another octet, octet warns when you open it. Both
+windows can read it, but after one saves, the other can't save until it reopens
+the session. Use `/fork` to continue in a separate copy.
+
 ### Workspace scope
 
 The default picker, `sessions list`, `--continue` and `--resume ID` use the

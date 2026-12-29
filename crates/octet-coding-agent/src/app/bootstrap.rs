@@ -8415,26 +8415,34 @@ pub(crate) fn open_launch_session(
     prepared_session: &mut Option<Session>,
     selection: SessionSelection,
 ) -> anyhow::Result<Session> {
-    match selection {
+    let mut session = match selection {
         SessionSelection::CreateNew(path) => {
             if let Some(parent) = path.parent() {
                 create_private_session_dir(parent)?;
             }
             let descriptor_path = descriptor_session_path(&path)?;
             let file = create_regular_file_for_append(&descriptor_path)?;
-            Ok(Session::create_with_file(path, file)?)
+            Session::create_with_file(path, file)?
         }
         SessionSelection::OpenExisting(path) | SessionSelection::Forked(path) => {
             match prepared_session.take() {
-                Some(session) if session.path() == path => Ok(session),
+                Some(session) if session.path() == path => session,
                 _ => {
                     let descriptor_path = descriptor_session_path(&path)?;
                     let file = open_regular_file_for_append(&descriptor_path)?;
-                    Ok(Session::open_with_file(path, file)?)
+                    Session::open_with_file(path, file)?
                 }
             }
         }
+    };
+    // Whichever window saves second is refused, so say it before work is typed.
+    if !session.claim_presence() {
+        crate::output::stderr_line(
+            "warning: this session is already open in another octet. After one of them saves, \
+             the other cannot until it reopens the session. Use /fork to continue in a copy.",
+        );
     }
+    Ok(session)
 }
 
 /// Builds an App with a fresh ordinary-host extension runtime manager.
@@ -9167,28 +9175,14 @@ fn rebuild_app_with_start_reason(
     let released_extensions = ReleasedExtensionBindingCleanup::new(released_extensions);
     drop(app);
     let mut session = match selection {
-        Some(SessionSelection::CreateNew(path)) => {
-            if let Some(parent) = path.parent() {
-                create_private_session_dir(parent)?;
-            }
-            let descriptor_path = descriptor_session_path(&path)?;
-            let file = create_regular_file_for_append(&descriptor_path)?;
-            Session::create_with_file(path, file)?
-        }
-        Some(SessionSelection::OpenExisting(path) | SessionSelection::Forked(path)) => {
-            match prepared_session.take() {
-                Some(session) if session.path() == path => session,
-                _ => {
-                    let descriptor_path = descriptor_session_path(&path)?;
-                    let file = open_regular_file_for_append(&descriptor_path)?;
-                    Session::open_with_file(path, file)?
-                }
-            }
-        }
+        Some(selection) => open_launch_session(&mut prepared_session, selection)?,
         None => {
             let descriptor_path = descriptor_session_path(&current_path)?;
             let file = open_regular_file_for_append(&descriptor_path)?;
-            Session::open_with_file(current_path, file)?
+            let mut session = Session::open_with_file(current_path, file)?;
+            // Still the session the user already has open, so nothing to report.
+            session.claim_presence();
+            session
         }
     };
     // A mid-session switch onto a raised Codex route must not leave an

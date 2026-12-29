@@ -29,7 +29,7 @@ pub enum SessionError {
     #[error("session limit exceeded: {0}")]
     Limit(String),
     /// Another session handle changed the file after this one was opened.
-    #[error("session was modified by another process; reopen it before writing")]
+    #[error("another octet saved to this session after it was opened here; reopen it with /resume, or use /fork to continue in a copy")]
     ConcurrentModification,
     /// An operation referenced an entry ID that does not exist.
     #[error("unknown session entry: {0:?}")]
