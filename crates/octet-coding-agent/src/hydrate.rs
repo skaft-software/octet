@@ -522,6 +522,8 @@ pub enum TranscriptItem {
         codemode: Option<std::sync::Arc<crate::tui::view::codemode_render::CodemodeDetails>>,
     },
     Assistant(String),
+    /// The turn ended in an error. octet's own note to the model is not shown.
+    TurnFailed,
     Reasoning(String),
     ToolCall {
         id: ToolCallId,
@@ -1012,6 +1014,16 @@ fn hydrate_entries_with_image_budget(
                             .as_deref()
                             .map(crate::tui::theme::prompt_color_for_model_id)
                     });
+                // octet closes a failed turn with a note written for the model.
+                // Show that the turn failed, never the note as a reply.
+                if entry
+                    .metadata
+                    .as_ref()
+                    .is_some_and(|metadata| metadata.local_synthetic_assistant)
+                {
+                    items.push(TranscriptItem::TurnFailed);
+                    continue;
+                }
                 let display_text = entry
                     .metadata
                     .as_ref()
@@ -1391,6 +1403,39 @@ mod tests {
             ]),
             "image/png".parse().unwrap(),
         )
+    }
+
+    #[test]
+    fn a_failed_turn_resumes_as_a_failure_not_as_an_assistant_reply() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut session = Session::create(directory.path().join("session.jsonl")).unwrap();
+        session
+            .append(EntryValue::Message(Message::User(UserMessage {
+                content: vec![UserPart::Text("question".into())],
+            })))
+            .unwrap();
+        session
+            .append_with_metadata(
+                assistant("host-only instruction"),
+                Some(octet_agent::EntryMetadata {
+                    local_synthetic_assistant: true,
+                    ..Default::default()
+                }),
+            )
+            .unwrap();
+        session.append(assistant("real reply")).unwrap();
+        let items = hydrate_transcript(&session).unwrap();
+        assert!(
+            matches!(
+                items.as_slice(),
+                [
+                    TranscriptItem::User { .. },
+                    TranscriptItem::TurnFailed,
+                    TranscriptItem::Assistant(reply),
+                ] if reply == "real reply"
+            ),
+            "{items:?}"
+        );
     }
 
     #[test]

@@ -768,8 +768,10 @@ and bounds; this does not qualify every Pi API or arbitrary editor override.
 
 ## Interrupted inference presentation
 
-`RecoveredOutput` is displayed as a separate notice labelled as partial text or
-reasoning from a previous interrupted attempt, not as this answer. It does not
+`RecoveredOutput` text is displayed as a separate notice saying that octet
+stopped before the last answer finished, not as this answer. Recovered reasoning
+is not displayed. A failed turn resumes as "This turn failed before it finished.";
+the note stored for the model is never shown as a reply. Recovered output does not
 feed current output deltas, token-speed counters, provider replay, or accounting.
 
 `ProviderRetry` invalidates every model block owned by the unfinished attempt,

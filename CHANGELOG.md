@@ -20,6 +20,7 @@
 
 - Retry an answer that is cut off after text has appeared, on every provider: the partial text is replaced and finished tools aren't run again.
 - Keep GPT-6 working with an OpenAI API key after a WebSocket drops: octet continues over HTTP instead of failing every later prompt.
+- Show a failed turn as failed after resuming, instead of octet's internal note as a reply, and keep recovered reasoning hidden.
 - Start provider errors with what happened and what to do, such as "The connection to openai dropped"; technical details follow in brackets.
 - Recover when an extension provider crashes: its model stays selected, and the interrupted answer is sent again after the restart.
 - Finish the turn when an extension crashes or stops while a tool is running, instead of refusing every later request in it.

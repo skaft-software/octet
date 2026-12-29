@@ -5306,9 +5306,17 @@ impl InteractiveShell {
             }
             AgentEvent::CacheWarmed { .. } => {}
             AgentEvent::ProviderUsageUncertain => state.usage_uncertain = true,
-            AgentEvent::RecoveredOutput { channel, text } => {
+            // Reasoning is collapsed by default, so a notice must not expose it.
+            AgentEvent::RecoveredOutput {
+                channel: OutputChannel::Reasoning,
+                ..
+            } => {}
+            AgentEvent::RecoveredOutput {
+                channel: OutputChannel::Text,
+                text,
+            } => {
                 state.push_block(TranscriptBlock::Notice(format!(
-                    "Recovered partial {channel:?} from an interrupted attempt (not this answer):\n{text}"
+                    "octet stopped before the last answer finished. It had written:\n{text}"
                 )));
             }
             AgentEvent::OutputDelta { channel, text } => {

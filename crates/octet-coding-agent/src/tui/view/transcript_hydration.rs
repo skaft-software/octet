@@ -316,6 +316,12 @@ pub(super) fn append_hydrated_items(
                     }
                 }
             }
+            TranscriptItem::TurnFailed => {
+                state.seal_activity_group();
+                state.push_block(TranscriptBlock::Notice(
+                    "This turn failed before it finished.".into(),
+                ));
+            }
             TranscriptItem::CompactionMarker { summary } => {
                 state.seal_activity_group();
                 state.push_block(TranscriptBlock::Compaction(Box::new(CompactionBlock {

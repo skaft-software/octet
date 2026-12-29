@@ -753,3 +753,28 @@ fn status_render_loop_retry_compaction_and_cancellation_transitions() {
     assert!(!parser.screen().contents().contains("Retrying"));
     shell.stop_renderer();
 }
+
+#[test]
+fn text_from_a_killed_session_is_explained_and_its_reasoning_stays_hidden() {
+    let mut shell = InteractiveShell::test_shell();
+    let id = shell.begin_run("test");
+    for (channel, text) in [
+        (OutputChannel::Reasoning, "private thinking"),
+        (OutputChannel::Text, "half an answer"),
+    ] {
+        shell.on_run_event(
+            id,
+            &AgentEvent::RecoveredOutput {
+                channel,
+                text: text.into(),
+            },
+        );
+    }
+    let screen = strip_terminal_sequences(&render_shell(&shell.state.borrow(), 120).join("\n"));
+    assert!(
+        screen.contains("octet stopped before the last answer finished. It had written:"),
+        "{screen}"
+    );
+    assert!(screen.contains("half an answer"), "{screen}");
+    assert!(!screen.contains("private thinking"), "{screen}");
+}

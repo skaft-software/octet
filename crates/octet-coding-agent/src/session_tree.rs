@@ -172,6 +172,13 @@ fn entry_kind(entry: &Entry) -> &'static str {
     {
         return "custom-message";
     }
+    if entry
+        .metadata
+        .as_ref()
+        .is_some_and(|metadata| metadata.local_synthetic_assistant)
+    {
+        return "failed-turn";
+    }
     match &entry.value {
         EntryValue::Message(Message::User(user))
             if user
@@ -204,6 +211,13 @@ fn entry_preview(entry: &Entry, labels: &crate::presentation::ModelLabels) -> St
         .and_then(|metadata| metadata.custom_message.as_ref())
     {
         custom.text()
+    } else if entry
+        .metadata
+        .as_ref()
+        .is_some_and(|metadata| metadata.local_synthetic_assistant)
+    {
+        // The stored text is an instruction for the model, not a reply.
+        "turn failed".into()
     } else if let Some(text) = entry
         .metadata
         .as_ref()
@@ -345,6 +359,28 @@ mod tests {
         assert!(find(&summary).label.contains("*"));
         assert!(find(&summary).label.contains("branch-summary"));
         assert_eq!(find(&summary).preview, "branch handoff preview");
+    }
+
+    #[test]
+    fn a_failed_turn_is_named_without_the_host_instruction() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut session = Session::create(directory.path().join("failed.jsonl")).unwrap();
+        session
+            .append_with_metadata(
+                EntryValue::Message(Message::Assistant(octet_ai::AssistantMessage {
+                    content: vec![AssistantPart::Text("host-only instruction".into())],
+                    model: octet_ai::ModelId("m".into()),
+                    protocol: octet_ai::Protocol::OpenAiChat,
+                })),
+                Some(octet_agent::EntryMetadata {
+                    local_synthetic_assistant: true,
+                    ..Default::default()
+                }),
+            )
+            .unwrap();
+        let tree = render_session_tree(&session, &Default::default());
+        assert!(tree.contains("failed-turn"), "{tree}");
+        assert!(!tree.contains("host-only instruction"), "{tree}");
     }
 
     #[test]
