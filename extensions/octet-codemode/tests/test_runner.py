@@ -132,8 +132,19 @@ class Embeddings(unittest.TestCase):
                 self.assertNotIn("writes", done)
 
     def test_heap_limit_and_stack_guard(self):
-        for engine, done, _ in self.each("try{new ArrayBuffer(16*1024*1024);return 'bad';}catch(e){return 'heap limited';}", heap=8 * 1024 * 1024):
-            self.assertEqual(loads(done["value"]), "heap limited", engine)
+        # QuickJS-NG 0.18 made engine limits impossible for a script to catch, so
+        # the native lane reports them as the script's failure. The vendored
+        # reactor of the default lane still lets a script handle them.
+        allocate = "try{new ArrayBuffer(16*1024*1024);return 'bad';}catch(e){return 'heap limited';}"
+        for code in (allocate, "await null;" + allocate):
+            for engine, done, events in self.each(code, heap=8 * 1024 * 1024):
+                self.assertEqual(sum(e["type"] == "done" for e in events), 1, engine)
+                if engine == "wasi":
+                    self.assertEqual(loads(done["value"]), "heap limited")
+                else:
+                    self.assertFalse(done["ok"])
+                    self.assertEqual(loads(done["error"])["message"], "out of memory")
+                    self.assertNotIn("writes", done)
         for engine, done, _ in self.each("try{(function f(){return f();})();}catch(e){return e.name;}"):
             self.assertEqual(loads(done["value"]), "RangeError", engine)
 

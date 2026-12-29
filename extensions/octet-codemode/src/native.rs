@@ -1,10 +1,10 @@
-//! Optional native QuickJS-NG lane (rquickjs 0.14). The runner process stays
+//! Optional native QuickJS-NG lane (rquickjs 0.15). The runner process stays
 //! warm, but every script gets a brand-new runtime/context, so no binding,
 //! global or pending job can survive into the next script.
 use super::runner::emit;
 use crate::runner::Start;
 use anyhow::Result;
-use rquickjs::{Context as JsContext, Function, Persistent, Runtime};
+use rquickjs::{Context as JsContext, Function, Persistent, Runtime, Value};
 use std::time::Instant;
 
 /// The native engine has no module to compile; it exists to keep the runner's
@@ -26,7 +26,8 @@ impl Engine {
 pub(super) struct Session {
     driver: Persistent<Function<'static>>,
     context: JsContext,
-    runtime: Runtime,
+    _runtime: Runtime,
+    deadline: Instant,
 }
 
 impl Session {
@@ -71,25 +72,44 @@ impl Session {
         Session {
             driver,
             context,
-            runtime,
+            _runtime: runtime,
+            deadline,
         }
     }
     pub fn message(&mut self, payload: &str) -> Result<()> {
         self.context.with(|ctx| -> Result<()> {
-            self.driver
-                .clone()
-                .restore(&ctx)?
-                .call::<_, ()>((payload,))
-                .map_err(|e| anyhow::anyhow!("call: {e}; {:?}", ctx.catch()))?;
-            Ok(())
-        })?;
-        // Runtime API propagates job exceptions (Ctx API discards them).
-        while self
-            .runtime
-            .execute_pending_job()
-            .map_err(|e| anyhow::anyhow!("pending job: {e:?}"))?
-        {}
-        Ok(())
+            let driver = self.driver.clone().restore(&ctx)?;
+            if let Err(error) = driver.call::<_, ()>((payload,)) {
+                return self.failed(&format!("call: {error}"), ctx.catch());
+            }
+            // Stops at the first failed job and reports its exception.
+            match ctx.drain_jobs() {
+                Ok(()) => Ok(()),
+                Err(error) => self.failed("pending job", error.into_value(&ctx)?),
+            }
+        })
+    }
+
+    /// QuickJS-NG lets no script catch an engine limit such as "out of memory",
+    /// so it surfaces here. That is the script's failure: report it like any
+    /// other and keep the runner. The deadline's interrupt uses the same
+    /// mechanism, and the runner reports that one itself.
+    fn failed(&self, stage: &str, thrown: Value<'_>) -> Result<()> {
+        let limit = thrown.is_uncatchable_error() && Instant::now() < self.deadline;
+        let Some(error) = thrown.as_exception().filter(|_| limit) else {
+            anyhow::bail!("{stage}: {thrown:?}");
+        };
+        let message = error
+            .message()
+            .unwrap_or_else(|| "engine limit exceeded".into());
+        // The prelude's stacks start with this line, and the result shows them.
+        let stack = error.stack().unwrap_or_default();
+        let stack = format!("InternalError: {message}\n{stack}");
+        let error =
+            serde_json::json!({"name": "InternalError", "message": message, "stack": stack});
+        super::runner::emit_json(
+            &serde_json::json!({"type": "done", "ok": false, "error": error.to_string()}),
+        )
     }
 }
 

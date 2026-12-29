@@ -74,6 +74,9 @@ impl Session {
     /// with no timers or I/O in the VM, nothing could ever resume it.
     fn message(&mut self, payload: &str) -> Result<()> {
         self.drive(payload)?;
+        if SCRIPT_DONE.get() {
+            return Ok(());
+        }
         self.drive(r#"{"type":"poll"}"#)
     }
     fn drive(&mut self, payload: &str) -> Result<()> {

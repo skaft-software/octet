@@ -62,9 +62,9 @@ activation toggles are read-only; change the Pi preference instead.
 
 ## Engine and isolation
 
-- **Default engine: Wasmi 0.46 + the vendored QuickJS-WASI 3.6.2 reactor**
+- **Default engine: Wasmi 0.47 + the vendored QuickJS-WASI 3.6.2 reactor**
   (pure Rust, no C toolchain at runtime, no WASI filesystem/network/preopens).
-- **Optional native lane: rquickjs 0.14 with QuickJS-NG 0.16.2**, selected
+- **Optional native lane: rquickjs 0.15 with QuickJS-NG 0.18.0**, selected
   explicitly with `serve --engine native`. It is not the default and shares the
   same adapter, limits and prelude.
 - One **warm disposable runner** per extension generation. The WASM module is
