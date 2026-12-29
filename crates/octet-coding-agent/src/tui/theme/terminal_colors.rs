@@ -313,7 +313,6 @@ pub(super) const VERBATIM_FOREGROUNDS: &[(&str, &str)] = &[
     // --- Markdown chrome ------------------------------------------------
     ("md_heading", "default"),
     ("md_link", "default"),
-    ("md_code", "#78a9b0"),
     ("md_code_block", "default"),
     ("md_code_border", "default"),
     ("md_quote", "default"),
@@ -340,6 +339,7 @@ pub(super) const DEFAULT_BACKGROUNDS: &[(&str, &str)] = &[("user_msg_bg", DEFAUL
 // predictable language-neutral grammar: syntax owns foregrounds, diff owns
 // quiet row surfaces, and the +/- marker carries the high-salience hue.
 pub(super) const STANDARD_SYNTAX_COLORS: &[(&str, &str, &str)] = &[
+    ("md_code", "#78a9b0", "#2f6b74"),
     ("syntax_comment", "#9da8b5", "#505c68"),
     ("syntax_keyword", "#f29e74", "#813d00"),
     ("syntax_type", "#76c7c0", "#005c5e"),

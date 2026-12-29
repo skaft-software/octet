@@ -1228,6 +1228,32 @@ fn required_rgb_token(theme: &OctetTheme, token: &str) -> Rgb {
     parse_hex_color(&value).unwrap_or_else(|| panic!("{token} was not RGB: {value}"))
 }
 
+/// WCAG AA for text, on the code surface and on common tinted terminals.
+#[test]
+fn inline_code_and_code_block_labels_are_readable() {
+    let capabilities = TerminalCapabilities::test(true, true, ColorDepth::TrueColor);
+    for (background, canvases) in [
+        (TerminalBackground::Dark, ["#000000", "#1e1e2e"]),
+        (TerminalBackground::Light, ["#ffffff", "#faf4ed"]),
+    ] {
+        let theme = default_theme_for(background, capabilities);
+        let code = required_rgb_token(&theme, "md_code");
+        for canvas in canvases {
+            let ratio = contrast(code, parse_hex_color(canvas).unwrap());
+            assert!(ratio >= 4.5, "inline code on {canvas}: {ratio:.1}");
+        }
+        let label = theme.rich_renderer().theme().style(TextRole::Muted);
+        let Color::Rgb(red, green, blue) = label.foreground else {
+            panic!("the label colour is balanced for a known background");
+        };
+        let surface = required_rgb_token(&theme, "md_code_bg");
+        assert!(contrast(Rgb { red, green, blue }, surface) >= 4.5);
+        // Terminals draw dim text at roughly half strength, which undoes the
+        // contrast the colour was balanced for.
+        assert!(!label.attributes.dim, "{background:?}");
+    }
+}
+
 #[test]
 fn standard_syntax_palette_contrasts_with_diff_surfaces() {
     let capabilities = TerminalCapabilities::test(true, true, ColorDepth::TrueColor);

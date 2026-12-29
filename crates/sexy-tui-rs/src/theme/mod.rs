@@ -162,7 +162,9 @@ impl Theme {
         let mut attributes = TextAttributes::default();
         match role {
             TextRole::Heading | TextRole::Strong | TextRole::DiffHeader => attributes.bold = true,
-            TextRole::Muted | TextRole::Subtle => attributes.dim = true,
+            // A theme's own muted colour is already quiet. Terminals draw dim
+            // text at about half strength, which would make it unreadable.
+            TextRole::Muted | TextRole::Subtle => attributes.dim = foreground == Color::Default,
             TextRole::Emphasis | TextRole::Quote => attributes.italic = true,
             TextRole::Link => attributes.underline = true,
             _ => {}
