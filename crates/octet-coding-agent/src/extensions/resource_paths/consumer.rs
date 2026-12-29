@@ -25,10 +25,15 @@ impl std::fmt::Debug for ResourceLease {
     }
 }
 impl ResourceLease {
-    pub(crate) fn is_current(&self) -> bool {
+    /// The frontend still stands behind these resources, whether or not the
+    /// processes that contributed them are still running.
+    fn is_bound(&self) -> bool {
         self.live.load(Ordering::Acquire)
             && !self.revoked.load(Ordering::Acquire)
             && self.clock.load(Ordering::Acquire) == self.epoch
+    }
+    pub(crate) fn is_current(&self) -> bool {
+        self.is_bound()
             && self.processes.iter().all(|(p, generation, running)| {
                 p.health_snapshot().generation == *generation && p.is_running() == *running
             })
@@ -85,10 +90,13 @@ impl octet_agent::ProviderContextHook for ResourceProviderGuard {
         _: &octet_ai::Request,
         context: &octet_agent::ProviderContextProjectionContext,
     ) -> Result<Option<octet_agent::ProviderContextProjection>, String> {
+        // A contributor that crashes, restarts or stops mid-turn must not fail the
+        // turn: the published snapshot stays usable, and the now stale lease makes
+        // the next idle boundary discover again. Deliberate changes still refuse.
         let state = self.0.lock().unwrap();
         if !state
             .as_ref()
-            .is_some_and(|lease| lease.owner == context.resource_owner && lease.is_current())
+            .is_some_and(|lease| lease.owner == context.resource_owner && lease.is_bound())
         {
             return Err("resource discovery must settle at an idle boundary".into());
         }

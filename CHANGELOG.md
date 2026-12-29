@@ -19,6 +19,7 @@
 ### Fixed
 
 - Recover when an extension provider crashes: its model stays selected, and a turn with no output yet is sent again after the restart.
+- Finish the turn when an extension crashes or stops while a tool is running, instead of refusing every later request in it.
 - Stop ending extension-provider turns, such as Claude, after 30 quiet seconds or 5 minutes in total; the limits are now 15 and 60 minutes.
 - Keep other turns and subagents running when a cancelled extension-provider turn sends late output, instead of closing the shared connection.
 - Stop the Pi adapter promptly on Windows when octet quits or reloads, instead of killing it after a two-second wait.

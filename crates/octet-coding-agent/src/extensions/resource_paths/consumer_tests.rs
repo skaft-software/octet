@@ -792,7 +792,26 @@ commands = ["delegate"]
             .len(),
         16
     );
-    // The frontend guard remains authoritative for the parent after child use.
+    // A stopped contributor must not fail the parent's turn: it keeps using the
+    // resources already published, and discovery runs again at the next idle
+    // boundary.
+    assert!(!resource_process.is_running());
+    permits.add_permits(1);
+    complete(&mut app).await.unwrap();
+    assert!(captures
+        .lock()
+        .unwrap()
+        .last()
+        .unwrap()
+        .system
+        .as_ref()
+        .unwrap()
+        .contains("CATALOG-SENTINEL"));
+    assert!(app.resource_paths_pending());
+    // The guard stays authoritative once the frontend itself invalidates them.
+    app.executable_extensions
+        .resource_paths_epoch
+        .fetch_add(1, std::sync::atomic::Ordering::AcqRel);
     let before = captures.lock().unwrap().len();
     let refusal = complete(&mut app).await.unwrap_err().to_string();
     assert!(
@@ -887,7 +906,7 @@ async fn manually_admitted_process_app_first_request_reload_and_empty_replace_re
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn retirement_blocks_next_actual_provider_and_old_clones_then_withdraws_to_original_paths() {
+async fn retirement_keeps_the_published_snapshot_until_the_idle_boundary_withdraws_it() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().canonicalize().unwrap();
     let (mut app, process, captures) = fixture(&root).await;
@@ -899,13 +918,22 @@ async fn retirement_blocks_next_actual_provider_and_old_clones_then_withdraws_to
     assert!(app.resource_paths_pending());
     assert!(app.skills.descriptors().is_empty());
     assert!(old.descriptors().is_empty());
-    assert!(complete(&mut app).await.is_err());
-    assert_eq!(captures.lock().unwrap().len(), count);
+    complete(&mut app).await.unwrap();
+    assert_eq!(captures.lock().unwrap().len(), count + 1);
     app.refresh_resource_paths_headless().await.unwrap();
     assert!(render(&app, "user-proof").is_ok());
     assert!(!app.system.contains("CATALOG-SENTINEL"));
     complete(&mut app).await.unwrap();
-    assert_eq!(captures.lock().unwrap().len(), count + 1);
+    let requests = captures.lock().unwrap();
+    assert_eq!(requests.len(), count + 2);
+    let sent_catalog = |request: &Request| {
+        request
+            .system
+            .as_ref()
+            .is_some_and(|system| system.contains("CATALOG-SENTINEL"))
+    };
+    assert!(sent_catalog(&requests[count]));
+    assert!(!sent_catalog(&requests[count + 1]));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1041,7 +1069,7 @@ impl HostStreamTransport for HeldCapture {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn retirement_during_actual_run_refuses_queued_next_turn_before_transport() {
+async fn retirement_during_actual_run_still_sends_the_queued_next_turn() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().canonicalize().unwrap();
     let (mut app, process, captures) = fixture(&root).await;
@@ -1073,12 +1101,7 @@ async fn retirement_during_actual_run_refuses_queued_next_turn_before_transport(
                 reason = Some(finished);
             }
         }
-        assert!(matches!(
-            reason,
-            Some(octet_agent::FinishReason::Failed(
-                octet_agent::AgentError::ProviderContextPreparation(_)
-            ))
-        ));
+        assert!(matches!(reason, Some(octet_agent::FinishReason::Completed)));
     };
     tokio::time::timeout(Duration::from_secs(10), async {
         tokio::join!(driver, consume);
@@ -1087,8 +1110,8 @@ async fn retirement_during_actual_run_refuses_queued_next_turn_before_transport(
     .unwrap();
     assert_eq!(
         captures.lock().unwrap().len(),
-        1,
-        "no post-retirement next request"
+        2,
+        "a stopped contributor must not fail the run"
     );
 }
 
@@ -1306,11 +1329,15 @@ async fn deferred_frontend_attach_activates_resource_consumer_and_retirement_gua
         assert!(calls.find("session_start").unwrap() < calls.find("resources_discover").unwrap());
         assert_eq!(calls.matches("resources_discover").count(), 1);
         app.executable_extensions.processes[0].shutdown().await;
+        complete(&mut app).await.unwrap();
+        assert_eq!(captures.lock().unwrap().len(), 2);
+        assert!(app.resource_paths_pending());
+        app.executable_extensions.retire_active_resources();
         assert!(
             complete(&mut app).await.is_err(),
-            "retirement revokes the new guard"
+            "retiring the frontend binding revokes the new guard"
         );
-        assert_eq!(captures.lock().unwrap().len(), 1);
+        assert_eq!(captures.lock().unwrap().len(), 2);
         app.executable_extensions.shutdown().await;
     }
 }
