@@ -1109,12 +1109,20 @@ pub(super) async fn collect_persistence_metadata(
     (!metadata.extension_metadata.is_empty()).then_some(metadata)
 }
 
-pub(super) fn provider_retry_diagnostic(model: &Model, error: &AiError) -> String {
-    let diagnostic = public_ai_error_diagnostic(error, &model.endpoint.id.0, &model.spec.id.0);
-    if is_replayable_network_failure(error) {
-        format!("Network connection lost. Are you connected to the internet? {diagnostic}")
-    } else {
-        diagnostic
+pub(super) fn provider_retry_diagnostic(
+    model: &Model,
+    error: &AiError,
+    usage_unknown: bool,
+) -> String {
+    let endpoint = &model.endpoint.id.0;
+    let mut details = public_ai_error_diagnostic(error, endpoint, &model.spec.id.0);
+    if usage_unknown {
+        details = format!("failed_usage=unknown {details}");
+    }
+    match plain_ai_failure(error, endpoint) {
+        // octet is already retrying, so only say what happened.
+        Some((happened, _)) => plain_diagnostic(&[&happened], &details),
+        None => details,
     }
 }
 

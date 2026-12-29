@@ -2037,7 +2037,7 @@ async fn repeated_connect_failure_is_visible_and_bounded() {
     assert_eq!((retries[4].0, retries[4].1), (5, 5));
     assert!(retries
         .iter()
-        .all(|(_, _, error)| error.contains("Are you connected to the internet?")));
+        .all(|(_, _, error)| error.starts_with("octet couldn't connect to test. (")));
     assert!(retries[0].2.contains("provider=test model=scripted"));
     assert!(retries[0].2.contains("phase=connection"));
     // Bounded transport detail is intentional. It may include the hyper/OS

@@ -612,11 +612,7 @@ impl Agent {
                         stream_retries += 1;
                     }
                     let delay = host_delay.saturating_add(decision.additional_delay);
-                    let mut diagnostic = provider_retry_diagnostic(&model, &recovery.error);
-                    if failed_usage_unknown {
-                        diagnostic = format!("failed_usage=unknown {diagnostic}");
-                        truncate_public_diagnostic(&mut diagnostic);
-                    }
+                    let diagnostic = provider_retry_diagnostic(&model, &recovery.error, failed_usage_unknown);
                     stream_context.provider_retry();
                     let ev = if waiting_for_network {
                         AgentEvent::ProviderWaitingForNetwork {

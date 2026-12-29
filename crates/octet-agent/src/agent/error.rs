@@ -200,7 +200,8 @@ pub enum AgentError {
 
 /// Format an agent failure for a public frontend.
 ///
-/// Provider failures retain operationally useful, bounded metadata: the route,
+/// A provider failure starts with what happened and what to do, then keeps
+/// bounded technical details in brackets for bug reports: the route,
 /// execution phase, HTTP status/class, provider error code, safe provider
 /// message, retry hint, terminal stop reason, and request ID when supplied.
 /// Request bodies, URLs,
@@ -209,29 +210,55 @@ pub enum AgentError {
 /// applies the final field allow-list and byte bound for UI/RPC consumers.
 pub fn public_error_diagnostic(error: &AgentError, endpoint: &str, model: &str) -> String {
     match error {
-        AgentError::Ai(error) => public_ai_error_diagnostic(error, endpoint, model),
+        AgentError::Ai(error) => {
+            let details = public_ai_error_diagnostic(error, endpoint, model);
+            let Some((happened, action)) = plain_ai_failure(error, endpoint) else {
+                return details;
+            };
+            plain_diagnostic(&[&happened, action], &details)
+        }
         AgentError::ProviderRecovery {
             retries,
             usage_unknown,
             source,
         } => {
-            let mut diagnostic = format!(
-                "replacements={retries} failed_usage={} ",
+            let details = format!(
+                "replacements={retries} failed_usage={} {}",
                 if *usage_unknown {
                     "unknown"
                 } else {
                     "not_observed"
-                }
+                },
+                public_ai_error_diagnostic(source, endpoint, model)
             );
-            diagnostic.push_str(&public_ai_error_diagnostic(source, endpoint, model));
-            truncate_public_diagnostic(&mut diagnostic);
-            diagnostic
+            let Some((happened, action)) = plain_ai_failure(source, endpoint) else {
+                return details;
+            };
+            let billed = if *usage_unknown {
+                "Interrupted attempts may still be billed."
+            } else {
+                ""
+            };
+            plain_diagnostic(
+                &[&happened, &retries_sentence(*retries), action, billed],
+                &details,
+            )
         }
+        AgentError::NetworkUnavailable { retries, .. } => plain_diagnostic(
+            &[
+                &format!("octet couldn't connect to {endpoint}."),
+                &retries_sentence(*retries),
+                CHECK_CONNECTION,
+            ],
+            &provider_phase_diagnostic(endpoint, model, "connection"),
+        ),
         AgentError::IncompleteResponse { stop_reason } => {
-            let mut diagnostic = provider_phase_diagnostic(endpoint, model, "response completion");
-            append_provider_field(&mut diagnostic, "reason", Some(stop_reason));
-            truncate_public_diagnostic(&mut diagnostic);
-            diagnostic
+            let mut details = provider_phase_diagnostic(endpoint, model, "response completion");
+            append_provider_field(&mut details, "reason", Some(stop_reason));
+            plain_diagnostic(
+                &[&format!("{endpoint} stopped before finishing the answer.")],
+                &details,
+            )
         }
         _ => match provider_failure_phase(error) {
             Some(phase) => provider_phase_diagnostic(endpoint, model, phase),
@@ -240,8 +267,145 @@ pub fn public_error_diagnostic(error: &AgentError, endpoint: &str, model: &str) 
     }
 }
 
-pub(super) const AMBIGUOUS_ACCEPTANCE_HINT: &str =
-    "Provider acceptance and failed-attempt usage are uncertain. Inspect provider state before retrying explicitly.";
+const CHECK_CONNECTION: &str = "Check your internet connection, then try again.";
+
+/// Join plain sentences and append the technical details in brackets.
+pub(super) fn plain_diagnostic(sentences: &[&str], details: &str) -> String {
+    let mut diagnostic = String::new();
+    for sentence in sentences.iter().filter(|sentence| !sentence.is_empty()) {
+        diagnostic.push_str(sentence);
+        diagnostic.push(' ');
+    }
+    let mut details = details.to_owned();
+    // Keep the closing bracket inside the public byte bound.
+    truncate_public_diagnostic_to(
+        &mut details,
+        MAX_PUBLIC_PROVIDER_DIAGNOSTIC_BYTES.saturating_sub(diagnostic.len() + 2),
+    );
+    diagnostic.push('(');
+    diagnostic.push_str(&details);
+    diagnostic.push(')');
+    diagnostic
+}
+
+fn retries_sentence(retries: usize) -> String {
+    match retries {
+        0 => String::new(),
+        1 => "octet retried once.".into(),
+        _ => format!("octet retried {retries} times."),
+    }
+}
+
+/// What happened and what to do, in octet's own words. Provider text appears
+/// only in the bounded details. `None` keeps a failure's existing wording.
+pub(super) fn plain_ai_failure(error: &AiError, endpoint: &str) -> Option<(String, &'static str)> {
+    let rejected = || {
+        (
+            format!("{endpoint} rejected the request."),
+            "The details say why.",
+        )
+    };
+    let trouble = || {
+        (
+            format!("{endpoint} had a problem on its side."),
+            "Try again in a moment.",
+        )
+    };
+    let refused = || {
+        (
+            format!("{endpoint} refused the request."),
+            "Check your sign-in or API key.",
+        )
+    };
+    let limited = || {
+        (
+            format!("{endpoint} is limiting your requests."),
+            "Wait a moment, then try again.",
+        )
+    };
+    let slow = || (format!("{endpoint} took too long to answer."), "Try again.");
+    let by_code = |code: Option<&str>| match code? {
+        "insufficient_quota" | "usage_limit_reached" | "billing_hard_limit_reached" => Some((
+            format!("You've reached a usage limit at {endpoint}."),
+            "Check your plan or credits there.",
+        )),
+        "invalid_api_key" | "authentication_error" => Some(refused()),
+        "rate_limit_exceeded" | "rate_limit_error" => Some(limited()),
+        _ => None,
+    };
+    Some(match error {
+        AiError::StreamFailure { inner, .. } => return plain_ai_failure(inner, endpoint),
+        AiError::Http(http) => {
+            by_code(http.provider_code.as_deref()).unwrap_or_else(|| match http.status.as_u16() {
+                401 | 403 => refused(),
+                402 => (
+                    format!("{endpoint} needs payment or credits."),
+                    "Check your account there.",
+                ),
+                404 => (
+                    format!("{endpoint} doesn't have this model at this address."),
+                    "Choose another with /model.",
+                ),
+                408 => slow(),
+                413 => (
+                    format!("The request was too large for {endpoint}."),
+                    "Start a fresh session with fewer or smaller attachments.",
+                ),
+                429 => limited(),
+                500..=599 => trouble(),
+                _ => rejected(),
+            })
+        }
+        AiError::Provider(provider) | AiError::ResponsesFailed(provider) => {
+            by_code(provider.code.as_deref())
+                .or_else(|| by_code(provider.kind.as_deref()))
+                .unwrap_or_else(|| {
+                    if retryable_provider_error(provider) {
+                        trouble()
+                    } else {
+                        rejected()
+                    }
+                })
+        }
+        AiError::Transport(transport) | AiError::NetworkUnavailable(transport) => {
+            match (transport.phase, transport.timeout) {
+                (octet_ai::TransportPhase::Connect, _) => (
+                    format!("octet couldn't connect to {endpoint}."),
+                    CHECK_CONNECTION,
+                ),
+                (_, true) => slow(),
+                (_, false) => dropped(endpoint),
+            }
+        }
+        AiError::StreamProtocol(
+            octet_ai::StreamProtocolError::MissingFinish
+            | octet_ai::StreamProtocolError::PrematureEof,
+        ) => dropped(endpoint),
+        AiError::StreamProtocol(_) | AiError::Decode(_) => (
+            format!("{endpoint} sent an answer octet couldn't read."),
+            "Try again.",
+        ),
+        AiError::Auth(_) => (
+            format!("octet couldn't sign in to {endpoint}."),
+            "Check your sign-in or API key.",
+        ),
+        AiError::Config(_)
+        | AiError::Batch(_)
+        | AiError::Validation(_)
+        | AiError::Unsupported(_) => (
+            format!("octet couldn't prepare the request for {endpoint}."),
+            "The details say why.",
+        ),
+        AiError::Deferred(_) | AiError::Pricing(_) | AiError::Canceled => return None,
+    })
+}
+
+fn dropped(endpoint: &str) -> (String, &'static str) {
+    (
+        format!("The connection to {endpoint} dropped before the answer finished."),
+        "Try again.",
+    )
+}
 
 /// Format an inference-layer error for a user-facing retry or terminal event.
 /// The same allow-list is used for both paths so retry messages cannot expose
@@ -282,9 +446,6 @@ pub(super) fn public_ai_error_diagnostic(error: &AiError, endpoint: &str, model:
                 (octet_ai::TransportPhase::Body, true) => "response body timeout",
             };
             let mut diagnostic = context(phase);
-            if transport.phase != octet_ai::TransportPhase::Connect {
-                append_provider_field(&mut diagnostic, "hint", Some(AMBIGUOUS_ACCEPTANCE_HINT));
-            }
             append_provider_field(&mut diagnostic, "detail", Some(&transport.message));
             truncate_public_diagnostic(&mut diagnostic);
             diagnostic
@@ -303,16 +464,6 @@ pub(super) fn public_ai_error_diagnostic(error: &AiError, endpoint: &str, model:
         AiError::Unsupported(error) => detail_diagnostic(&context("request preparation"), error),
         AiError::Decode(error) => detail_diagnostic(&context("response decoding"), error),
         AiError::Pricing(error) => detail_diagnostic(&context("usage accounting"), error),
-        AiError::StreamProtocol(
-            error @ (octet_ai::StreamProtocolError::MissingFinish
-            | octet_ai::StreamProtocolError::PrematureEof),
-        ) => {
-            let mut diagnostic = context("stream protocol");
-            append_provider_field(&mut diagnostic, "hint", Some(AMBIGUOUS_ACCEPTANCE_HINT));
-            append_provider_field(&mut diagnostic, "detail", Some(&error.to_string()));
-            truncate_public_diagnostic(&mut diagnostic);
-            diagnostic
-        }
         AiError::StreamProtocol(error) => detail_diagnostic(&context("stream protocol"), error),
         AiError::Canceled => context("request cancellation"),
     }

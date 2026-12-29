@@ -2164,14 +2164,14 @@ fn provider_retry_diagnostics_include_bounded_operational_details() {
         }),
     ];
 
-    let retry = provider_retry_diagnostic(&model, &errors[0]);
+    let retry = provider_retry_diagnostic(&model, &errors[0], false);
     assert!(retry.contains("status=429 (rate limited)"), "{retry}");
     assert!(retry.contains("code=rate_limit_exceeded"), "{retry}");
     assert!(retry.contains("retry_after=3s"), "{retry}");
     assert!(retry.contains("request_id=req-429"), "{retry}");
 
     for error in &errors[1..] {
-        let diagnostic = provider_retry_diagnostic(&model, error);
+        let diagnostic = provider_retry_diagnostic(&model, error, false);
         assert!(diagnostic.contains("provider="), "{diagnostic}");
         assert!(diagnostic.contains("model="), "{diagnostic}");
         assert!(diagnostic.contains("phase="), "{diagnostic}");
@@ -2185,7 +2185,7 @@ fn provider_retry_diagnostics_include_bounded_operational_details() {
         body_snippet: Some(r#"{"error":{"message":"invalid api key: sk-secret"}}"#.into()),
         retryable: false,
     });
-    let diagnostic = provider_retry_diagnostic(&model, &credential_error);
+    let diagnostic = provider_retry_diagnostic(&model, &credential_error, false);
     assert!(diagnostic.contains("status=401 (authentication failed)"));
     assert!(!diagnostic.contains("sk-secret"));
 }
@@ -2338,7 +2338,7 @@ fn public_provider_failures_include_safe_operational_details() {
                     timeout: true,
                     message: "stream idle beyond its timeout".into(),
                 })),
-                "phase=response body timeout hint=Provider acceptance and failed-attempt usage are uncertain. Inspect provider state before retrying explicitly. detail=stream idle beyond its timeout",
+                "phase=response body timeout detail=stream idle beyond its timeout",
             ),
             (
                 AgentError::IncompleteResponse {
@@ -2350,8 +2350,8 @@ fn public_provider_failures_include_safe_operational_details() {
 
     for (error, suffix) in errors {
         let diagnostic = public_error_diagnostic(&error, "openai", "gpt-test");
-        assert!(diagnostic.ends_with(suffix), "{diagnostic}");
-        assert!(diagnostic.starts_with("provider=openai model=gpt-test "));
+        assert!(diagnostic.ends_with(&format!("{suffix})")), "{diagnostic}");
+        assert!(diagnostic.contains(" (provider=openai model=gpt-test "));
     }
 
     let error = AgentError::Ai(AiError::Http(octet_ai::HttpError {
@@ -2524,7 +2524,7 @@ fn stream_failure_public_diagnostic_omits_wire_progress() {
             last_event_ms: Some(33_418),
         },
     };
-    let expected = "provider=openai model=gpt-test phase=response body (provider error) code=upstream_error kind=server_error detail=upstream temporarily unavailable request_id=req-stream";
+    let details = "provider=openai model=gpt-test phase=response body (provider error) code=upstream_error kind=server_error detail=upstream temporarily unavailable request_id=req-stream)";
     let direct = public_error_diagnostic(&AgentError::Ai(stream_failure()), "openai", "gpt-test");
     let recovered = public_error_diagnostic(
         &AgentError::ProviderRecovery {
@@ -2536,9 +2536,13 @@ fn stream_failure_public_diagnostic_omits_wire_progress() {
         "gpt-test",
     );
 
-    assert_eq!(direct, expected);
-    assert!(recovered.starts_with("replacements=2 failed_usage=not_observed "));
-    assert!(recovered.ends_with(expected));
+    assert!(direct.ends_with(&format!(" ({details}")), "{direct}");
+    assert!(
+        recovered.ends_with(&format!(
+            " (replacements=2 failed_usage=not_observed {details}"
+        )),
+        "{recovered}"
+    );
     for diagnostic in [&direct, &recovered] {
         assert!(diagnostic.len() <= MAX_PUBLIC_PROVIDER_DIAGNOSTIC_BYTES);
         for field in [
@@ -2554,6 +2558,146 @@ fn stream_failure_public_diagnostic_omits_wire_progress() {
             assert!(!diagnostic.contains(field), "{diagnostic}");
         }
     }
+}
+
+#[test]
+fn provider_failures_start_with_what_happened_and_what_to_do() {
+    let http = |status: u16| {
+        AiError::Http(octet_ai::HttpError {
+            status: http::StatusCode::from_u16(status).unwrap(),
+            request_id: None,
+            retry_after: None,
+            provider_code: None,
+            body_snippet: None,
+            retryable: false,
+        })
+    };
+    let transport = |phase, timeout| {
+        AiError::Transport(octet_ai::TransportError {
+            phase,
+            timeout,
+            message: "socket detail".into(),
+        })
+    };
+    let provider = |code: &str| {
+        AiError::Provider(octet_ai::ProviderError {
+            code: Some(code.into()),
+            kind: None,
+            message: "provider detail".into(),
+            request_id: None,
+        })
+    };
+    use octet_ai::TransportPhase::{Body, Connect, ResponseHeaders};
+    let dropped = "The connection to acme dropped before the answer finished. Try again.";
+    let slow = "acme took too long to answer. Try again.";
+    let offline = "octet couldn't connect to acme. Check your internet connection, then try again.";
+    let sign_in = "acme refused the request. Check your sign-in or API key.";
+    let trouble = "acme had a problem on its side. Try again in a moment.";
+    for (error, sentence) in [
+        (
+            AiError::StreamProtocol(octet_ai::StreamProtocolError::PrematureEof),
+            dropped,
+        ),
+        (
+            AiError::StreamProtocol(octet_ai::StreamProtocolError::MissingFinish),
+            dropped,
+        ),
+        (transport(Body, false), dropped),
+        (transport(ResponseHeaders, false), dropped),
+        (transport(Body, true), slow),
+        (http(408), slow),
+        (transport(Connect, false), offline),
+        (http(401), sign_in),
+        (http(403), sign_in),
+        (http(503), trouble),
+        (provider("server_error"), trouble),
+        (
+            http(402),
+            "acme needs payment or credits. Check your account there.",
+        ),
+        (
+            http(404),
+            "acme doesn't have this model at this address. Choose another with /model.",
+        ),
+        (
+            http(429),
+            "acme is limiting your requests. Wait a moment, then try again.",
+        ),
+        (http(400), "acme rejected the request. The details say why."),
+        (
+            provider("cyber_policy"),
+            "acme rejected the request. The details say why.",
+        ),
+        (
+            provider("insufficient_quota"),
+            "You've reached a usage limit at acme. Check your plan or credits there.",
+        ),
+    ] {
+        let diagnostic = public_error_diagnostic(&AgentError::Ai(error), "acme", "m1");
+        assert!(
+            diagnostic.starts_with(&format!("{sentence} (provider=acme model=m1 phase=")),
+            "{diagnostic}"
+        );
+        assert!(
+            !diagnostic.contains("Inspect provider state"),
+            "{diagnostic}"
+        );
+    }
+}
+
+#[test]
+fn a_failure_after_retries_says_how_many_and_that_they_may_be_billed() {
+    let failure = |retries, usage_unknown| {
+        public_error_diagnostic(
+            &AgentError::ProviderRecovery {
+                retries,
+                usage_unknown,
+                source: AiError::StreamProtocol(octet_ai::StreamProtocolError::PrematureEof),
+            },
+            "acme",
+            "m1",
+        )
+    };
+    let three = failure(3, true);
+    assert!(
+        three.starts_with("The connection to acme dropped before the answer finished. octet retried 3 times. Try again. Interrupted attempts may still be billed. (replacements=3 "),
+        "{three}"
+    );
+    let one = failure(1, false);
+    assert!(
+        one.starts_with("The connection to acme dropped before the answer finished. octet retried once. Try again. (replacements=1 "),
+        "{one}"
+    );
+    let offline = public_error_diagnostic(
+        &AgentError::NetworkUnavailable {
+            retries: 5,
+            detail: "connection".into(),
+        },
+        "acme",
+        "m1",
+    );
+    assert!(
+        offline.starts_with("octet couldn't connect to acme. octet retried 5 times. Check your internet connection, then try again. ("),
+        "{offline}"
+    );
+}
+
+#[test]
+fn a_retry_notice_says_why_without_telling_the_user_to_act() {
+    let model = tool_media_model(Protocol::OpenAiChat, octet_ai::ModalitySet::none());
+    let endpoint = model.endpoint.id.0.clone();
+    let notice = provider_retry_diagnostic(
+        &model,
+        &AiError::StreamProtocol(octet_ai::StreamProtocolError::PrematureEof),
+        true,
+    );
+    assert!(
+        notice.starts_with(&format!(
+            "The connection to {endpoint} dropped before the answer finished. (failed_usage=unknown provider="
+        )),
+        "{notice}"
+    );
+    assert!(!notice.contains("Try again"), "{notice}");
 }
 
 #[test]
@@ -2936,11 +3080,8 @@ fn ambiguous_stream_endings_have_finite_pre_output_retry_budget_and_actionable_h
         assert!(retryable_stream_start(&error));
         assert!(!is_replayable_network_failure(&error));
         assert_eq!(provider_retry_limit(&error), MAX_PROVIDER_RETRIES);
-        let diagnostic = public_ai_error_diagnostic(&error, "test", "test");
-        assert!(
-            diagnostic.contains("Inspect provider state before retrying explicitly"),
-            "{diagnostic}"
-        );
+        let diagnostic = public_error_diagnostic(&error.into(), "test", "test");
+        assert!(diagnostic.contains(" Try again. ("), "{diagnostic}");
     }
 }
 
