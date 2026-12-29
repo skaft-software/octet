@@ -12,6 +12,8 @@ const MAX_STDERR_LINES: usize = 20;
 const MAX_LINE_CHARS: usize = 240;
 /// The last stderr lines often arrive after the exit is noticed.
 const STDERR_SETTLE: Duration = Duration::from_millis(300);
+/// Longest a shutdown waits for an entry that is still being written.
+pub(super) const WRITE_WAIT: Duration = Duration::from_secs(1);
 
 /// The newest stderr lines of one process generation.
 #[derive(Default)]
@@ -39,13 +41,13 @@ pub(super) struct CrashRecorder {
 }
 
 impl CrashRecorder {
-    pub(super) fn record(self, reason: Option<String>) {
-        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
-            return;
-        };
+    /// Starts writing the entry and returns the write, so that a shutdown right
+    /// after the crash can wait for it.
+    pub(super) fn record(self, reason: Option<String>) -> Option<tokio::task::JoinHandle<()>> {
+        let runtime = tokio::runtime::Handle::try_current().ok()?;
         let ran_for = self.started.elapsed();
         let time = crate::utc_time::now_rfc3339();
-        runtime.spawn(async move {
+        Some(runtime.spawn(async move {
             tokio::time::sleep(STDERR_SETTLE).await;
             let status = tokio::time::timeout(DEFAULT_SHUTDOWN_TIMEOUT, async {
                 self.child.lock().await.wait().await
@@ -72,7 +74,7 @@ impl CrashRecorder {
             }
             // A full disk or read-only home must never affect the session.
             let _ = tokio::task::spawn_blocking(move || append(&self.path, &entry)).await;
-        });
+        }))
     }
 }
 

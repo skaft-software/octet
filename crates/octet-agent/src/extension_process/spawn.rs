@@ -257,6 +257,7 @@ pub(super) async fn spawn_connection(
                 stderr: Arc::clone(&stderr_tail),
                 child: Arc::clone(&child),
             }),
+        crash_write: None,
     }));
     let initialization_complete = Arc::new(AtomicBool::new(false));
     let initialization_changed = Arc::new(Notify::new());

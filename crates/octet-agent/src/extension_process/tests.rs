@@ -158,6 +158,7 @@ pub(super) fn protocol_read_state_for_test(
                 last_error: None,
                 dispatcher: liveness::Progress::default(),
                 crash_recorder: None,
+                crash_write: None,
             })),
             artifact_store,
             child: None,
@@ -3408,6 +3409,7 @@ fn lifecycle_reasons_are_clipped_on_a_utf8_boundary() {
         last_error: None,
         dispatcher: liveness::Progress::default(),
         crash_recorder: None,
+        crash_write: None,
     });
     update_health(
         &health,
@@ -7633,6 +7635,85 @@ sleep 30
     assert!(!process_group_registered_for_test(pid as i32));
     assert!(!process_id_exists(pid as i32));
     process.shutdown().await;
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_crash_just_before_shutdown_is_still_recorded() {
+    let temp = TempDir::new().expect("tempdir");
+    let script_path = temp.path().join("last-breath.sh");
+    write_executable_script(
+        &script_path,
+        r#"#!/bin/sh
+IFS= read -r initialize
+printf '%s\n' '{"jsonrpc":"2.0","id":1,"result":{"api_version":"0.1","tools":[],"commands":[]}}'
+sleep 0.05
+echo "probe: leaving" >&2
+exit 3
+"#,
+    );
+    let descriptor = trusted_descriptor(
+        temp.path(),
+        minimal_manifest("last-breath", "last-breath.sh"),
+    );
+    let crash_log = temp.path().join("logs/extension-crashes.log");
+    let mut config = ExtensionRuntimeConfig::new(temp.path());
+    config.crash_log = Some(crash_log.clone());
+    config.supervise = false;
+    let process = ExtensionProcess::start(descriptor, config)
+        .await
+        .expect("handshake completes before the crash");
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while process.health_snapshot().state != ExtensionHealthState::Crashed {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("the exit was not noticed");
+    // A one-shot run exits as soon as shutdown returns.
+    process.shutdown().await;
+    let entry = std::fs::read_to_string(&crash_log).expect("the crash was not recorded");
+    assert!(entry.contains("exit status: 3"), "{entry}");
+    assert!(entry.contains("probe: leaving"), "{entry}");
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_crash_replaced_by_a_restart_just_before_shutdown_is_still_recorded() {
+    let temp = TempDir::new().expect("tempdir");
+    let script_path = temp.path().join("back-again.sh");
+    write_executable_script(
+        &script_path,
+        r#"#!/bin/sh
+IFS= read -r initialize
+printf '%s\n' '{"jsonrpc":"2.0","id":1,"result":{"api_version":"0.1","tools":[],"commands":[]}}'
+if [ ! -e crashed-once ]; then
+  : > crashed-once
+  echo "probe: leaving" >&2
+  exit 3
+fi
+IFS= read -r shutdown
+"#,
+    );
+    let descriptor =
+        trusted_descriptor(temp.path(), minimal_manifest("back-again", "back-again.sh"));
+    let crash_log = temp.path().join("logs/extension-crashes.log");
+    let mut config = ExtensionRuntimeConfig::new(temp.path());
+    config.crash_log = Some(crash_log.clone());
+    let process = ExtensionProcess::start(descriptor, config)
+        .await
+        .expect("handshake completes before the crash");
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while process.health_snapshot().generation < 2 {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("the extension was not restarted");
+    process.shutdown().await;
+    let entry = std::fs::read_to_string(&crash_log).expect("the crash was not recorded");
+    assert!(entry.contains("probe: leaving"), "{entry}");
+    assert_eq!(entry.matches(" crashed\n").count(), 1, "{entry}");
 }
 
 #[cfg(unix)]

@@ -568,6 +568,8 @@ pub(super) struct ConnectionHealth {
     pub(super) dispatcher: liveness::Progress,
     /// Taken by the first unexpected exit, so its original reason is kept.
     pub(super) crash_recorder: Option<crash_log::CrashRecorder>,
+    /// The crash log entry being written.
+    pub(super) crash_write: Option<tokio::task::JoinHandle<()>>,
 }
 
 pub(super) fn update_health(
@@ -579,7 +581,7 @@ pub(super) fn update_health(
     health.state = state;
     if state == ExtensionHealthState::Crashed {
         if let Some(recorder) = health.crash_recorder.take() {
-            recorder.record(error.clone());
+            health.crash_write = recorder.record(error.clone());
         }
     }
     if let Some(mut error) = error {
@@ -2226,6 +2228,11 @@ impl ProcessConnection {
         update_health(&self.health, ExtensionHealthState::Stopped, None);
         if quiescent {
             self.settle_artifacts();
+        }
+        // octet may exit as soon as this returns.
+        let crash_write = write_std_lock(&self.health).crash_write.take();
+        if let Some(write) = crash_write {
+            let _ = tokio::time::timeout(crash_log::WRITE_WAIT, write).await;
         }
         acknowledged && exited
     }
