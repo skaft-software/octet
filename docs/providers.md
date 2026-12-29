@@ -1173,6 +1173,19 @@ authority is in the system store.
 To use a PEM bundle instead of the system store, set `SSL_CERT_FILE` to its
 path. The bundled public list stays trusted either way.
 
+A refused certificate is reported as one, not as an endpoint that could not be
+reached, and a request that hits one stops at once instead of retrying as if the
+connection had dropped. Setup says:
+
+```text
+the selected endpoint failed its TLS certificate check: the server's
+certificate is not signed by a certificate authority this machine trusts; add
+that authority to the operating system's trust store, or set SSL_CERT_FILE to a
+PEM bundle that contains it
+```
+
+A request reports the same guidance under `phase=TLS certificate check`.
+
 Extensions are separate programs and keep their own trust settings.
 
 ## Provider errors

@@ -272,6 +272,36 @@ fn invalid_certificate_configuration_is_not_network_unavailable() {
 }
 
 #[tokio::test]
+async fn a_certificate_from_an_untrusted_issuer_is_named_with_what_to_do() {
+    // The server is fine and reachable; only its issuer is unknown here. That
+    // must not read as a connection problem, or as a network outage to wait out.
+    let address = crate::private_ca::serve(|stream| crate::private_ca::answer_json(stream, "{}"));
+    let error = reqwest::Client::builder()
+        .use_preconfigured_tls(crate::tls::client_config())
+        .no_proxy()
+        .build()
+        .unwrap()
+        .get(format!("https://{address}/"))
+        .send()
+        .await
+        .unwrap_err();
+    let AiError::CertificateRejected(transport) = request_open_transport_error(error, "request")
+    else {
+        panic!("a refused certificate is its own failure, not a connection problem or an outage");
+    };
+    assert_eq!(transport.phase, TransportPhase::Connect);
+    assert!(
+        transport.message.starts_with(
+            "request certificate check failed: the server's certificate is not signed by a \
+             certificate authority this machine trusts"
+        ),
+        "{}",
+        transport.message
+    );
+    assert!(transport.message.contains("SSL_CERT_FILE"));
+}
+
+#[tokio::test]
 async fn dns_failure_requires_typed_transient_evidence() {
     struct FailedDns(std::io::ErrorKind);
     impl reqwest::dns::Resolve for FailedDns {

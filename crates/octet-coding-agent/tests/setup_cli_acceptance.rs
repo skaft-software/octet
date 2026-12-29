@@ -643,10 +643,13 @@ fn cli_setup_reports_unreachable_and_auth_failures_without_writing_state() {
 }
 
 #[test]
-fn cli_setup_refuses_an_untrusted_certificate_and_trusts_a_private_ca_from_ssl_cert_file() {
+fn cli_setup_names_an_untrusted_certificate_and_trusts_a_private_ca_from_ssl_cert_file() {
     // What a private gateway or a TLS-inspecting proxy looks like from here: a
     // working HTTPS endpoint whose certificate comes from a CA no public list has.
-    let address = private_ca::serve(|stream| {
+    let connections = Arc::new(AtomicUsize::new(0));
+    let seen = Arc::clone(&connections);
+    let address = private_ca::serve(move |stream| {
+        seen.fetch_add(1, Ordering::SeqCst);
         private_ca::answer_json(
             stream,
             r#"{"data":[{"id":"fixture-model","context_window":32768}]}"#,
@@ -656,9 +659,18 @@ fn cli_setup_refuses_an_untrusted_certificate_and_trusts_a_private_ca_from_ssl_c
     let arguments = ["--no-auth", "--model", "fixture-model", "--yes"];
     let fixture = Fixture::new();
 
-    // No trust store has the CA, so the certificate is refused.
+    // The endpoint is reachable, so the error must name the certificate.
     let untrusted = fixture.setup(Some(&endpoint), &arguments);
     assert!(!untrusted.status.success());
+    assert!(
+        untrusted
+            .stderr
+            .contains("failed its TLS certificate check")
+            && untrusted.stderr.contains("SSL_CERT_FILE")
+            && !untrusted.stderr.contains("could not be reached"),
+        "untrusted certificate diagnostic: {}",
+        untrusted.stderr
+    );
     assert_no_provider_state(&fixture);
     assert_no_prompt(&untrusted);
 
@@ -681,6 +693,26 @@ fn cli_setup_refuses_an_untrusted_certificate_and_trusts_a_private_ca_from_ssl_c
                 .contains("model: custom/custom/fixture-model"),
         "receipt: {}",
         trusted.stdout
+    );
+
+    // The saved provider, used for a prompt without the CA: the run must stop
+    // at once and say why, not wait out a network outage that isn't one.
+    let connections_before = connections.load(Ordering::SeqCst);
+    let mut prompt = fixture.base_command();
+    prompt.args(["--print", "hello"]);
+    let refused = capture_command(prompt);
+    assert!(!refused.status.success());
+    assert!(
+        refused.stderr.contains("phase=TLS certificate check")
+            && refused.stderr.contains("SSL_CERT_FILE")
+            && !refused.stderr.contains("phase=connection"),
+        "refused certificate diagnostic: {}",
+        refused.stderr
+    );
+    // Startup discovery and the one request. Waiting out an "outage" made seven.
+    assert!(
+        connections.load(Ordering::SeqCst) - connections_before <= 2,
+        "a refused certificate was retried"
     );
 }
 

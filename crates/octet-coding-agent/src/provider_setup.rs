@@ -793,6 +793,7 @@ enum EndpointKind {
 pub(crate) enum ProviderSetupState {
     NoProvider,
     EndpointUnreachable,
+    CertificateRejected(&'static str),
     AuthenticationFailed,
     EmptyDiscovery,
     ManualModelRequired,
@@ -815,6 +816,10 @@ impl fmt::Display for ProviderSetupState {
             ),
             Self::EndpointUnreachable => formatter.write_str(
                 "the selected endpoint could not be reached; retry, edit it, or enter a model manually",
+            ),
+            Self::CertificateRejected(guidance) => write!(
+                formatter,
+                "the selected endpoint failed its TLS certificate check: {guidance}"
             ),
             Self::AuthenticationFailed => formatter.write_str(
                 "the selected endpoint rejected authentication; change the credential source and retry",
@@ -891,6 +896,8 @@ pub(crate) trait SetupProbe {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ProbeFailure {
     Unreachable,
+    /// The TLS handshake refused the endpoint's certificate; carries what to do.
+    CertificateRejected(&'static str),
     AuthenticationFailed,
     InvalidDiscovery,
 }
@@ -1036,7 +1043,11 @@ impl SetupProbe for HttpSetupProbe {
             .map_err(|_| ProbeFailure::Unreachable)?;
         let authorization = authentication.authorization_headers()?;
         let request = client.get(models_url).headers(authorization.clone());
-        let response = request.send().map_err(|_| ProbeFailure::Unreachable)?;
+        let response = request.send().map_err(|error| {
+            // An untrusted certificate is not a network problem, so say which it is.
+            octet_ai::error::certificate_rejection(&error)
+                .map_or(ProbeFailure::Unreachable, ProbeFailure::CertificateRejected)
+        })?;
         let status = response.status();
         if matches!(status.as_u16(), 401 | 403) {
             return Err(ProbeFailure::AuthenticationFailed);
@@ -1826,6 +1837,9 @@ fn probe_error(error: ProbeFailure) -> ProviderSetupError {
     ProviderSetupError::State(match error {
         ProbeFailure::Unreachable | ProbeFailure::InvalidDiscovery => {
             ProviderSetupState::EndpointUnreachable
+        }
+        ProbeFailure::CertificateRejected(guidance) => {
+            ProviderSetupState::CertificateRejected(guidance)
         }
         ProbeFailure::AuthenticationFailed => ProviderSetupState::AuthenticationFailed,
     })

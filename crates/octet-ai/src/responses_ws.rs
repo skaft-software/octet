@@ -338,12 +338,21 @@ fn websocket_connect_error(error: tungstenite::Error) -> AiError {
         if crate::error::transient_connection_io(io));
     let timeout = matches!(&error, tungstenite::Error::Io(io)
         if io.kind() == std::io::ErrorKind::TimedOut);
+    let certificate = crate::error::certificate_rejection(&error);
+    let message = match certificate {
+        Some(guidance) => {
+            format!("Responses WebSocket connect: certificate check failed: {guidance}: {error}")
+        }
+        None => format!("Responses WebSocket connect: {error}"),
+    };
     let transport = TransportError {
         phase: TransportPhase::Connect,
         timeout,
-        message: format!("Responses WebSocket connect: {error}"),
+        message,
     };
-    if transient {
+    if certificate.is_some() {
+        AiError::CertificateRejected(transport)
+    } else if transient {
         AiError::NetworkUnavailable(transport)
     } else {
         AiError::Transport(transport)

@@ -287,7 +287,9 @@ fn sanitize_http_error(redactor: &CredentialRedactor, error: &mut crate::error::
 pub(crate) fn sanitize_ai_error(redactor: &CredentialRedactor, mut error: AiError) -> AiError {
     match &mut error {
         AiError::Http(error) => sanitize_http_error(redactor, error),
-        AiError::Transport(error) | AiError::NetworkUnavailable(error) => {
+        AiError::Transport(error)
+        | AiError::NetworkUnavailable(error)
+        | AiError::CertificateRejected(error) => {
             error.message =
                 sanitize_diagnostic(redactor, &error.message, MAX_DIAGNOSTIC_METADATA_BYTES);
         }

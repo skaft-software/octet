@@ -700,6 +700,8 @@ where
                 phase: octet_ai::TransportPhase::Connect,
                 ..
             }) | AiError::NetworkUnavailable(_)
+                // The handshake failed, so no request left this machine.
+                | AiError::CertificateRejected(_)
                 | AiError::Auth(octet_ai::AuthError::Unavailable)
         );
         // A body/error response proves opening has recovered. A later

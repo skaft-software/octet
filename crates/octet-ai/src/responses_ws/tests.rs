@@ -30,6 +30,23 @@ fn websocket_request(address: std::net::SocketAddr) -> tungstenite::http::Reques
     connect_request(url, &http::HeaderMap::new()).unwrap()
 }
 
+#[tokio::test]
+async fn a_websocket_names_a_certificate_from_an_untrusted_issuer() {
+    let request = websocket_request(private_ca_websocket());
+    let Err(AiError::CertificateRejected(transport)) = open_socket(request).await else {
+        panic!("a certificate from an unknown issuer must be refused, and not as an outage");
+    };
+    assert_eq!(transport.phase, TransportPhase::Connect);
+    assert!(
+        transport.message.starts_with(
+            "Responses WebSocket connect: certificate check failed: the server's certificate \
+             is not signed by a certificate authority this machine trusts"
+        ),
+        "{}",
+        transport.message
+    );
+}
+
 /// `SSL_CERT_FILE` is process-wide and read when a client is built, so the
 /// trusted half runs in a child: this same test, started again with the
 /// variable naming the private CA.
@@ -73,7 +90,7 @@ async fn a_private_ca_named_by_ssl_cert_file_is_trusted_over_http_and_websocket(
             .send()
             .await
             .expect_err("the certificate does not cover this host name");
-        assert!(other_name.is_connect());
+        assert!(crate::error::certificate_rejection(&other_name).is_some());
         let request = websocket_request(wss.parse().unwrap());
         let socket = tokio::time::timeout(WAIT, open_socket(request)).await;
         assert!(

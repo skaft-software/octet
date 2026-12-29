@@ -425,6 +425,38 @@ fn presend_credential_unavailability_has_no_unknown_billable_usage() {
 }
 
 #[test]
+fn a_refused_certificate_is_never_retried_and_says_what_to_do() {
+    let error = || {
+        AiError::CertificateRejected(octet_ai::TransportError {
+            phase: octet_ai::TransportPhase::Connect,
+            timeout: false,
+            message: "request certificate check failed: set SSL_CERT_FILE".into(),
+        })
+    };
+    // Unlike any other failure to connect, waiting cannot fix this one.
+    assert!(!retryable_before_generation(&error()));
+    assert!(!is_replayable_network_failure(&error()));
+    assert!(!opening_transport_failure(&error()));
+    for qualified in [false, true] {
+        let recovery = PendingProviderRecovery {
+            error: error(),
+            qualified,
+            saw_generation: false,
+            opened: false,
+            exposure: None,
+        };
+        assert_eq!(recovery.replacement_limit(), 0);
+        assert!(!recovery.waiting_for_network());
+        assert!(!recovery.usage_unknown());
+    }
+    assert_eq!(
+        public_ai_error_diagnostic(&error(), "Local", "m"),
+        "provider=Local model=m phase=TLS certificate check \
+         detail=request certificate check failed: set SSL_CERT_FILE"
+    );
+}
+
+#[test]
 fn retry_after_is_not_shortened_even_through_stream_failure_wrapper() {
     let error = AiError::Http(octet_ai::HttpError {
         status: http::StatusCode::SERVICE_UNAVAILABLE,

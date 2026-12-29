@@ -289,6 +289,13 @@ pub(super) fn public_ai_error_diagnostic(error: &AiError, endpoint: &str, model:
             truncate_public_diagnostic(&mut diagnostic);
             diagnostic
         }
+        // Not a connection problem: the detail names the missing trust and what to do.
+        AiError::CertificateRejected(transport) => {
+            let mut diagnostic = context("TLS certificate check");
+            append_provider_field(&mut diagnostic, "detail", Some(&transport.message));
+            truncate_public_diagnostic(&mut diagnostic);
+            diagnostic
+        }
         // A stream failure uses its inner error for the public diagnostic;
         // wire progress counters are not user-facing.
         AiError::StreamFailure { inner, .. } => public_ai_error_diagnostic(inner, endpoint, model),
@@ -558,6 +565,7 @@ pub(super) fn ai_error_phase(error: &AiError) -> &'static str {
                 (octet_ai::TransportPhase::Body, true) => "response body timeout",
             }
         }
+        AiError::CertificateRejected(_) => "TLS certificate check",
         AiError::Provider(_) | AiError::ResponsesFailed(_) => "response body (provider error)",
         AiError::Decode(_) => "response decoding",
         AiError::Pricing(_) => "usage accounting",
