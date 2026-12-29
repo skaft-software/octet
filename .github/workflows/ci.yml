@@ -751,6 +751,23 @@ jobs:
             --binary "$RUNNER_TEMP/octet-install/bin/octet" \
             --host-binary "$RUNNER_TEMP/octet-install/bin/octet-host" \
             --expected-version "$version"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: "22.19.0"
+      # docs/extensions.md, "Compatibility": bundles people already have keep
+      # working on a newer octet. Bundles pinned to one version are skipped.
+      - name: Run the latest published extension bundles on this octet
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          published=$(gh release view --json tagName --jq '.tagName | ltrimstr("v")')
+          mkdir -p "$RUNNER_TEMP/published" "$RUNNER_TEMP/bundles"
+          gh release download "v$published" --dir "$RUNNER_TEMP/published" --pattern "octet-*-$published.tar.gz"
+          for archive in "$RUNNER_TEMP"/published/*.tar.gz; do tar -xzf "$archive" -C "$RUNNER_TEMP/bundles"; done
+          python3 scripts/check-bundle-compat.py \
+            --octet "$RUNNER_TEMP/octet-install/bin/octet" --bundles "$RUNNER_TEMP/bundles"
 
   ci-required:
     if: always()
