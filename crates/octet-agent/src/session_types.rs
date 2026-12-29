@@ -11,6 +11,9 @@ pub enum SessionError {
     /// Filesystem failure.
     #[error("session io error: {0}")]
     Io(#[from] std::io::Error),
+    /// The disk or the user's quota is full. The partial record was removed.
+    #[error("The disk is full, so octet couldn't save this session. Free some space, then try again. Everything saved before this is safe.")]
+    StorageFull,
     /// A record failed to serialize.
     #[error("session serialization error: {0}")]
     Serde(String),

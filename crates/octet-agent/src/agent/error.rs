@@ -260,6 +260,8 @@ pub fn public_error_diagnostic(error: &AgentError, endpoint: &str, model: &str) 
                 &details,
             )
         }
+        // Already a complete sentence with an action.
+        AgentError::Session(error @ SessionError::StorageFull) => error.to_string(),
         _ => match provider_failure_phase(error) {
             Some(phase) => provider_phase_diagnostic(endpoint, model, phase),
             None => error.to_string(),
