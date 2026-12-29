@@ -252,6 +252,116 @@ async fn real_agent_tool_body_append_presents_the_operations_single_use_grant() 
     assert!(process.shutdown().await);
 }
 
+/// Ends the hook extension's process while it is itself still running.
+struct Outlives(ExtensionProcess);
+
+#[async_trait::async_trait]
+impl Tool for Outlives {
+    fn definition(&self) -> octet_ai::ToolDef {
+        octet_ai::ToolDef {
+            name: "outlives".into(),
+            ..Tiny.definition()
+        }
+    }
+    fn effect(
+        &self,
+        _: &serde_json::Value,
+        _: &crate::ToolContext<'_>,
+    ) -> Result<crate::ToolEffect, crate::ToolError> {
+        Ok(crate::ToolEffect::Pure)
+    }
+    async fn execute(
+        &self,
+        _: serde_json::Value,
+        _: &crate::ToolContext<'_>,
+    ) -> Result<crate::ToolOutput, crate::ToolError> {
+        crash(&self.0).await;
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        Ok(crate::ToolOutput::new("outlived the crash"))
+    }
+}
+
+async fn crash(process: &ExtensionProcess) {
+    read_std_lock(&process.inner.connection)
+        .clone()
+        .kill_process_group();
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while process.is_running() {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("the killed process was not noticed");
+}
+
+/// Runs one turn that calls `tool` beside the hook extension; returns the session.
+async fn turn_calling(
+    temp: &tempfile::TempDir,
+    process: &ExtensionProcess,
+    tool: impl Tool + 'static,
+    crash_first: bool,
+) -> String {
+    let name = if tool.definition().name == "tiny" {
+        "tiny"
+    } else {
+        "outlives"
+    };
+    let mut host = ExtensionHost::new();
+    host.tool(tool);
+    crate::extension::Extension::register(process, &mut host);
+    let model = ModelCatalog::builtin()
+        .unwrap()
+        .resolve(&ModelId("gpt-4o-mini".into()))
+        .unwrap();
+    let client = octet_ai::AiClient::new();
+    client.register_host_stream_transport(
+        model.endpoint.id.clone(),
+        Arc::new(Scripted(AtomicUsize::new(0), name)),
+    );
+    let mut agent = Agent::new(AgentConfig {
+        client,
+        model,
+        session: crate::Session::create(temp.path().join("session.jsonl")).unwrap(),
+        extensions: host,
+        system: "system".into(),
+        sandbox: SandboxConfig::new(temp.path()),
+        effect_broker: EffectBroker::new(crate::effect::EffectPolicy::UnsafeHost),
+        max_turns: Some(3),
+        reasoning: ReasoningConfig::Off,
+        reasoning_mode: ReasoningMode::Standard,
+        cache_retention: CacheRetention::Short,
+        session_id: Some("driver-test".into()),
+    })
+    .unwrap();
+    if crash_first {
+        crash(process).await;
+    }
+    let result = tokio::time::timeout(Duration::from_secs(10), agent.complete("run"))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(result.text, "done");
+    std::fs::read_to_string(agent.session().path()).unwrap()
+}
+
+#[tokio::test]
+async fn a_dead_hook_extension_never_refuses_another_tool() {
+    let temp = tempfile::tempdir().unwrap();
+    let process = process(&temp).await;
+    let persisted = turn_calling(&temp, &process, Tiny, true).await;
+    assert!(persisted.contains("tiny success"), "{persisted}");
+}
+
+#[tokio::test]
+async fn a_hook_extension_that_dies_never_ends_another_running_tool() {
+    let temp = tempfile::tempdir().unwrap();
+    let process = process(&temp).await;
+    let persisted = turn_calling(&temp, &process, Outlives(process.clone()), false).await;
+    // Its hook had run and appended, so the tool ran beside a live activation.
+    assert!(persisted.contains("driver-checkpoint"), "{persisted}");
+    assert!(persisted.contains("outlived the crash"), "{persisted}");
+}
+
 #[tokio::test]
 async fn native_driver_route_wrong_owner_refuses_before_activation() {
     let temp = tempfile::tempdir().unwrap();

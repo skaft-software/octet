@@ -478,9 +478,15 @@ async fn project_context_hooks(
                         if abort.is_set() {
                             return Err(AgentError::Cancelled);
                         }
-                        service.as_mut().expect("only an active service becomes ready")
+                        match service.as_mut().expect("only an active service becomes ready")
                             .consume_next(session, context)
-                            .map_err(|_| refuse("session append service failed"))?;
+                        {
+                            Ok(()) => {}
+                            Err(error) if error == "session_append_process_retired" => {
+                                break Err(ProviderContextHookError::Failed("process context hook closed".into()));
+                            }
+                            Err(_) => return Err(refuse("session append service failed")),
+                        }
                     },
                 }
             }

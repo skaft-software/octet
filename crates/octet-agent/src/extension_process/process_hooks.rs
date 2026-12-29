@@ -656,15 +656,7 @@ impl ExtensionProcess {
             // working hook into a refusal. Appends stay governed by the real
             // native leaf consumer either way.
             if let Some(route) = context.progress.session_driver() {
-                let invocation =
-                    route
-                        .prepare(self, context.resource_owner)
-                        .await
-                        .map_err(|_| {
-                            ExtensionRuntimeError::Protocol(
-                                "session hook causal driver unavailable".into(),
-                            )
-                        })?;
+                let invocation = route.prepare(self, context.resource_owner).await?;
                 return invocation.run_hook(hook, payload, execution).await;
             }
         }

@@ -5,27 +5,46 @@ use super::*;
 use crate::{Agent, AgentConfig, EffectBroker, ExtensionHost, SandboxConfig};
 use octet_ai::{CacheRetention, ModelCatalog, ModelId, ReasoningMode};
 
+/// How the process leaves around the second prompt.
+#[derive(Clone, Copy, PartialEq)]
+enum Loss {
+    Drained,
+    Terminated,
+    /// It exits while octet waits for its answer.
+    InsideHook,
+}
+
 #[tokio::test]
 async fn retired_context_process_continues_and_new_generation_appends_once() {
-    assert_context_recovery(false, false).await;
+    assert_context_recovery(Loss::Drained, false).await;
 }
 
 #[tokio::test]
 async fn terminated_context_process_continues_then_reload_appends_once() {
-    assert_context_recovery(true, false).await;
+    assert_context_recovery(Loss::Terminated, false).await;
 }
 
 #[tokio::test]
 async fn terminated_process_observations_continue_then_reload_appends_once() {
-    assert_context_recovery(true, true).await;
+    assert_context_recovery(Loss::Terminated, true).await;
 }
 
-async fn assert_context_recovery(terminate: bool, observers: bool) {
+#[tokio::test]
+async fn context_process_that_exits_inside_its_hook_continues_then_reload_appends_once() {
+    assert_context_recovery(Loss::InsideHook, false).await;
+}
+
+#[tokio::test]
+async fn process_that_exits_inside_an_observation_continues_then_reload_appends_once() {
+    assert_context_recovery(Loss::InsideHook, true).await;
+}
+
+async fn assert_context_recovery(loss: Loss, observers: bool) {
     let temp = tempfile::tempdir().unwrap();
     write_executable_script(
         &temp.path().join("extension.py"),
         r#"#!/usr/bin/env python3
-import json, sys
+import json, os, sys, time
 from pathlib import Path
 def send(value): print(json.dumps(value), flush=True)
 for line in sys.stdin:
@@ -39,6 +58,9 @@ for line in sys.stdin:
         send({'jsonrpc':'2.0','id':m['id'],'result':{}})
         break
     elif method == 'hook/run':
+        if Path('exit-now').exists():
+            # A larger runtime closes its output before the process is gone.
+            os.close(1); time.sleep(0.2); os._exit(3)
         p = m['params']; grant = p['session_leaf']
         with Path('calls.jsonl').open('a') as f: f.write(json.dumps(p['context']['resource_owner'])+'\n')
         request_id = 'append-' + str(m['id'])
@@ -104,11 +126,14 @@ hooks = ["provider_context"]
     .unwrap();
     assert_eq!(agent.complete("first").await.unwrap().text, "answer");
     let prefix = std::fs::read(agent.session().path()).unwrap();
-    if terminate {
-        let connection = read_std_lock(&process.inner.connection).clone();
-        connection.terminate().await;
-    } else {
-        assert!(process.begin_drain());
+    let exit_now = temp.path().join("exit-now");
+    match loss {
+        Loss::Drained => assert!(process.begin_drain()),
+        Loss::Terminated => {
+            let connection = read_std_lock(&process.inner.connection).clone();
+            connection.terminate().await;
+        }
+        Loss::InsideHook => std::fs::write(&exit_now, "").unwrap(),
     }
     let mut warnings = Vec::new();
     let mut run = agent.prompt("during restart").await.unwrap();
@@ -123,6 +148,9 @@ hooks = ["provider_context"]
         }
     }
     drop(run);
+    if loss == Loss::InsideHook {
+        std::fs::remove_file(&exit_now).unwrap();
+    }
     assert_eq!(
         warnings.len(),
         if observers { 2 } else { 1 },

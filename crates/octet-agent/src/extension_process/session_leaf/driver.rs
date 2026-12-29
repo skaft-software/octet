@@ -46,7 +46,23 @@ pub(crate) struct LinkedSessionInvocation {
 }
 
 impl SessionDriverRoute {
+    /// A process that has left is reported as closed, like any other request to
+    /// it, so that a hook is skipped and never refuses somebody else's tool.
     pub(crate) async fn prepare(
+        &self,
+        process: &ExtensionProcess,
+        owner: &str,
+    ) -> Result<LinkedSessionInvocation, ExtensionRuntimeError> {
+        self.request(process, owner).await.map_err(|detail| {
+            if read_std_lock(&process.inner.connection).left() {
+                ExtensionRuntimeError::Closed("extension process is not running".into())
+            } else {
+                ExtensionRuntimeError::Protocol(detail)
+            }
+        })
+    }
+
+    async fn request(
         &self,
         process: &ExtensionProcess,
         owner: &str,
@@ -131,19 +147,28 @@ impl SessionDriver {
                     .lease
                     .process
                     .current_context_for_resource_owner(self.owner.clone());
-                if current.resource_owner.as_ref() != Some(&active.binding.owner) {
+                let refused = if current.resource_owner.as_ref() != Some(&active.binding.owner) {
                     active.consumer.revoker().revoke();
-                    return Err("session driver process authority changed".into());
+                    "session driver process authority changed"
+                } else {
+                    match consume_process_append(
+                        &active.lease.process,
+                        &mut active.consumer,
+                        session,
+                        &active.binding,
+                    ) {
+                        Ok(true) => return Ok(()),
+                        _ => "session driver append unavailable",
+                    }
+                };
+                // A process that crashed or is being replaced takes only its own
+                // activation with it. The tool being driven may belong to octet
+                // or another extension, and a tool of this one ends by itself.
+                if active.lease.connection.left() {
+                    drop(self.activations.swap_remove(index));
+                    return Ok(());
                 }
-                match consume_process_append(
-                    &active.lease.process,
-                    &mut active.consumer,
-                    session,
-                    &active.binding,
-                ) {
-                    Ok(true) => Ok(()),
-                    _ => Err("session driver append unavailable".into()),
-                }
+                Err(refused.into())
             }
         }
     }

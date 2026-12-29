@@ -152,22 +152,35 @@ impl ProviderContextSessionWait for ProcessContextWait {
         let current = self
             .process
             .current_context_for_resource_owner(session.resource_owner_key());
-        if context != &self.preparation
-            || current.resource_owner.as_ref() != Some(&self.binding.owner)
-        {
+        let refused = if context != &self.preparation {
             self.consumer.revoker().revoke();
             return Err("process context session authority changed".into());
+        } else if current.resource_owner.as_ref() != Some(&self.binding.owner) {
+            self.consumer.revoker().revoke();
+            "process context session authority changed"
+        } else {
+            match super::session_leaf::consume_process_append(
+                &self.process,
+                &mut self.consumer,
+                session,
+                &self.binding,
+            ) {
+                Ok(true) => return Ok(()),
+                Ok(false) => "process context session lane closed",
+                Err(_) => "process context session append refused",
+            }
+        };
+        // The lane also closes when the process crashes or is replaced while its
+        // hook runs. That is the hook's failure, as it is before the hook starts.
+        let connection = read_std_lock(&self.process.inner.connection);
+        let retired =
+            connection.left() || connection.generation != self.binding.owner.process_generation;
+        Err(if retired {
+            "session_append_process_retired"
+        } else {
+            refused
         }
-        match super::session_leaf::consume_process_append(
-            &self.process,
-            &mut self.consumer,
-            session,
-            &self.binding,
-        ) {
-            Ok(true) => Ok(()),
-            Ok(false) => Err("process context session lane closed".into()),
-            Err(_) => Err("process context session append refused".into()),
-        }
+        .into())
     }
 }
 

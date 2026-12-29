@@ -2061,8 +2061,13 @@ impl ProcessConnection {
     /// Whether the process crashed or was killed, rather than being reloaded
     /// or shut down by the host.
     pub(super) fn lost(&self) -> bool {
-        !self.retired.load(Ordering::Acquire)
-            && (self.closed.load(Ordering::Acquire) || self.draining.load(Ordering::Acquire))
+        !self.retired.load(Ordering::Acquire) && self.left()
+    }
+
+    /// Whether the process takes no more requests: it crashed, or the host is
+    /// reloading or stopping it.
+    pub(super) fn left(&self) -> bool {
+        self.closed.load(Ordering::Acquire) || self.draining.load(Ordering::Acquire)
     }
 
     pub(super) fn begin_drain(&self) -> bool {

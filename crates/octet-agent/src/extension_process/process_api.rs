@@ -1029,12 +1029,7 @@ impl ExtensionProcess {
             if session_leaf::owner_routes_enabled(&read_std_lock(&connection.protocol)) {
                 match (progress.session_driver(), resource_owner.as_ref()) {
                     (Some(route), Some(owner)) => {
-                        let linked =
-                            route.prepare(self, &owner.session_id).await.map_err(|_| {
-                                ExtensionRuntimeError::Protocol(
-                                    "tool session causal driver unavailable".into(),
-                                )
-                            })?;
+                        let linked = route.prepare(self, &owner.session_id).await?;
                         linked.attach_to_tool_call(
                             &connection,
                             resource_owner.as_ref(),
