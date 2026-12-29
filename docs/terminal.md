@@ -501,6 +501,9 @@ its resting colour. The live `Thinking` dot keeps its model colour; the settled
 failure, and assistant-response dots stay steady. To change the level, see
 [Selecting reasoning](providers.md#reasoning).
 
+Set `reduce_motion = true` in your user [configuration](configuration.md) to keep
+spinners, shimmer and the logo still. Colors, text and the elapsed time stay.
+
 <details>
 <summary>Shimmer details</summary>
 

@@ -169,6 +169,17 @@ fn known_terminal(term: &str) -> bool {
 }
 
 impl TerminalCapabilities {
+    /// The terminal as the user configured it.
+    pub fn for_config(config: &crate::config::Config) -> Self {
+        Self::detect(config.color, config.plain).with_motion(!config.reduce_motion)
+    }
+
+    /// Without motion everything keeps its colour and shape but stays still.
+    pub(crate) fn with_motion(mut self, motion: bool) -> Self {
+        self.animation &= motion;
+        self
+    }
+
     /// Detect the frontend tier. Unknown, dumb, redirected, and explicitly
     /// plain environments never enter alternate-screen mode.
     pub fn detect(color_mode: ColorMode, explicit_plain: bool) -> Self {

@@ -850,6 +850,7 @@ fn app_for_status() -> (tempfile::TempDir, App) {
         plain: false,
         tern: crate::config::TernMode::Auto,
         show_images: false,
+        reduce_motion: false,
         show_durations: None,
         session_dir: directory.path().join("sessions"),
         compaction: CompactionPolicy::default(),

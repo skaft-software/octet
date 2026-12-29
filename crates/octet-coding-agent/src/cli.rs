@@ -570,6 +570,7 @@ struct ConfigLayer {
     /// Global only: a trusted project must not select extra billable requests.
     cache_warming: Option<String>,
     show_cache_miss_notices: Option<bool>,
+    reduce_motion: Option<bool>,
     theme: Option<String>,
     tui_mode: Option<String>,
     /// Pi's `steeringMode`: `one-at-a-time` (default) or `all`.
@@ -643,6 +644,7 @@ impl ConfigLayer {
         override_some!(cache_retention);
         override_some!(cache_warming);
         override_some!(show_cache_miss_notices);
+        override_some!(reduce_motion);
         override_some!(theme);
         override_some!(tui_mode);
         override_some!(steering_mode);
@@ -804,6 +806,7 @@ impl ConfigLayer {
         project.tui_mode = None;
         project.cache_warming = None;
         project.show_cache_miss_notices = None;
+        project.reduce_motion = None;
         project.show_durations = None;
         tighten_effect_policy(&mut self.effect_policy, project.effect_policy.take());
         self.merge(project);
@@ -1904,6 +1907,7 @@ fn environment_layer() -> anyhow::Result<ConfigLayer> {
             .or_else(|| env_value("PI_CACHE_RETENTION")),
         cache_warming: env_value("OCTET_CACHE_WARMING"),
         show_cache_miss_notices: None,
+        reduce_motion: None,
         theme: env_value("OCTET_THEME"),
         tui_mode: None,
         steering_mode: None,
@@ -2448,6 +2452,7 @@ fn build_config_with_global_path_and_diagnostics(
         cache_retention,
         cache_warming,
         show_cache_miss_notices: values.show_cache_miss_notices.unwrap_or(false),
+        reduce_motion: values.reduce_motion.unwrap_or(false),
         effect_policy,
         sandbox,
         theme_explicit,

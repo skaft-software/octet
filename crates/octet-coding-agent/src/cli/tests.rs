@@ -1470,6 +1470,26 @@ fn experimental_streamable_http_mcp_is_cli_only() {
 }
 
 #[test]
+fn reduced_motion_is_the_users_choice_and_a_project_cannot_undo_it() {
+    let directory = cwd();
+    let global = directory.path().join("global.toml");
+    std::fs::write(&global, "reduce_motion = true\n").unwrap();
+    std::fs::create_dir_all(directory.path().join(".octet")).unwrap();
+    std::fs::write(
+        directory.path().join(".octet/config.toml"),
+        "reduce_motion = false\n",
+    )
+    .unwrap();
+    let mut cli = base();
+    cli.workspace = Some(directory.path().into());
+    cli.workspace_trusted = true;
+    let config = build_config_with_global_path(cli, directory.path(), Some(&global)).unwrap();
+    assert!(config.reduce_motion);
+    let config = config_with_empty_global(base(), directory.path()).unwrap();
+    assert!(!config.reduce_motion);
+}
+
+#[test]
 fn project_config_cannot_grant_remote_network_authority_and_offline_revokes_it() {
     let directory = cwd();
     std::fs::create_dir_all(directory.path().join(".octet")).unwrap();

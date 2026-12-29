@@ -340,15 +340,13 @@ impl ExecutableExtensions {
         let remote_ui_wake = if matches!(&config.mode, Mode::Interactive) {
             match remote_ui_consumer {
                 Some(shell) => shell.extension_remote_ui_binding(),
-                None => {
-                    crate::tui::terminal::TerminalCapabilities::detect(config.color, config.plain)
-                        .interactive
-                        .then(|| {
-                            INTERACTIVE_REMOTE_UI_WAKE
-                                .get_or_init(|| Arc::new(tokio::sync::Notify::new()))
-                                .clone()
-                        })
-                }
+                None => crate::tui::terminal::TerminalCapabilities::for_config(config)
+                    .interactive
+                    .then(|| {
+                        INTERACTIVE_REMOTE_UI_WAKE
+                            .get_or_init(|| Arc::new(tokio::sync::Notify::new()))
+                            .clone()
+                    }),
             }
         } else {
             None

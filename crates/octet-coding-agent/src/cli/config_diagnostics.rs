@@ -63,6 +63,7 @@ const CONFIG_KEYS: &[&str] = &[
     "cache_retention",
     "cache_warming",
     "show_cache_miss_notices",
+    "reduce_motion",
     "theme",
     "tui_mode",
     "steering_mode",

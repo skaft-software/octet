@@ -142,6 +142,7 @@ pub(crate) fn host_config(request: &RunRequest) -> anyhow::Result<Config> {
         // negotiate a native surface with.
         tern: crate::config::TernMode::Off,
         show_images: false,
+        reduce_motion: false,
         show_durations: None,
         session_dir,
         compaction: CompactionPolicy::default(),

@@ -1863,7 +1863,7 @@ fn load_theme_path_for(
 pub fn load_theme_path(path: &Path, config: &Config) -> anyhow::Result<OctetTheme> {
     load_theme_path_for(
         path,
-        TerminalCapabilities::detect(config.color, config.plain),
+        TerminalCapabilities::for_config(config),
         terminal_background(),
     )
 }
@@ -1902,7 +1902,7 @@ pub fn load_resolved_theme(
     load_resolved_theme_for(
         path,
         source_text,
-        TerminalCapabilities::detect(config.color, config.plain),
+        TerminalCapabilities::for_config(config),
         terminal_background(),
     )
 }
@@ -2049,7 +2049,7 @@ pub(crate) fn load_named_theme_for_background(
     config: &Config,
     background: TerminalBackground,
 ) -> anyhow::Result<OctetTheme> {
-    let capabilities = TerminalCapabilities::detect(config.color, config.plain);
+    let capabilities = TerminalCapabilities::for_config(config);
     let selector = name.trim();
     // A built-in selector always wins over a discovered file of the same stem,
     // and each built-in file theme's stem is reserved so a local copy can never
@@ -2092,10 +2092,7 @@ pub(crate) fn load_theme_for_background(
         .map(|name| load_named_theme_for_background(name, config, background))
     {
         Some(Ok(theme)) => theme,
-        _ => default_theme_for(
-            background,
-            TerminalCapabilities::detect(config.color, config.plain),
-        ),
+        _ => default_theme_for(background, TerminalCapabilities::for_config(config)),
     }
 }
 
@@ -2156,7 +2153,7 @@ pub(crate) fn selectable_file_themes(
     background: TerminalBackground,
 ) -> Vec<(String, OctetTheme)> {
     let resolver = ResourceResolver::new(config.workspace.clone(), config.workspace_trusted);
-    let capabilities = TerminalCapabilities::detect(config.color, config.plain);
+    let capabilities = TerminalCapabilities::for_config(config);
     discover_themes(config)
         .resources()
         .iter()

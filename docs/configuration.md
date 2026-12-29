@@ -29,8 +29,8 @@ A trusted project can tighten your authority limits, never relax them. If octet
 can't resolve an absolute home directory, it disables global config and
 resources and says so. It never substitutes the current directory. System-prompt
 precedence follows the same order, and an explicit empty CLI value overrides
-every lower layer. `cache_warming` and `show_cache_miss_notices` are user-only:
-trusted project config cannot override them. Cache-warming mode is never
+every lower layer. `cache_warming`, `show_cache_miss_notices` and
+`reduce_motion` are user-only: trusted project config cannot override them. Cache-warming mode is never
 restored from session history. `/cache-warming MODE` persists the user choice.
 
 ## Settings
@@ -49,6 +49,7 @@ Defaults are marked. Other values are examples.
 | `color` | `"auto"` | Terminal color, with capability fallbacks. |
 | `mouse` | default `"auto"` | `auto`, `terminal` and `off` keep native scrollback and selection without mouse capture. Explicit `app` opts into the semantic viewport and in-app wheel/drag gestures. CLI `--mouse` overrides this setting. |
 | `plain` | `false` | Chronological frontend. |
+| `reduce_motion` | default `false` | `true` keeps spinners, shimmer and the logo still, with every color kept. User level only. |
 | `show_images` | default `false` | `true` shows tool-result images inline on compatible terminals. Display only: not upload or attachment consent. Same as `--show-images`. [Limits](terminal.md#tool-evidence-and-worker-activity). |
 | `show_durations` | follows theme | User-only boolean for completed tool call and thinking durations. Remove the key to follow the theme again. [Settings menu](commands.md#settings-menu). |
 | `models` | | Optional user-level ordered model scope, written by `/scoped-models` as one comma-separated pattern string (such as `"openai/*:high,custom/alpha-model"`). It only affects Ctrl+P cycling in the interactive UI. Patterns include registered custom models and are resolved again on `/reload`. Headless modes ignore it, `--models` wins if both are set, and a trusted project layer can't override it. |

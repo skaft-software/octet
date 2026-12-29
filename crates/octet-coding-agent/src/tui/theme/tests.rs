@@ -74,6 +74,7 @@ fn config(workspace: PathBuf) -> Config {
         plain: false,
         tern: crate::config::TernMode::Auto,
         show_images: false,
+        reduce_motion: false,
         show_durations: None,
         session_dir: PathBuf::from("sessions"),
         compaction: CompactionPolicy::default(),
@@ -1226,6 +1227,15 @@ fn required_rgb_token(theme: &OctetTheme, token: &str) -> Rgb {
         .resolve::<String>(token)
         .unwrap_or_else(|| panic!("missing token {token}"));
     parse_hex_color(&value).unwrap_or_else(|| panic!("{token} was not RGB: {value}"))
+}
+
+#[test]
+fn reduced_motion_only_takes_the_movement_away() {
+    let full = TerminalCapabilities::test(true, true, ColorDepth::TrueColor);
+    let still = full.with_motion(false);
+    assert!(full.with_motion(true).animation && !still.animation);
+    assert_eq!(still.color, full.color);
+    assert!(still.interactive && still.unicode);
 }
 
 /// WCAG AA for text, on the code surface and on common tinted terminals.

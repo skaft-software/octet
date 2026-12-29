@@ -260,7 +260,7 @@ async fn run() -> anyhow::Result<()> {
     if let Some(cli::TopLevelCommand::Batch { command }) = top_level_command.clone() {
         return batch::run(command, &config).await;
     }
-    let capabilities = tui::terminal::TerminalCapabilities::detect(config.color, config.plain);
+    let capabilities = tui::terminal::TerminalCapabilities::for_config(&config);
     let interactive = matches!(config.mode, config::Mode::Interactive) && capabilities.interactive;
     // Interactive inventory and session selection run only after the shell owns input.
     if !interactive {
