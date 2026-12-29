@@ -229,19 +229,19 @@ The policy is in [Security](../SECURITY.md), and the guarantees are in the
 A pre-send connection failure that's positively classified (including a connect
 timeout) is different from an ambiguous accepted request. Sending a POST,
 waiting for headers or losing the body can leave execution indeterminate.
-Showing no text doesn't make a replay safe, and requests that aren't qualified
-keep the conservative no-body-replay default.
 
-Only host-qualified Codex local-function inference may be replaced before the
-assistant message is committed, with separate finite retry budgets for streamed
-inference and HTTP admission, and with unknown usage guarded by hard cumulative
-cost and token limits. An HTTP 5xx, including a gateway 504, isn't evidence of
+An interrupted answer may be requested again on any route until the assistant
+message is committed, even after text has streamed. Its partial output is
+discarded and its tool calls never run. Retries are finite, and unknown usage is
+guarded by hard cumulative cost and token limits. Host-qualified Codex
+local-function inference has separate, larger budgets for streamed inference and
+HTTP admission. An HTTP 5xx, including a gateway 504, isn't evidence of
 zero usage, and an ambiguous status failure needs durable uncertainty recorded
 before a replacement. Unknown exposure is recorded separately from known usage
 and survives success, resume and checkout, so the numeric usage and cost are
 known subtotals, not complete totals. Completed local tool effects and results
-aren't replayed. Removing a provisional line from the TUI isn't permission to
-replay and isn't proof of remote cancellation. See the [agent recovery
+aren't replayed. Removing a provisional line from the TUI isn't proof of remote
+cancellation. See the [agent recovery
 contract](design/octet-agent.md#in-process-provider-recovery). Deterministic
 tests don't qualify live recovery or weeks-long endurance.
 

@@ -269,22 +269,29 @@ async fn current_candidate_interrupted_codex_stream_discards_provisional_tool() 
     assert!(matches!(
         events.last(),
         Some(AgentEvent::RunFinished {
-            reason: FinishReason::Failed(_),
+            reason: FinishReason::Completed,
             ..
         })
     ));
-    assert!(!events.iter().any(|event| matches!(
-        event,
-        AgentEvent::ToolStarted { .. } | AgentEvent::ProviderRetry { .. }
-    )));
-    assert!(!workspace.path().join("effects.txt").exists());
-    assert_eq!(server.received_requests().await.unwrap().len(), 1);
+    assert_eq!(
+        events
+            .iter()
+            .filter(|event| matches!(event, AgentEvent::ToolStarted { .. }))
+            .count(),
+        1,
+        "only the committed replacement may execute a tool"
+    );
+    assert_eq!(
+        std::fs::read_to_string(workspace.path().join("effects.txt")).unwrap(),
+        "x"
+    );
+    assert_eq!(server.received_requests().await.unwrap().len(), 3);
 
     drop(agent);
     let durable = std::fs::read_to_string(session_path).unwrap();
     assert!(!durable.contains("failed-call"));
     assert!(!durable.contains("synthetic provider interruption"));
-    assert!(!durable.contains("accepted-call"));
+    assert!(durable.contains("accepted-call"));
 }
 
 struct WsFallbackFixture {

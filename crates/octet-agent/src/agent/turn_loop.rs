@@ -546,8 +546,11 @@ impl Agent {
                         || max_session_cost_microdollars.is_some();
                     let bounded = !uncertainty_blocks_ceiling(session, max_session_tokens, max_session_cost_microdollars);
                     // A hard ceiling admits a replacement only on bounded exposure.
+                    // Streamed output does not block one: ProviderRetry discards it,
+                    // and tools run only after the assistant message is persisted.
+                    // Pi compatibility: agent-session.js:3195-3200,3245-3268 (1.9.1)
+                    // retries by error kind, whatever had streamed.
                     let eligible = provider_retries_enabled
-                        && !recovery.saw_generation
                         && (waiting_for_network || stream_retries < retry_limit)
                         && (bounded || !hard_budget);
                     let host_delay = if waiting_for_network {

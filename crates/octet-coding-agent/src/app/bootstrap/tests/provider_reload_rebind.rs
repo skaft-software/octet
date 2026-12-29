@@ -1095,19 +1095,26 @@ async fn a_provider_crash_before_output_is_retried_on_the_restarted_process() {
     app.executable_extensions.shutdown().await;
 }
 
-/// Output already reached the user, so sending the turn again could repeat it.
+/// Output already reached the user. The answer starts again on the restarted
+/// process and the partial text is dropped.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_provider_crash_after_output_fails_the_turn_once() {
+async fn a_provider_crash_after_output_starts_the_answer_again() {
     let directory = tempfile::tempdir().unwrap();
     let mut app = provider_app_with(
         directory.path(),
         &[("rebind-provider", "crash-after-output")],
     );
-    let result = tokio::time::timeout(Duration::from_secs(40), app.agent.complete("partial"))
+    let output = tokio::time::timeout(Duration::from_secs(40), app.agent.complete("partial"))
         .await
+        .unwrap()
         .unwrap();
-    assert!(result.is_err());
-    assert_eq!(provider_stream_calls(directory.path()), 1);
+    assert!(
+        output.text.starts_with("LOCAL-PROVIDER-"),
+        "{}",
+        output.text
+    );
+    assert_eq!(output.text.matches("LOCAL-PROVIDER-").count(), 1);
+    assert_eq!(provider_stream_calls(directory.path()), 2);
     app.executable_extensions.shutdown().await;
 }
 

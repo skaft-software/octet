@@ -112,7 +112,7 @@ fail closed. The codec/transport owns wire facts and socket retirement; the
 agent alone owns autonomous replacement policy.
 
 Qualified unknown `response.failed` and `response.incomplete` reasons (before
-user-visible output), transient provider `server_error`/internal/unavailable
+assistant persistence), transient provider `server_error`/internal/unavailable
 errors,
 body interruptions, codec-annotated provider-frame JSON failures, HTTP 408, and
 terminal EOF errors permit at most **eleven stream replacements** per logical
@@ -153,8 +153,14 @@ shortened. `set_max_network_wait(Some(duration))` bounds elapsed outage recovery
 for embedding hosts; it does not extend external job/child deadlines. Ordinary
 cancellation remains level-triggered and wins same-poll races.
 
-Main-request recovery stops once text, reasoning, media or a tool call has streamed.
-Auxiliary requests do not stream output to the user. `ProviderWaitingForNetwork` represents
+An answer that is cut off after text, reasoning, media or a tool call has
+streamed starts again on every route, within the same finite limits as a cut
+before output. `ProviderRetry` invalidates all provisional output of the failed
+attempt, so consumers drop it. Nothing from that attempt is saved or sent back
+to the model, and its tool calls never run: tools start only after the assistant
+message is persisted. Requests with native steering and body timeouts on
+unqualified routes still end the turn. Auxiliary requests do not stream output
+to the user. `ProviderWaitingForNetwork` represents
 unbounded-count pre-send waiting without a fictional retry denominator. Both
 leave the run, session, accepted controls, and children alive. Controls are
 received during main-request backoff; replacement re-enters the existing safe

@@ -166,14 +166,7 @@ fn replacement_taxonomy_only_admits_explicit_transient_boundaries() {
             opened: true,
             exposure: None,
         };
-        assert_eq!(
-            recovery.replacement_limit(),
-            if saw_generation {
-                0
-            } else {
-                MAX_PROVIDER_RETRIES
-            }
-        );
+        assert_eq!(recovery.replacement_limit(), MAX_PROVIDER_RETRIES);
     }
 }
 
@@ -378,7 +371,7 @@ fn permanent_codes_and_generic_connect_errors_never_authorize_outage_waiting() {
 }
 
 #[test]
-fn a_lost_extension_process_is_retried_only_before_output_and_counts_as_possible_usage() {
+fn a_lost_extension_process_is_retried_and_counts_as_possible_usage() {
     for opened in [false, true] {
         for saw_generation in [false, true] {
             let recovery = PendingProviderRecovery {
@@ -393,14 +386,7 @@ fn a_lost_extension_process_is_retried_only_before_output_and_counts_as_possible
                 opened,
                 exposure: None,
             };
-            assert_eq!(
-                recovery.replacement_limit(),
-                if saw_generation {
-                    0
-                } else {
-                    MAX_PROVIDER_RETRIES
-                }
-            );
+            assert_eq!(recovery.replacement_limit(), MAX_PROVIDER_RETRIES);
             assert!(recovery.usage_unknown());
         }
     }

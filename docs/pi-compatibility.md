@@ -440,8 +440,8 @@ the extension. Responses continue and saved session history is retained. A genui
 failed startup still withholds that adapter's resources until a fresh reload.
 
 Equivalent selected extension models rebind after a successful provider reload.
-They also stay selected when the adapter crashes and octet restarts it; a turn that
-had produced no output is sent again to the new process.
+They also stay selected when the adapter crashes and octet restarts it; the
+interrupted answer starts again on the new process and replaces any partial text.
 If the adapter crashes while a tool runs, the turn goes on with the skills and prompts
 already loaded, and octet discovers them again before the next turn.
 An unrelated model's catalog update does not revoke the selected model's continuous

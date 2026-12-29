@@ -256,7 +256,7 @@ pub(super) fn retryable_stream_start(error: &AiError) -> bool {
     if let AiError::StreamFailure { inner, .. } = error {
         return retryable_stream_start(inner);
     }
-    // A dropped body before output may be replaced, but it is not a pre-send
+    // A dropped body may be replaced, but it is not a pre-send
     // failure: usage_unknown() still charges the attempt's exposure.
     retryable_before_generation(error)
         || extension_connection_lost(error)
@@ -473,13 +473,11 @@ impl PendingProviderRecovery {
             MAX_NETWORK_RETRIES
         } else if self.qualified && interrupted_inference_error(&self.error) {
             MAX_INFERENCE_REPLACEMENTS
-        } else if !self.saw_generation
-            && if self.opened || extension_connection_lost(&self.error) {
-                retryable_stream_start(&self.error)
-            } else {
-                retryable_before_generation(&self.error)
-            }
+        } else if self.opened
+            || extension_connection_lost(&self.error)
+            || retryable_before_generation(&self.error)
         {
+            // Zero unless the error itself may be retried.
             provider_retry_limit(&self.error)
         } else {
             0

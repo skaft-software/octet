@@ -2104,10 +2104,10 @@ async fn connect_retry_delay_is_cancellable() {
 }
 
 #[tokio::test]
-async fn body_disconnect_after_output_never_replays_ambiguous_generation() {
+async fn body_disconnect_after_output_starts_the_answer_again_and_discards_the_partial() {
     let (uri, calls) = interrupted_body_server(
         partial_text_turn("observed partial generation"),
-        text_turn("must never be requested"),
+        text_turn("whole answer"),
     )
     .await;
     let workspace_dir = tempfile::tempdir().unwrap();
@@ -2116,33 +2116,87 @@ async fn body_disconnect_after_output_never_replays_ambiguous_generation() {
     let session_path = session_dir.path().join("session.jsonl");
     let mut agent = build_agent(&uri, &workspace, &session_path, Some(4));
 
-    let mut run = agent.prompt("do not replay generated work").await.unwrap();
+    let mut run = agent.prompt("answer in full").await.unwrap();
     let events = collect(&mut run).await;
+    drop(run);
+    assert!(
+        matches!(assert_single_run_finished(&events), FinishReason::Completed),
+        "{events:?}"
+    );
+    let position = |wanted: &dyn Fn(&AgentEvent) -> bool| events.iter().position(wanted).unwrap();
+    let partial = position(
+        &|event| matches!(event, AgentEvent::OutputDelta { text, .. } if text.contains("observed partial")),
+    );
+    let retry = position(&|event| matches!(event, AgentEvent::ProviderRetry { .. }));
+    let whole = position(
+        &|event| matches!(event, AgentEvent::OutputDelta { text, .. } if text.contains("whole answer")),
+    );
+    assert!(partial < retry && retry < whole, "{events:?}");
+    assert_eq!(calls.load(Ordering::SeqCst), 2);
+    assert!(agent.session().has_uncertain_usage());
+    drop(agent);
+    let durable = std::fs::read_to_string(session_path).unwrap();
+    assert!(durable.contains("whole answer"));
+    assert!(!durable.contains("observed partial generation"));
+}
+
+#[tokio::test]
+async fn an_answer_cut_after_a_tool_ran_starts_again_without_running_the_tool_twice() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("messages"))
+        .respond_with(Script {
+            bodies: vec![
+                tool_turn(&[(
+                    "ran-once",
+                    "bash",
+                    serde_json::json!({"command": "printf x >> effects.txt"}),
+                )]),
+                partial_text_turn("cut off"),
+                text_turn("whole answer"),
+            ],
+            next: AtomicUsize::new(0),
+        })
+        .mount(&server)
+        .await;
+    let workspace = tempfile::tempdir().unwrap();
+    let sessions = tempfile::tempdir().unwrap();
+    let mut agent = build_agent(
+        &server.uri(),
+        workspace.path(),
+        &sessions.path().join("session.jsonl"),
+        Some(4),
+    );
+    let output = agent.complete("run it, then answer").await.unwrap();
+    assert!(output.text.ends_with("whole answer"), "{}", output.text);
+    assert!(!output.text.contains("cut off"), "{}", output.text);
+    assert_eq!(
+        std::fs::read_to_string(workspace.path().join("effects.txt")).unwrap(),
+        "x"
+    );
+    let requests = wire_requests(&server).await;
+    assert_eq!(requests.len(), 3);
+    assert_eq!(requests[1]["messages"], requests[2]["messages"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_answer_that_is_cut_every_time_stops_after_three_retries() {
+    let (mut agent, server, _workspace, session_path) = recovery_harness_with_output_cap(
+        vec![interrupted_responses_prefix("text") + &recovery_provider_error("server_error")],
+        true,
+    )
+    .await;
+    let mut run = agent.prompt("finish").await.unwrap();
+    let events = collect_virtual_recovery(&mut run).await;
+    drop(run);
     assert!(matches!(
         assert_single_run_finished(&events),
         FinishReason::Failed(_)
     ));
-    assert!(events.iter().any(|event| matches!(
-        event,
-        AgentEvent::OutputDelta {
-            channel: OutputChannel::Text,
-            text,
-        } if text.contains("observed partial generation")
-    )));
-    assert!(
-        !events
-            .iter()
-            .any(|event| matches!(event, AgentEvent::ProviderRetry { .. })),
-        "observed generation makes the request ambiguous and non-replayable"
-    );
-    assert_eq!(
-        events
-            .iter()
-            .filter(|event| matches!(event, AgentEvent::TurnStarted))
-            .count(),
-        1
-    );
-    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    assert_eq!(wire_requests(&server).await.len(), 4);
+    drop(agent);
+    let durable = std::fs::read_to_string(session_path).unwrap();
+    assert!(!durable.contains("discarded provisional text"));
 }
 
 #[tokio::test]
@@ -7798,19 +7852,18 @@ async fn recon_bash_provider_error_or_eof_after_tool_end_never_executes() {
         assert_eq!(effect_calls.load(Ordering::SeqCst), 0);
         assert_eq!(
             server.requests.load(Ordering::SeqCst),
-            1,
-            "generation must prevent retry"
+            2,
+            "the dropped answer is requested again once"
         );
         assert!(matches!(
             assert_single_run_finished(&events),
-            FinishReason::Failed(_)
+            FinishReason::Completed
         ));
         assert!(!events
             .iter()
             .any(|event| matches!(event, AgentEvent::ToolStarted { .. })));
         let session = Session::open_read_only(&h.session_path).unwrap();
-        // Failure may append a local synthetic assistant boundary, but never
-        // commit the provisional provider tool call.
+        // Only the replacement answer is saved, never the dropped tool call.
         assert!(!session.entries().iter().any(|entry| matches!(
             &entry.value, EntryValue::Message(Message::Assistant(message))
                 if message.content.iter().any(|part| matches!(part, AssistantPart::ToolCall(_)))
@@ -8341,7 +8394,7 @@ async fn recovery_harness_with_output_cap(
 }
 
 #[tokio::test]
-async fn qualified_codex_interrupted_text_reasoning_and_provisional_tool_stop_before_commit() {
+async fn qualified_codex_interrupted_text_reasoning_and_provisional_tool_replace_before_commit() {
     for kind in ["text", "reasoning", "tool"] {
         let (mut agent, server, _workspace, session_path) = recovery_harness(vec![
             interrupted_responses_prefix(kind) + &recovery_provider_error("server_error"),
@@ -8358,7 +8411,7 @@ async fn qualified_codex_interrupted_text_reasoning_and_provisional_tool_stop_be
         let events = collect(&mut run).await;
         drop(run);
         assert!(
-            matches!(assert_single_run_finished(&events), FinishReason::Failed(_)),
+            matches!(assert_single_run_finished(&events), FinishReason::Completed),
             "{kind}: {events:?}"
         );
         assert_eq!(
@@ -8366,7 +8419,7 @@ async fn qualified_codex_interrupted_text_reasoning_and_provisional_tool_stop_be
                 .iter()
                 .filter(|e| matches!(e, AgentEvent::ProviderRetry { .. }))
                 .count(),
-            0,
+            1,
             "{kind}"
         );
         assert_eq!(
@@ -8374,11 +8427,15 @@ async fn qualified_codex_interrupted_text_reasoning_and_provisional_tool_stop_be
                 .iter()
                 .filter(|e| matches!(e, AgentEvent::ToolStarted { .. }))
                 .count(),
-            0,
+            1,
             "{kind}"
         );
         let requests = wire_requests(&server).await;
-        assert_eq!(requests.len(), 1, "{kind}");
+        assert_eq!(requests.len(), 3, "{kind}");
+        let replacement = requests[1].to_string();
+        assert!(!replacement.contains("failed-call"));
+        assert!(!replacement.contains("discarded provisional text"));
+        assert!(!replacement.contains("Planning briefly."));
         drop(agent);
         let durable = std::fs::read_to_string(session_path).unwrap();
         assert!(!durable.contains("failed-call"));
@@ -8546,26 +8603,23 @@ async fn output_cap_without_input_bound_refuses_hard_cost_ceiling_before_interru
     assert!(agent.session().usage_records().is_empty());
     assert!(agent.session().usage_uncertainty_records().is_empty());
 
-    // This output-capped Default route does not replace interrupted streams.
-    // With no cumulative ceiling it may dispatch, preserving unknown exposure.
+    // With no cumulative ceiling the same interrupted answer is requested
+    // again, and the dropped attempt's unknown exposure is kept.
     agent.set_max_session_cost_microdollars(None);
     let mut run = agent.prompt("uncapped interruption").await.unwrap();
     let events = collect(&mut run).await;
     drop(run);
     assert!(
-        matches!(
-            assert_single_run_finished(&events),
-            FinishReason::Failed(octet_agent::AgentError::Ai(_))
-        ),
+        matches!(assert_single_run_finished(&events), FinishReason::Completed),
         "{events:?}"
     );
     assert!(events
         .iter()
         .any(|event| matches!(event, AgentEvent::ProviderUsageUncertain)));
-    assert!(!events
+    assert!(events
         .iter()
         .any(|event| matches!(event, AgentEvent::ProviderRetry { .. })));
-    assert_eq!(wire_requests(&server).await.len(), 1);
+    assert_eq!(wire_requests(&server).await.len(), 2);
     assert_eq!(agent.session().usage_uncertainty_records().len(), 1);
     assert!(agent.session().usage_uncertainty_exposure().is_none());
 
@@ -8576,7 +8630,7 @@ async fn output_cap_without_input_bound_refuses_hard_cost_ceiling_before_interru
         matches!(assert_single_run_finished(&events), FinishReason::Completed),
         "{events:?}"
     );
-    assert_eq!(wire_requests(&server).await.len(), 2);
+    assert_eq!(wire_requests(&server).await.len(), 3);
     assert!(agent.session().has_uncertain_usage());
     assert!(agent.session().usage_uncertainty_exposure().is_none());
 }
@@ -9854,11 +9908,11 @@ async fn qualified_provider_stream_json_recovery_never_dispatches_provisional_to
                 assert!(agent.session().usage_uncertainty_records().is_empty());
                 assert!(!events.iter().any(|event| matches!(event, AgentEvent::ProviderRetry { .. } | AgentEvent::ProviderUsageUncertain)));
             } else {
-                assert!(matches!(assert_single_run_finished(&events), FinishReason::Failed(_)), "{events:?}");
-                assert_eq!(wire_requests(&server).await.len(), 1);
+                assert!(matches!(assert_single_run_finished(&events), FinishReason::Completed), "{events:?}");
+                assert_eq!(wire_requests(&server).await.len(), 2);
                 assert_eq!(agent.session().usage_uncertainty_records().len(), 1, "{events:?}");
                 assert!(agent.session().usage_uncertainty_exposure().is_none());
-                assert_eq!(events.iter().filter(|event| matches!(event, AgentEvent::ProviderRetry { .. })).count(), 0);
+                assert_eq!(events.iter().filter(|event| matches!(event, AgentEvent::ProviderRetry { .. })).count(), 1);
             }
             assert!(!events.iter().any(|event| matches!(event, AgentEvent::ToolStarted { .. })));
         }
@@ -10057,18 +10111,18 @@ async fn uncertainty_persistence_failure_still_warns_before_terminal_failure() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn qualified_unknown_responses_terminals_stop_after_tool_output() {
+async fn qualified_unknown_responses_terminals_replace_partial_without_tool_replay() {
     for incomplete in [false, true] {
-        for code in [
-            "future_unknown_reason",
-            "cyber_policy",
-            "bio_policy",
-            "invalid_prompt",
-            "misalignment_policy_violation",
-            "server_is_overloaded",
-            "slow_down",
-            "insufficient_quota",
-            "invalid_api_key",
+        for (code, succeeds) in [
+            ("future_unknown_reason", true),
+            ("cyber_policy", false),
+            ("bio_policy", false),
+            ("invalid_prompt", false),
+            ("misalignment_policy_violation", false),
+            ("server_is_overloaded", false),
+            ("slow_down", false),
+            ("insufficient_quota", false),
+            ("invalid_api_key", false),
         ] {
             let failed = if incomplete {
                 responses_tool_turn("failed", "failed-call")
@@ -10097,11 +10151,15 @@ async fn qualified_unknown_responses_terminals_stop_after_tool_output() {
                 .unwrap();
             let events = collect_virtual_recovery(&mut run).await;
             drop(run);
-            assert!(
-                matches!(assert_single_run_finished(&events), FinishReason::Failed(_)),
+            assert_eq!(
+                matches!(assert_single_run_finished(&events), FinishReason::Completed),
+                succeeds,
                 "incomplete={incomplete} code={code} {events:?}"
             );
-            assert_eq!(wire_requests(&server).await.len(), 1);
+            assert_eq!(
+                wire_requests(&server).await.len(),
+                if succeeds { 2 } else { 1 }
+            );
             assert!(!events
                 .iter()
                 .any(|event| matches!(event, AgentEvent::ToolStarted { .. })));
@@ -12607,7 +12665,7 @@ mod cache_audit;
 mod cross_model_resume;
 
 #[tokio::test]
-async fn chat_finish_reason_error_retries_before_output_only() {
+async fn chat_finish_reason_error_retries_before_and_after_output() {
     for partial in [false, true] {
         let server = MockServer::start().await;
         let delta = if partial {
@@ -12633,16 +12691,8 @@ async fn chat_finish_reason_error_retries_before_output_only() {
             "system",
             ReasoningConfig::Off,
         );
-        let result = agent.complete("finish").await;
-        if partial {
-            assert!(result.is_err());
-        } else {
-            assert_eq!(result.unwrap().text, "recovered");
-        }
-        assert_eq!(
-            wire_requests(&server).await.len(),
-            if partial { 1 } else { 2 }
-        );
+        assert_eq!(agent.complete("finish").await.unwrap().text, "recovered");
+        assert_eq!(wire_requests(&server).await.len(), 2);
         assert!(agent.session().has_uncertain_usage());
     }
 }

@@ -984,14 +984,16 @@ Pi. Explicit Responses Lite selection by an `octet-ai` SDK caller still sends
 The [WebSocket code](../crates/octet-ai/src/responses_ws.rs) and the [recovery
 notes](tools.md#recovery-and-security) tell a recognized pre-generation
 connection-lifetime rejection (retire the socket, retry safely over HTTP) from
-an accepted POST or a body disconnect. A stream that drops before any text, reasoning, media
-or tool call arrives can be retried, as can transient socket errors and HTTP
+an accepted POST or a body disconnect. When a stream drops, octet asks for the
+answer again, up to three times on most routes, and replaces any partial text
+already on screen. Tool calls in the dropped answer never run, and tools that
+already finished aren't run again. The same applies to transient socket errors and HTTP
 520, 524 or 525. Temporary provider and gateway errors, including Anthropic
 `api_error`, upstream empty responses, queue admission ceilings and Chat
-Completions `finish_reason: "error"`, follow the same pre-output rule. So do throttles that say
-the request rate increased too quickly, including `slow_down` with that wording. Once output has started, the agent reports the interruption
-instead of repeating it. A fresh request can still duplicate remote work and
-incur unknown charges even when nothing was shown. The agent keeps finite streamed-inference replacement
+Completions `finish_reason: "error"`, follow the same rule. So do throttles that say
+the request rate increased too quickly, including `slow_down` with that wording.
+A fresh request can duplicate remote work and incur unknown charges, even when
+nothing was shown. The agent keeps finite streamed-inference replacement
 and HTTP-admission retry budgets separate, without resetting on transport
 fallback. They bound attempts, not confirmed accepted generations or charges,
 and eligibility and hard ceilings can stop recovery earlier.
