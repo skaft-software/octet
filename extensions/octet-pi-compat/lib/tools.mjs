@@ -78,7 +78,8 @@ function validateSchemaProfile(schema, tool, path = 'parameters', depth = 0, bud
 export function validateTool(tool) {
   fields(tool, ['name', 'label', 'description', 'parameters', 'execute', 'promptSnippet', 'promptGuidelines',
     'outputSchema', 'prepareArguments', 'renderCall', 'renderResult', 'renderShell', 'annotations',
-    'defaultActive', 'executionMode', 'exposure', 'namespace', 'constrainedSampling', 'prepareLoadout', 'reachesTools'], 'tool');
+    'defaultActive', 'executionMode', 'exposure', 'namespace', 'constrainedSampling', 'prepareLoadout', 'reachesTools',
+    'directCallError'], 'tool');
   bounded(tool.name, 'tool name', 128);
   if (!/^[A-Za-z_][A-Za-z0-9_.:-]*$/.test(tool.name)) invalid('tool name');
   bounded(tool.description, 'tool description', 4096);
@@ -97,7 +98,9 @@ export function validateTool(tool) {
   if (tool.outputSchema !== undefined && (!tool.outputSchema || typeof tool.outputSchema !== 'object' || Array.isArray(tool.outputSchema))) invalid('tool.outputSchema');
   // reachesTools (Pi 1.2) is published through getAllTools; the host never
   // registers tools late, so it has nothing to wait for before a call.
-  for (const key of ['prepareArguments', 'prepareLoadout', 'reachesTools']) if (tool[key] !== undefined && typeof tool[key] !== 'function') invalid(`tool.${key}`);
+  // directCallError (Pi 1.11) rewords the error for a tool the turn doesn't
+  // have. The host words that error itself and never asks for another.
+  for (const key of ['prepareArguments', 'prepareLoadout', 'reachesTools', 'directCallError']) if (tool[key] !== undefined && typeof tool[key] !== 'function') invalid(`tool.${key}`);
   if (tool.exposure !== undefined && !['direct', 'codemode', 'deferred', 'model-only', 'hidden'].includes(tool.exposure)) invalid('tool.exposure');
   if (tool.executionMode !== undefined && tool.executionMode !== 'sequential') unsupported('tool.executionMode', 'the host keeps extension effects exclusive');
   // These are consumed by getAllTools, never used as verified effect or replay declarations.

@@ -262,9 +262,13 @@ const editorFactories = new WeakMap();
 
 // Pi's dialog timer counts down whole seconds (ceil(timeout / 1000)). It is
 // owned by the mounted component, so host rescue/retirement disposes it too.
-function dialog(custom, title, options, make) {
+// Pi 1.6.1 reports what a dialog waits for: a permission for confirm(), a question for select() and input(),
+// unless blockedKind says otherwise (dist/modes/interactive/interactive-mode.js:2352, 2361, 2388).
+function dialog(custom, title, options, make, kind) {
   options ??= {};
-  fields(options, ['signal', 'timeout'], 'dialog options');
+  fields(options, ['signal', 'timeout', 'blockedKind'], 'dialog options');
+  if (options.blockedKind !== undefined) kind = options.blockedKind;
+  if (!['permission', 'question', 'auth'].includes(kind)) invalid('dialog blockedKind');
   if (options.signal !== undefined && !(options.signal instanceof AbortSignal)) invalid('dialog signal');
   if (options.timeout !== undefined && (!Number.isFinite(options.timeout) || options.timeout < 0)) invalid('dialog timeout');
   bounded(title, 'dialog title', 16384, { controls: true });
@@ -291,14 +295,15 @@ function dialog(custom, title, options, make) {
       handleInput(data) { if (matchesKey(data, 'escape')) cancel(); else body.handleInput(data); },
       dispose() { clearInterval(timer); options.signal?.removeEventListener('abort', cancel); body.dispose?.(); },
     };
-  });
+  }, { blocked: { kind } });
 }
 
 export function dialogAPI(custom, native = {}) {
-  const simple = options => {
+  // Nothing the native dialog would have to honor: it reports `kind` itself.
+  const simple = (options, kind) => {
     if (options === undefined) return true;
-    fields(options, ['signal', 'timeout'], 'dialog options');
-    return Object.keys(options).length === 0;
+    fields(options, ['signal', 'timeout', 'blockedKind'], 'dialog options');
+    return Object.entries(options).every(([key, value]) => key === 'blockedKind' && (value === undefined || value === kind));
   };
   const select = (title, choices, options) => {
     if (!Array.isArray(choices) || choices.length > 256) invalid('select choices');
@@ -317,21 +322,21 @@ export function dialogAPI(custom, native = {}) {
           else if (matchesKey(data, 'down') || data === 'j') { index = Math.min(choices.length - 1, index + 1); tui.requestRender(); }
         },
       };
-    });
+    }, 'question');
   };
   return {
     select,
     async confirm(title, message, options) {
-      if (native.confirm && simple(options) && native.brokered?.() !== false) return native.confirm(title, message);
+      if (native.confirm && simple(options, 'permission') && native.brokered?.() !== false) return native.confirm(title, message);
       bounded(message, 'confirmation message', 16384, { controls: true });
       // Pi's confirm is a Yes/No selector (pi-session-1-5-0/dist/modes/interactive/interactive-mode.js:2244-2250).
-      return await select(`${title}\n${message}`, ['Yes', 'No'], options) === 'Yes';
+      return await select(`${title}\n${message}`, ['Yes', 'No'], { ...options, blockedKind: options?.blockedKind ?? 'permission' }) === 'Yes';
     },
     input(title, placeholder, options) {
       // Pi 1.0.2 accepts this argument, but ExtensionInputComponent does not
       // render it or use it as the initial value.
       if (placeholder !== undefined) bounded(placeholder, 'input placeholder', 16384);
-      if (native.input && simple(options) && native.brokered?.() !== false) return native.input(title);
+      if (native.input && simple(options, 'question') && native.brokered?.() !== false) return native.input(title);
       return dialog(custom, title, options, (_tui, _theme, done) => {
         const input = new Input();
         const handle = input.handleInput.bind(input);
@@ -339,7 +344,7 @@ export function dialogAPI(custom, native = {}) {
           if (matchesKey(data, 'enter') || data === '\n') done(input.getValue()); else handle(data);
         };
         return input;
-      });
+      }, 'question');
     },
   };
 }

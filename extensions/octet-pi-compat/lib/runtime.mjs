@@ -223,7 +223,7 @@ export class Runtime {
   constructor(config, transport) {
     this.config = config; this.transport = transport;
     configureAgentDir(config.pi_agent_dir);
-    this.scope = new AsyncLocalStorage(); this.tools = new Map(); this.commands = new Map(); this.shortcuts = new Map(); this.flags = new Map(); this.events = new Map();
+    this.scope = new AsyncLocalStorage(); this.tools = new Map(); this.commands = new Map(); this.shortcuts = new Map(); this.flags = new Map(); this.pendingNamespaces = new Map(); this.events = new Map();
     this.terminalInput = new TerminalInputListeners(this);
     this.bus = new SharedBus(this); this.ui = new RemoteUI(this); this.transcript = new TranscriptRenderers(this); this.timers = new Timers(this);
     this.dispatcher = new Dispatcher(this);

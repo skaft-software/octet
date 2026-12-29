@@ -463,7 +463,7 @@ fn classifies_pi_0844_surfaces_and_fails_closed_on_unknown_apis() {
     assert!(report
         .reasons
         .iter()
-        .any(|reason| reason.contains("outside the Pi 1.4 compatibility profile")));
+        .any(|reason| reason.contains("outside the Pi compatibility profile")));
 
     // Names Pi 1.0.2 added are inside the pinned profile, not blocked.
     let current = root.join("current.ts");
@@ -473,6 +473,8 @@ fn classifies_pi_0844_surfaces_and_fails_closed_on_unknown_apis() {
                  pi.on("provider_stream_event", () => {});
                  pi.on("agent_before_settle", () => {});
                  pi.registerToolRenderer(() => undefined);
+                 pi.registerPendingNamespace({ name: "late" }, Promise.resolve());
+                 pi.getPendingNamespaces();
                  pi.registerMcpServer("docs", { command: "docs-mcp" });
                  pi.getSettings();
                };"#,

@@ -213,6 +213,19 @@ export function createAPI(runtime, factory) {
     getActiveTools() { return [...toolSnapshot(runtime, factory).active_tools]; },
     getAllTools() { return getAllTools(runtime, factory); },
     setActiveTools(names) { setActiveTools(runtime, factory, names); },
+    // Pi 1.10 dist/core/extensions/loader.js:355-369. Octet's code mode doesn't wait for these tools, as Pi's does:
+    // a script can call them once they are registered.
+    registerPendingNamespace(namespace, ready) {
+      bounded(namespace?.name, 'pending namespace name', 128);
+      const pending = runtime.pendingNamespaces;
+      if (!pending.has(namespace.name) && pending.size >= 256) invalid('more than 256 pending namespaces');
+      const entry = { namespace, ready: Promise.resolve(ready).then(() => undefined) };
+      pending.set(namespace.name, entry);
+      // Declaring a name again replaces it: only the latest declaration ends it.
+      const end = () => { if (pending.get(namespace.name) === entry) pending.delete(namespace.name); };
+      entry.ready.then(end, end);
+    },
+    getPendingNamespaces() { return [...runtime.pendingNamespaces.values()]; },
     getThinkingLevel() { return thinkingLevel(store().state.host); },
     setModel(model) { return setModel(runtime, store(), model); },
     setThinkingLevel(level) { setThinkingLevel(runtime, store(), level); },
@@ -400,7 +413,7 @@ export function createContext(runtime, store, replaced = false) {
         if (store.hook === 'before_tool_call' && state.host.has_ui === true && runtime.features.has('remote_ui')) {
           const heading = bounded(title, 'confirmation', 16384);
           const detail = message === undefined ? '' : bounded(message, 'confirmation detail', 16384, { controls: true });
-          return await dialogAPI(custom).select(`${heading}\n${detail}`, ['No', 'Yes']) === 'Yes';
+          return await dialogAPI(custom).select(`${heading}\n${detail}`, ['No', 'Yes'], { blockedKind: 'permission' }) === 'Yes';
         }
         return (await userAnswer(runtime.hostCall('confirmation/request', { prompt: bounded(title, 'confirmation', 16384), detail: message === undefined ? null : bounded(message, 'confirmation detail', 16384), default: false, destructive: false }, store))).confirmed;
       },

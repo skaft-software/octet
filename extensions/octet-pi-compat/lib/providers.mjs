@@ -194,11 +194,17 @@ function providerBaseUrl(value) {
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) unsupported('provider baseUrl', 'credential/query/fragment URLs cannot enter host facts');
   return baseUrl;
 }
+// Pi 1.9 and 1.11 added hints for Pi's own model lists and default choice (dist/core/provider-composer.d.ts
+// rank, label; dist/core/extensions/types.d.ts getDefaultModelId). Octet's lists and default don't use them.
+function providerConfig(config) {
+  fields(config, ['baseUrl', 'apiKey', 'api', 'models', 'streamSimple', 'getDefaultModelId'], 'registerProvider config');
+  if (config.getDefaultModelId !== undefined && typeof config.getDefaultModelId !== 'function') invalid('provider getDefaultModelId');
+}
 function declaration(name, config, factory, mode = 'legacy') {
   const inherited = mode === 'inherited';
   bounded(name, 'provider name', 64);
   if (!/^[a-z][a-z0-9_-]*$/.test(name)) unsupported('provider name', 'native provider names must be lowercase ASCII identifiers');
-  fields(config, ['baseUrl', 'apiKey', 'api', 'models', 'streamSimple'], 'registerProvider config');
+  providerConfig(config);
   if (config.streamSimple !== undefined && typeof config.streamSimple !== 'function') invalid('provider streamSimple');
   if (!inherited && config.streamSimple && !config.api) invalid('provider api is required with streamSimple');
   // A provider API Pi itself does not ship is legal in Pi when the extension
@@ -219,8 +225,8 @@ function declaration(name, config, factory, mode = 'legacy') {
   if (!Array.isArray(config.models) || !config.models.length || config.models.length > 256) invalid('provider models must contain 1..256 explicit definitions');
   const ids = new Set();
   const models = config.models.map(model => {
-    fields(model, ['id', 'name', 'api', 'provider', 'baseUrl', 'reasoning', 'thinkingLevelMap', 'input', 'cost', 'contextWindow', 'maxTokens'], 'provider model');
-    const { thinkingLevelMap, ...definition } = model;
+    fields(model, ['id', 'name', 'api', 'provider', 'baseUrl', 'reasoning', 'thinkingLevelMap', 'input', 'cost', 'contextWindow', 'maxTokens', 'label', 'rank'], 'provider model');
+    const { thinkingLevelMap, label: _label, rank: _rank, ...definition } = model;
     model = definition;
     if (thinkingLevelMap !== undefined) {
       const map = plainJSON(thinkingLevelMap, 'model thinkingLevelMap', 4096, { omitUndefined: true });
@@ -348,7 +354,7 @@ export function registerProvider(runtime, factory, name, config) {
     mutation(runtime, factory, id, entry);
     return;
   }
-  fields(config, ['baseUrl', 'apiKey', 'api', 'models', 'streamSimple'], 'registerProvider config');
+  providerConfig(config);
   if (config.streamSimple && !config.api) invalid('provider api is required with streamSimple');
   const effective = { ...state.registered.get(name) };
   for (const [key, value] of Object.entries(config)) if (value !== undefined) effective[key] = value;

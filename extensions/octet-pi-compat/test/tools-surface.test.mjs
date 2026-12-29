@@ -30,6 +30,8 @@ test('module: Pi schema and sampling fields are mapped, no inert unsupported def
   assert.deepEqual(wire.constrained_sampling, tool.constrainedSampling);
   assert.equal(wire.outputSchema, undefined);
   validateTool(definition({ prepareArguments: x => x, prepareLoadout: () => ({}) }));
+  validateTool(definition({ directCallError: name => `call ${name} from a script` }));
+  assert.throws(() => validateTool(definition({ directCallError: 'text' })), /tool.directCallError/);
   for (const field of [{ executionMode: 'parallel' }, { exposure: 'invalid' }, { output_schema: {} }]) {
     assert.throws(() => validateTool(definition(field)), /unsupported_feature|tool.exposure/);
   }

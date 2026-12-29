@@ -188,6 +188,18 @@ test('object registrations replace rather than merge configuration, callbacks, m
   assert.doesNotMatch(JSON.stringify(value.frames), /old-key|old.invalid|own\/model/);
 });
 
+test('list hints that later Pi releases added register a provider without reaching the host', async () => {
+  const value = fixture();
+  const { id, name, api, reasoning, input, contextWindow, maxTokens, cost } = row();
+  registerProvider(value.runtime, 0, 'coralbricks', { api, baseUrl: 'https://custom.invalid/v1', apiKey: 'key', streamSimple: emptyStream,
+    getDefaultModelId: () => id, models: [{ id, name, reasoning, input, contextWindow, maxTokens, cost, label: 'fast', rank: 2 }] });
+  await value.initialize();
+  const [registered] = value.frames[0].params.models;
+  assert.equal(value.frames[0].method, 'providers/register');
+  for (const key of ['label', 'rank']) assert.equal(Object.hasOwn(registered, key), false);
+  assert.throws(() => registerProvider(value.runtime, 0, 'coralbricks', { getDefaultModelId: 'own' }), /getDefaultModelId/);
+});
+
 test('admitted custom stream keeps callback binding, metadata and extension-owned resolved auth', async () => {
   const value = fixture(), observed = deferred();
   let authCalls = 0;
