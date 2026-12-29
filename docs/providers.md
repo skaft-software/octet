@@ -1161,6 +1161,20 @@ remain provider-dependent. [Cache warming](cache-warming.md) is additional
 billable work, not a repair for unstable prefixes. The credential-free
 [cache audit](https://github.com/skaft-software/octet/blob/v0.9.5/CACHE_AUDIT.md) separates local estimates from live usage.
 
+## TLS certificates
+
+octet trusts the certificate authorities in your operating system's trust store,
+plus a bundled list of public ones, so it still connects where no system store
+is readable. That covers every connection octet itself makes: provider requests
+over HTTP and WebSocket, sign-in, model discovery and updates. A gateway with a
+private certificate authority, or a network that inspects HTTPS, works once that
+authority is in the system store.
+
+To use a PEM bundle instead of the system store, set `SSL_CERT_FILE` to its
+path. The bundled public list stays trusted either way.
+
+Extensions are separate programs and keep their own trust settings.
+
 ## Provider errors
 
 HTTP failures retain the status, a sanitized request ID when available, and

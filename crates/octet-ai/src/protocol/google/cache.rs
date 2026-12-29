@@ -177,6 +177,7 @@ impl GoogleCacheSession {
             return Err(failure("limits are invalid"));
         }
         let http = reqwest::Client::builder()
+            .use_preconfigured_tls(crate::tls::client_config())
             .redirect(reqwest::redirect::Policy::none())
             .build()
             .map_err(|_| failure("transport initialization failed"))?;

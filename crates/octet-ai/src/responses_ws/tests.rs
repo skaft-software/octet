@@ -18,6 +18,105 @@ use tokio_tungstenite::{accept_async, MaybeTlsStream, WebSocketStream};
 type ClientSocket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 type ServerSocket = WebSocketStream<TcpStream>;
 
+fn private_ca_websocket() -> std::net::SocketAddr {
+    crate::private_ca::serve(|stream| {
+        // The upgrade is all a connect needs; a refused certificate never gets here.
+        let _ = tungstenite::accept(stream);
+    })
+}
+
+fn websocket_request(address: std::net::SocketAddr) -> tungstenite::http::Request<()> {
+    let url = Url::parse(&format!("wss://{address}/")).unwrap();
+    connect_request(url, &http::HeaderMap::new()).unwrap()
+}
+
+/// `SSL_CERT_FILE` is process-wide and read when a client is built, so the
+/// trusted half runs in a child: this same test, started again with the
+/// variable naming the private CA.
+#[tokio::test]
+async fn a_private_ca_named_by_ssl_cert_file_is_trusted_over_http_and_websocket() {
+    const HTTPS: &str = "OCTET_TEST_PRIVATE_CA_HTTPS";
+    const WSS: &str = "OCTET_TEST_PRIVATE_CA_WSS";
+    const TRUSTED: &str = "private CA trusted over HTTP and WebSocket";
+    const WAIT: Duration = Duration::from_secs(20);
+
+    if let (Ok(https), Ok(wss)) = (std::env::var(HTTPS), std::env::var(WSS)) {
+        let client = reqwest::Client::builder()
+            .use_preconfigured_tls(crate::tls::client_config())
+            .no_proxy()
+            .timeout(WAIT)
+            .build()
+            .unwrap();
+        // Building a client must stay cheap: startup does it before the first
+        // frame, and reading the store can take 90 ms.
+        assert!(
+            !crate::tls::store_was_read(),
+            "a client build read the OS store"
+        );
+        let status = client
+            .get(&https)
+            .send()
+            .await
+            .expect("HTTPS through the private CA")
+            .status();
+        assert_eq!(status, 200);
+        // Trusting the CA is not trusting any name it signed for.
+        let server = Url::parse(&https).unwrap().socket_addrs(|| None).unwrap()[0];
+        let other_name = reqwest::Client::builder()
+            .use_preconfigured_tls(crate::tls::client_config())
+            .no_proxy()
+            .timeout(WAIT)
+            .resolve("another-host.invalid", server)
+            .build()
+            .unwrap()
+            .get(format!("https://another-host.invalid:{}/", server.port()))
+            .send()
+            .await
+            .expect_err("the certificate does not cover this host name");
+        assert!(other_name.is_connect());
+        let request = websocket_request(wss.parse().unwrap());
+        let socket = tokio::time::timeout(WAIT, open_socket(request)).await;
+        assert!(
+            matches!(socket, Ok(Ok(_))),
+            "WebSocket through the private CA"
+        );
+        println!("{TRUSTED}");
+        return;
+    }
+
+    let https = crate::private_ca::serve(|stream| crate::private_ca::answer_json(stream, "{}"));
+    let wss = private_ca_websocket();
+    let ca = std::env::temp_dir().join(format!("octet-private-ca-{}.pem", std::process::id()));
+    std::fs::write(&ca, crate::private_ca::CA_PEM).unwrap();
+    // libtest names a test without its crate.
+    let name = concat!(
+        module_path!(),
+        "::a_private_ca_named_by_ssl_cert_file_is_trusted_over_http_and_websocket"
+    )
+    .split_once("::")
+    .unwrap()
+    .1;
+    let mut child = std::process::Command::new(std::env::current_exe().unwrap());
+    child
+        .args([name, "--exact", "--nocapture"])
+        .env(HTTPS, format!("https://{https}/"))
+        .env(WSS, wss.to_string())
+        .env("SSL_CERT_FILE", &ca);
+    // The child bounds both of its own waits, so this returns.
+    let output = tokio::task::spawn_blocking(move || child.output())
+        .await
+        .unwrap()
+        .unwrap();
+    let _ = std::fs::remove_file(&ca);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    // The marker proves the child ran the trusted half instead of filtering to no test.
+    assert!(
+        output.status.success() && stdout.contains(TRUSTED),
+        "child: {stdout}\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
 #[tokio::test]
 async fn expired_connection_is_replaced_without_replaying_a_generation() {
     let pool = ResponsesWsPool::default();

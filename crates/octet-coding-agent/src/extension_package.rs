@@ -583,6 +583,7 @@ fn redirect_policy(is_trusted: ReleaseUrlTrust) -> reqwest::redirect::Policy {
 
 fn download_client(is_trusted: ReleaseUrlTrust) -> anyhow::Result<reqwest::Client> {
     reqwest::Client::builder()
+        .use_preconfigured_tls(octet_ai::tls::client_config())
         .user_agent(format!("octet/{}", env!("CARGO_PKG_VERSION")))
         .connect_timeout(DOWNLOAD_CONNECT_TIMEOUT)
         .read_timeout(DOWNLOAD_READ_TIMEOUT)

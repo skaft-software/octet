@@ -270,6 +270,11 @@ async fn run() -> anyhow::Result<()> {
     }
     let mode = config.mode.clone();
     let initial_prompt = config.initial_prompt.clone();
+    if !config.offline {
+        // The OS trust store takes about 90 ms to read on macOS. Start now, so it
+        // overlaps the rest of startup instead of delaying the first request.
+        octet_ai::tls::prewarm();
+    }
     let result = async {
         match mode {
             config::Mode::Interactive if capabilities.interactive => {

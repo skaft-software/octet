@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Trust the operating system's certificate store, so octet connects behind HTTPS inspection and to gateways with a private CA. `SSL_CERT_FILE` is honoured.
+
 ## [0.10.11] - 2026-12-28
 
 ### Added

@@ -1029,6 +1029,7 @@ impl SetupProbe for HttpSetupProbe {
             .join("models")
             .map_err(|_| ProbeFailure::Unreachable)?;
         let client = reqwest::blocking::Client::builder()
+            .use_preconfigured_tls(octet_ai::tls::client_config())
             .timeout(self.timeout)
             .redirect(reqwest::redirect::Policy::none())
             .build()

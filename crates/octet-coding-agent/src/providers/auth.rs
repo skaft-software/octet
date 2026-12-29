@@ -1003,6 +1003,7 @@ fn aws_metadata_host_is_link_local_or_loopback(url: &url::Url) -> bool {
 
 fn metadata_http_client() -> anyhow::Result<reqwest::blocking::Client> {
     reqwest::blocking::Client::builder()
+        .use_preconfigured_tls(octet_ai::tls::client_config())
         .connect_timeout(AWS_METADATA_TIMEOUT)
         .timeout(AWS_METADATA_TIMEOUT)
         .no_proxy()
@@ -1328,6 +1329,7 @@ fn sts_assume_role_with_web_identity(
     form: &[(&'static str, String)],
 ) -> anyhow::Result<String> {
     let client = reqwest::blocking::Client::builder()
+        .use_preconfigured_tls(octet_ai::tls::client_config())
         .connect_timeout(AWS_STS_TIMEOUT)
         .timeout(AWS_STS_TIMEOUT)
         .no_proxy()

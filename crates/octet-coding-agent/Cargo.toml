@@ -99,6 +99,8 @@ serde_json = "1"
 url = "2"
 
 [dev-dependencies]
+# The private-CA test server shared with octet-ai (tests/setup_cli_acceptance.rs).
+rustls = { version = "0.23", default-features = false, features = ["std", "ring"] }
 tokio-test = "0.4"
 vt100 = "0.15.2"
 wiremock = "=0.6.5"

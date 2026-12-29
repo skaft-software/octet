@@ -70,6 +70,7 @@ pub const REFRESH_SKEW_SECS: u64 = 60;
 
 fn http_client() -> reqwest::Client {
     reqwest::Client::builder()
+        .use_preconfigured_tls(crate::tls::client_config())
         .connect_timeout(std::time::Duration::from_secs(10))
         .timeout(std::time::Duration::from_secs(60))
         .redirect(reqwest::redirect::Policy::none())

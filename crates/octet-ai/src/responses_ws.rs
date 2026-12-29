@@ -17,7 +17,7 @@ use tokio::sync::{mpsc, oneshot, Mutex, OwnedSemaphorePermit, Semaphore};
 #[cfg(test)]
 use tokio_tungstenite::connect_async;
 use tokio_tungstenite::tungstenite::{self, Message};
-use tokio_tungstenite::{connect_async_with_config, tungstenite::client::IntoClientRequest};
+use tokio_tungstenite::{connect_async_tls_with_config, tungstenite::client::IntoClientRequest};
 use url::Url;
 
 use crate::error::{AiError, ConfigError, TransportError, TransportPhase};
@@ -285,13 +285,20 @@ fn production_dialer() -> SocketDialer<ResponsesSocket> {
     Arc::new(|url: Url, headers: http::HeaderMap| {
         Box::pin(async move {
             let url = websocket_url(url)?;
-            let request = connect_request(url, &headers)?;
-            match connect_async_with_config(request, Some(websocket_config()), false).await {
-                Ok((socket, _)) => Ok(socket),
-                Err(error) => Err(websocket_connect_error(error)),
-            }
+            open_socket(connect_request(url, &headers)?).await
         })
     })
+}
+
+/// The one place a Responses WebSocket is opened, so the one-shot dialer and
+/// the session pool share the same TLS trust and the same connect errors.
+async fn open_socket(request: tungstenite::http::Request<()>) -> Result<ResponsesSocket, AiError> {
+    let trust = tokio_tungstenite::Connector::Rustls(crate::tls::websocket_config());
+    match connect_async_tls_with_config(request, Some(websocket_config()), false, Some(trust)).await
+    {
+        Ok((socket, _)) => Ok(socket),
+        Err(error) => Err(websocket_connect_error(error)),
+    }
 }
 
 /// Transport-liveness timing for one active Responses generation.
@@ -579,24 +586,22 @@ impl ResponsesWsPool {
         // cached session.
         let url = websocket_url(url)?;
         let request = connect_request(url, &headers)?;
-        let (socket, _) =
-            match connect_async_with_config(request, Some(websocket_config()), false).await {
-                Ok(connected) => connected,
-                Err(error) => {
-                    let error = websocket_connect_error(error);
-                    if let Some(key) = key {
-                        let mut state = self.state.lock().await;
-                        if let Some(connection) = state.sessions.get(key) {
-                            if connection.reusable() {
-                                return Ok(connection.clone());
-                            }
+        let socket = match open_socket(request).await {
+            Ok(socket) => socket,
+            Err(error) => {
+                if let Some(key) = key {
+                    let mut state = self.state.lock().await;
+                    if let Some(connection) = state.sessions.get(key) {
+                        if connection.reusable() {
+                            return Ok(connection.clone());
                         }
-                        state.sessions.remove(key);
-                        state.disabled.insert(key.to_owned());
                     }
-                    return Err(error);
+                    state.sessions.remove(key);
+                    state.disabled.insert(key.to_owned());
                 }
-            };
+                return Err(error);
+            }
+        };
 
         let (sender, receiver) = mpsc::channel(4);
         let alive = Arc::new(AtomicBool::new(true));

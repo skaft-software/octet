@@ -34,6 +34,7 @@ pub(super) struct Client {
 impl Client {
     pub(super) fn new() -> anyhow::Result<Self> {
         let http = reqwest::Client::builder()
+            .use_preconfigured_tls(octet_ai::tls::client_config())
             .connect_timeout(Duration::from_secs(10))
             .timeout(HTTP_TIMEOUT)
             .redirect(reqwest::redirect::Policy::none())
@@ -65,6 +66,7 @@ impl Client {
             .is_loopback());
         Self {
             http: reqwest::Client::builder()
+                .use_preconfigured_tls(octet_ai::tls::client_config())
                 .no_proxy()
                 .timeout(HTTP_TIMEOUT)
                 .redirect(reqwest::redirect::Policy::none())

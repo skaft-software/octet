@@ -397,6 +397,7 @@ impl AiClient {
                 .clone()
                 .configure(
                     reqwest::Client::builder()
+                        .use_preconfigured_tls(crate::tls::client_config())
                         .connect_timeout(DEFAULT_CONNECT_TIMEOUT)
                         .redirect(reqwest::redirect::Policy::none()),
                 )
@@ -1883,6 +1884,7 @@ impl AiClient {
             .clone()
             .configure(
                 reqwest::Client::builder()
+                    .use_preconfigured_tls(crate::tls::client_config())
                     .connect_timeout(DEFAULT_CONNECT_TIMEOUT)
                     .redirect(reqwest::redirect::Policy::none()),
             )
