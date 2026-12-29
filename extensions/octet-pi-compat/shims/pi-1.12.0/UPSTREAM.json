@@ -1,0 +1,47 @@
+{
+  "version": "1.12.0",
+  "reference": {
+    "repository": "earendil-works/pi",
+    "tag": "v1.12.0",
+    "commit": "145f6b3a1f9239e82e587ad60a17290227ae1b55"
+  },
+  "distribution": "reviewed managed Pi npm distribution",
+  "manifest": "../manifests/1.12.0.json",
+  "sha256": {
+    "pi-agent-core/dist/index.js": "40cb358d7f05594e9b67845a78ae50ad05e8375f0cfa8cee8a74801556c09afd",
+    "pi-agent-core/package.json": "9b4e2c71f5ea10044ee6b5439f26469b0d2fa2474d82ed147a158283b81ab90f",
+    "pi-ai/dist/auth/credential-store.js": "7e47b1a35815d04d9798ba7d8b9870409eeb522c36752c97a4c67416caaf2358",
+    "pi-ai/dist/compat.js": "265f6603427b8b2c9de89581eb41ca5d3b1146a7fbbef599bd38961e3386a2b8",
+    "pi-ai/dist/env-api-keys.js": "e1460b383a32bc686d8cac2c62524a480b357205c8ea5fd52f8d1f6b7bcc9a92",
+    "pi-ai/dist/index.js": "dae2e8973404eab96233f9c36a99f0981fbb14205f07fec1b0bcbc84f476fffe",
+    "pi-ai/dist/legacy-api-aliases.js": "1b0f1077431ce2d8eeea25172e721c58e6fc1c1a396a731ffb62f2b54672bd12",
+    "pi-ai/dist/models-store.js": "bbce61b3123d849c711a64051b37166a2180ba379bc6c8e20b360f08787d2b5d",
+    "pi-ai/dist/models.js": "62809e06b4c74bac0906e24320a9947d46effa44dc5ec0708b720c7634afc39e",
+    "pi-ai/dist/oauth.js": "bcdee371a91250a4d60f56b272d03959c9f6c401e73c3a1065d0a0dd002eec1a",
+    "pi-ai/dist/providers/all.js": "b0184bb48c4838e4cb3da3a31107cb775da2735e8eb19f4ffb7681943de5b86a",
+    "pi-ai/dist/providers/faux.js": "cb92830dc8b586949b23f93b250526f1d98a47b9fbdcdb8dc8ffecffe9433c27",
+    "pi-ai/dist/session-resources.js": "9228618eeaebc6b5a1746d28d1859b1e23f0f65e978dc9f6e20eb29d65b17e2a",
+    "pi-ai/dist/utils/identity.js": "2c6d23be1551a4e53fd7996d6e787914c1dbe021709d5b7f542022f4688fcb4f",
+    "pi-ai/dist/utils/json-parse.js": "ffb5960ed8ba38a01ea338e129dbca589088c211c9da623ffb61102a1d27ce56",
+    "pi-ai/dist/utils/models-error.js": "7c8f802c2c77671f4b1721a07f3fefd007a2b332b222cd644ba285b3a74d9693",
+    "pi-ai/dist/utils/streaming-json.js": "3691cb5d87570a0f3491cb58df90ad6d6e345066d70d4bda89c986b5ec646baf",
+    "pi-ai/dist/utils/string-enum.js": "069199a4c608591902c42ffa782e47b7e4bec80a68cb85474000506b4885bd2c",
+    "pi-ai/dist/utils/validation.js": "5d26e3a8b3621d895f96f94b917b69c3ffc0f5b882cd1a899ed490ebca284e3f",
+    "pi-ai/package.json": "461899ec5dbcdb81c659a4fedacb39458a596a0ac7e8f56259625e28b316239e",
+    "pi-coding-agent/dist/core/extensions/loader.js": "347bbc437415c32e82d7da4f5bdfc9ae54fb333bc602d72566b98d6b37dfb784",
+    "pi-coding-agent/dist/core/extensions/pi-ai-extension-view.js": "dd44b3076d4ca95193e7c985b6f210c4170f22715e42ba8a4916e4fd5f8d0125",
+    "pi-coding-agent/dist/core/extensions/virtual-modules.js": "941f8647becc71fd241eac0fb19d3206f38f055f85721e5215a8473832d42f5a",
+    "pi-coding-agent/dist/core/tools/index.js": "16a517a54e2aa1386fada22cbef63205ca11463394f95fd20d74bee6fb2898a3",
+    "pi-coding-agent/dist/index.js": "f3613e52d6c59b3dab0cce11218b30c2a798596bb118f223e50aa7525d857d32",
+    "pi-coding-agent/package.json": "a6fd11b09c565d411230d339989661b3e7a86c9bd7f1cdf1399ebff3d1c4325d",
+    "pi-schema/dist/explain.js": "0f890b69886da371e9f8b02cc5a1725c2e2bf6c916663eb0d0afce6c385e125c",
+    "pi-schema/dist/index.js": "2dff58fcad6a5ccf851fabf3367f5c931e9da6a6ee655a04b750d5a2c9278f9e",
+    "pi-schema/package.json": "f44c48ffd40dde558ffb0686dd78295f5209617cc50bc3d15ff44f4728ca4cfc",
+    "pi-tui/dist/index.js": "c9593f63f212838d882618b8d1a32be13bc14cbaa53b162c10f9b5448579fbf5",
+    "pi-tui/package.json": "7ae64501596edaa52353e4f09f2b705ae3a2f75b2e2c6ce45e431d960386ce5a"
+  },
+  "notes": [
+    "Same extension module routes and inert-helper locations as 1.6.0, checked in every release from 1.6.1 to 1.12.0.",
+    "No extension API member, event or export was removed since 1.6.0."
+  ]
+}

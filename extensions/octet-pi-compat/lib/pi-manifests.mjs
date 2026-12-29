@@ -10,7 +10,8 @@
 // release is adding a manifest; there is no version string to edit.
 //
 // The resolution rule (`piRelease`):
-//   - an exact manifest for the version wins;
+//   - an exact manifest for the version wins, or one that lists the version in
+//     `alsoReviewed`: a release compared with it and found the same here;
 //   - a version newer than the highest manifest reuses the nearest older
 //     manifest, and reports the substitution in `substitutedFrom` so callers
 //     diagnose an untested release instead of pretending it was tested;
@@ -67,6 +68,7 @@ export function piRelease(version) {
     .sort(compare);
   if (!older.length) return null;
   const manifest = piManifest(older[older.length - 1].join('.'));
+  if (manifest.alsoReviewed?.includes(version)) return { manifest, exact: true };
   return { manifest, exact: false, substitutedFrom: manifest.pi };
 }
 

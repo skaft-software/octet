@@ -5,11 +5,12 @@ compatibility with existing Pi setups. This ledger records what each part of the
 API does in octet today. For installation and launch scope, see
 [Pi compatibility](pi-compatibility.md) and the [release notes](releases/v0.10.0.md).
 
-Target: Pi 1.4.0's public extension API,
+Target: Pi 1.12.0's public extension API,
 `packages/coding-agent/src/core/extensions/types.ts` and `docs/extensions.md`.
 The rows below were first written against Pi 1.0.2
-(`200387122ca450d6387f033949423114a270b96c`); Pi 1.1 through 1.4 added only
-the members listed in [Pi 1.1–1.4 additions](#pi-11-14-additions).
+(`200387122ca450d6387f033949423114a270b96c`); later releases added only
+the members listed in [Pi 1.1–1.4](#pi-11-14-additions) and
+[Pi 1.5–1.12 additions](#pi-15-112-additions).
 Octet replicates that public API under its extension protocol through the
 `octet-pi-compat` Node adapter. This ledger describes public API behavior, not
 blanket acceptance of third-party packages, private Pi modules, the complete
@@ -108,6 +109,33 @@ above are still required.
 | 1.2 | `aliases` on tool namespaces | Accepted (up to 16) and returned by `getAllTools()` and `getNamespace()`. |
 | 1.2 | `before_agent_start` `messageType` | Always `"user"`. **Gap:** runs started by `pi.sendMessage(..., { triggerTurn: true })` don't yet fire a `"custom"` event. |
 | 1.4 | `@earendil-works/pi-ai/models` import | Resolves like the `pi-ai` root, through the same guarded namespace. |
+
+<a id="pi-15-112-additions"></a>
+
+## Pi 1.5–1.12 additions
+
+No release in this range removed a member or an event.
+
+| Pi | Member | octet |
+|----|--------|-------|
+| 1.5.1 | `registerMarkdownTransformer(…, { messageTypes })` | Runs on the Markdown surfaces it names. |
+| 1.5.1 | `blocked` on `ctx.ui.custom()` | Reports octet as blocked on that kind until `done()`. |
+| 1.6.1 | `blockedKind` on `select`, `input` and `confirm` | Reports that kind; by default a question, and a permission for `confirm`. |
+| 1.6.1 | `after_provider_response` for errors and retries | Runs for every response, before octet checks its status. |
+| 1.8 | `pi.appendUsage()` | **Missing:** the member is absent, so extensions that check for it keep working. |
+| 1.8 | `session_before_tree` for a selected message | `entriesToSummarize` includes the selected user or custom message, and `commonAncestorId` is its parent. |
+| 1.9 | `outputSchema` in `getAllTools()` | Returned. |
+| 1.9 | `label` and `rank` on provider models | Accepted; octet's model list doesn't use them. |
+| 1.9 | `samplingParamsByThinkingLevel` on provider models | **Missing:** refused by name, like `samplingParams`. |
+| 1.10 | `pi.registerPendingNamespace()`, `pi.getPendingNamespaces()` | Recorded and returned. octet's code mode doesn't wait for such tools; they work once registered. |
+| 1.10 | `model` in `systemPromptOptions` | The model of the request, also after a switch. |
+| 1.11 | `directCallError` on tool definitions | Accepted; octet doesn't call it. |
+| 1.11 | `getDefaultModelId` on providers | Accepted; octet doesn't call it. |
+
+Of the exports added since 1.6, `decodePrintableKey`, `mergeHeaders` and
+`SHELL_COMMAND_ENV_VAR` work. The terminal resume helpers, the classifier
+registry, `googleInteractionsApi` and `generateChatImagesOpenRouter` fail by name,
+because octet owns the terminal and model calls.
 
 The installed-Pi fallback accepts managed Pi 1.0.2 through 1.x. Exports that
 first appear after 1.0.2 are refused unless classified; the pure helpers

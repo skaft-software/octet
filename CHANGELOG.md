@@ -17,6 +17,7 @@
 
 - Keep extensions working when octet updates: a bundle now runs on a range of versions, for official ones through the next minor series.
 - Update your installed official extensions along with octet when you run `octet update`; `octet extension update --all` does it on its own.
+- Follow Pi 1.12's extension API: every release from Pi 1.6 to 1.12 is reviewed, and its new helpers work or say why they can't.
 - Refresh the bundled model prices, names and capabilities from models.dev, adding Claude Opus 5.6 and Sonnet 5.6 on OpenRouter and OpenCode.
 
 ### Fixed

@@ -115,6 +115,8 @@ export const getLastAssistantUsage = helper('coding-agent', 'getLastAssistantUsa
 export const getLatestCompactionEntry = helper('coding-agent', 'getLatestCompactionEntry');
 export const getPowerShellConfig = refused('pi-coding-agent.getPowerShellConfig');
 export const getShellConfig = refused('pi-coding-agent.getShellConfig');
+// Pi 1.8 dist/utils/shell.js:6.
+export const SHELL_COMMAND_ENV_VAR = 'PI_BASH_COMMAND';
 export const hasTrustRequiringProjectResources = helper('coding-agent', 'hasTrustRequiringProjectResources');
 export const highlightCode = helper('coding-agent', 'highlightCode');
 export const initTheme = refused('pi-coding-agent.initTheme');

@@ -1,6 +1,15 @@
 {
   "schema": 1,
   "pi": "1.6.0",
+  "alsoReviewed": [
+    "1.6.1",
+    "1.7.0",
+    "1.8.0",
+    "1.9.0",
+    "1.9.1",
+    "1.10.0",
+    "1.11.0"
+  ],
   "reference": {
     "repository": "earendil-works/pi",
     "tag": "v1.6.0",
@@ -627,6 +636,31 @@
       "withoutInitialSystemMessage": {
         "surface": "inert",
         "source": "shim"
+      },
+      "mergeHeaders": {
+        "surface": "inert",
+        "source": "shim",
+        "added": "1.11.0"
+      },
+      "generateChatImagesOpenRouter": {
+        "surface": "authority",
+        "added": "1.8.0"
+      },
+      "googleInteractionsApi": {
+        "surface": "authority",
+        "added": "1.9.0"
+      },
+      "registerBuiltInClassifierApiProviders": {
+        "surface": "authority",
+        "added": "1.11.0"
+      },
+      "registerClassifierApiProvider": {
+        "surface": "authority",
+        "added": "1.11.0"
+      },
+      "getClassifierApiProvider": {
+        "surface": "authority",
+        "added": "1.11.0"
       }
     },
     "coding-agent": {
@@ -1249,6 +1283,11 @@
       "writeTool": {
         "surface": "inert",
         "source": "shim"
+      },
+      "SHELL_COMMAND_ENV_VAR": {
+        "surface": "inert",
+        "source": "shim",
+        "added": "1.8.0"
       }
     },
     "tui": {
@@ -1617,6 +1656,23 @@
       "wrapTextWithAnsi": {
         "surface": "inert",
         "source": "shim"
+      },
+      "decodePrintableKey": {
+        "surface": "inert",
+        "source": "shim",
+        "added": "1.8.0"
+      },
+      "formatProgramResume": {
+        "surface": "authority",
+        "added": "1.7.0"
+      },
+      "formatProgramResumeClear": {
+        "surface": "authority",
+        "added": "1.7.0"
+      },
+      "takeProgramResumeToken": {
+        "surface": "authority",
+        "added": "1.7.0"
       }
     },
     "agent-core": {

@@ -6,7 +6,7 @@ behavior may differ for its own users. This register records every such
 deviation, the decision, and its state, so a rewrite difference can never again
 be mistaken for "compatible enough".
 
-Target reference: Pi `1.6.0` (`~/github/earendil-works/pi`). The extension API
+Target reference: Pi `1.12.0` (`~/github/earendil-works/pi`). The extension API
 ledger ([pi-extension-api.md](pi-extension-api.md)) records member-level
 coverage; this file records *behavioral divergence*.
 
@@ -39,6 +39,9 @@ verified), **deliberate** (Octet differs on purpose; documented and diagnosed),
 | `ctx.abort` | Aborts the current run | No root-run abort contract | **in flight** |
 | `provider_stream_event` | Delta observation/transformation | Unsupported | **in flight** |
 | `@gotgenes/pi-permission-system` in `--print` | Tool guard runs; Pi has no per-hook timeout | Handler blocks ~30 s inside its own code (no host call in that window), so the host's 30 s request timeout ends the tool call with `extension request hook/run timed out` | **open — third-party headless path**; see [Known limitation: headless permission hook](#known-limitation-headless-permission-hook) |
+| `pi.appendUsage()` (Pi 1.8) | Adds an extension's own model usage to the session | Absent, so an extension that checks for it keeps working | **open** — octet counts only the model requests it makes itself |
+| `samplingParamsByThinkingLevel` (Pi 1.9) on provider models | Sent with the request | Refused by name, like `samplingParams` | **open** |
+| `pi.registerPendingNamespace()` (Pi 1.10) | Code mode waits for the tools of a declared namespace | Recorded and returned by `getPendingNamespaces()`; code mode doesn't wait, and the tools work once they are registered | **deliberate** |
 | Virtual models | `registerVirtualModel`/`unregisterVirtualModel` | Unsupported | **in flight** |
 | Provider request signing / OAuth | Supported surface | Refused where credential shapes cannot be represented | **open** |
 | Builtin `grep`/`find`/`ls` factories | First-class tools | Wrappers refused; no native equivalents | **in flight** |

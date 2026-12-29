@@ -12,7 +12,7 @@ export { Markdown } from '../node_modules/@earendil-works/pi-tui/dist/components
 export { Loader } from '../node_modules/@earendil-works/pi-tui/dist/components/loader.js';
 export { CancellableLoader } from '../node_modules/@earendil-works/pi-tui/dist/components/cancellable-loader.js';
 export { fuzzyFilter, fuzzyMatch } from '../node_modules/@earendil-works/pi-tui/dist/fuzzy.js';
-export { Key, matchesKey, parseKey, isKeyRelease, isKeyRepeat, decodeKittyPrintable, isKittyProtocolActive, setKittyProtocolActive } from '../node_modules/@earendil-works/pi-tui/dist/keys.js';
+export { Key, matchesKey, parseKey, isKeyRelease, isKeyRepeat, decodeKittyPrintable, decodePrintableKey, isKittyProtocolActive, setKittyProtocolActive } from '../node_modules/@earendil-works/pi-tui/dist/keys.js';
 export { KeybindingsManager, getKeybindings, setKeybindings, TUI_KEYBINDINGS } from '../node_modules/@earendil-works/pi-tui/dist/keybindings.js';
 export { visibleWidth, truncateToWidth, sliceByColumn, stripTerminalSequences, wrapTextWithAnsi } from '../node_modules/@earendil-works/pi-tui/dist/utils.js';
 // These component-only exports do not start or instantiate the Pi terminal.
@@ -41,6 +41,10 @@ export { Marked } from '../node_modules/@earendil-works/pi-tui/dist/index.js';
 import { refused } from './local-pi.mjs';
 export const CombinedAutocompleteProvider = refused('pi-tui.CombinedAutocompleteProvider');
 export const TuiAltScreen = refused('pi-tui.TuiAltScreen');
+// The host reports how to resume a session to the terminal it owns.
+export const formatProgramResume = refused('pi-tui.formatProgramResume');
+export const formatProgramResumeClear = refused('pi-tui.formatProgramResumeClear');
+export const takeProgramResumeToken = refused('pi-tui.takeProgramResumeToken');
 export const TuiMainScreen = refused('pi-tui.TuiMainScreen');
 export const getNativeClipboard = refused('pi-tui.getNativeClipboard');
 export const detectCapabilities = refused('pi-tui.detectCapabilities');

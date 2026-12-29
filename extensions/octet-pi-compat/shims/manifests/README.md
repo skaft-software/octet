@@ -4,7 +4,7 @@ One JSON file per supported Pi release (`<version>.json`). Together they are the
 adapter's only description of a Pi release: `lib/pi-modules.mjs`,
 `lib/pi-manifests.mjs`, `lib/installed-pi.mjs` and `shims/local-pi.mjs` read
 them, and nothing else names a Pi version or a version range. Adding a release
-is adding `<version>.json` (1.5.2 and 1.6.0 were added this way); the supported
+is adding `<version>.json` (1.5.2, 1.6.0 and 1.12.0 were added this way); the supported
 range, the module table, the aliases and the inert-helper routes all follow.
 
 A manifest is deliberately small. It is **not** a copy of Pi's export list.
@@ -21,6 +21,7 @@ A manifest is deliberately small. It is **not** a copy of Pi's export list.
     "commit": "9c9ce8547…",
     "distribution": "reviewed managed Pi npm distribution"
   },
+  "alsoReviewed": ["1.5.1"],         // later releases compared with this one that need no manifest (optional)
   "scopes": ["@earendil-works", "@mariozechner"],   // Pi resolves both
   "typebox": {                       // the adapter's pinned TypeBox
     "package": "typebox",
@@ -70,10 +71,11 @@ Symbol entries:
 
 `lib/pi-manifests.mjs`:
 
-1. an exact manifest for the installed version wins;
+1. an exact manifest for the installed version wins, or the nearest older one if
+   it lists the version in `alsoReviewed`;
 2. any other version reuses the nearest older manifest **within the same
-   major**, and says so once on stderr (`[pi-compat manifest] installed Pi 1.6.1
-   has no manifest; using 1.6.0 routes and classifications unverified`) — an
+   major**, and says so once on stderr (`[pi-compat manifest] installed Pi 1.12.1
+   has no manifest; using 1.12.0 routes and classifications unverified`) — an
    untested release is diagnosed, not refused;
 3. a version below the oldest manifest, in another major series, or not
    `x.y.z` (no leading zeros) resolves to nothing and is refused with the
@@ -100,6 +102,7 @@ Manifests are reviewed data, not generated build output. To add a release:
 2. copy the previous manifest and set `pi`/`reference`;
 3. re-check every `symbols.*.*.route` against `<release>/node_modules/@earendil-works/<pkg>/dist/`
    — a moved helper is one route edit; a removed one becomes `route: null`;
-4. record what moved in `delta`;
+4. record what moved in `delta`; if a release in between changed nothing here,
+   list it in the older manifest's `alsoReviewed` instead of adding a file;
 5. add the release's `shims/pi-<version>/UPSTREAM.json` hashes;
 6. run `node --test test/pi-manifests.test.mjs`.

@@ -106,6 +106,9 @@ export const getApiProvider = refused('pi-ai.getApiProvider');
 export const getApiProviders = refused('pi-ai.getApiProviders');
 export const getEnvApiKey = helper('ai', 'getEnvApiKey');
 export const getImagesApiProvider = refused('pi-ai.getImagesApiProvider');
+export const getClassifierApiProvider = refused('pi-ai.getClassifierApiProvider');
+export const generateChatImagesOpenRouter = refused('pi-ai.generateChatImagesOpenRouter');
+export const googleInteractionsApi = refused('pi-ai.googleInteractionsApi');
 export const googleGenerativeAIApi = refused('pi-ai.googleGenerativeAIApi');
 export const googleVertexApi = refused('pi-ai.googleVertexApi');
 export const mistralConversationsApi = refused('pi-ai.mistralConversationsApi');
@@ -118,6 +121,18 @@ export const registerBuiltInApiProviders = refused('pi-ai.registerBuiltInApiProv
 export const registerBuiltInImagesApiProviders = refused('pi-ai.registerBuiltInImagesApiProviders');
 export const registerFauxProvider = refused('pi-ai.registerFauxProvider');
 export const registerImagesApiProvider = refused('pi-ai.registerImagesApiProvider');
+export const registerBuiltInClassifierApiProviders = refused('pi-ai.registerBuiltInClassifierApiProviders');
+export const registerClassifierApiProvider = refused('pi-ai.registerClassifierApiProvider');
+// Pi 1.11 dist/models.js mergeHeaders: names match in any case, and the later one wins.
+export function mergeHeaders(base, override) {
+  if (!base && !override) return undefined;
+  const merged = { ...base };
+  for (const [name, value] of Object.entries(override ?? {})) {
+    for (const existing of Object.keys(merged)) if (existing.toLowerCase() === name.toLowerCase()) delete merged[existing];
+    merged[name] = value;
+  }
+  return merged;
+}
 export const resetApiProviders = refused('pi-ai.resetApiProviders');
 export const setBedrockProviderModule = refused('pi-ai.setBedrockProviderModule');
 export const unregisterApiProviders = refused('pi-ai.unregisterApiProviders');
