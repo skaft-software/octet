@@ -1,6 +1,6 @@
 // Pi source (owner reference): packages/coding-agent/src/core/extensions/runner.ts:
-// 1525-1574 input chaining, 1305-1335 context, 1368-1426 payload/header hooks,
-// 1190-1246 tool result chaining. agent-session.ts:3487-3493 appendEntry.
+// 1538-1577 input chaining, 1318-1379 context, 1381-1438 payload/header hooks,
+// 1203-1260 tool result chaining.
 import { appendFileSync } from 'node:fs';
 const trace = value => appendFileSync('conformance-trace.jsonl', JSON.stringify(value) + '\n');
 export default pi => {

@@ -1,10 +1,12 @@
 {
-  "hook-pipeline": {"surfaces": ["input hooks", "context hooks", "provider hooks", "tools"], "pi_source": ["packages/coding-agent/src/core/extensions/runner.ts:1190-1246", "packages/coding-agent/src/core/extensions/runner.ts:1305-1426", "packages/coding-agent/src/core/extensions/runner.ts:1525-1574"]},
-  "input-handled": {"surfaces": ["input hooks"], "pi_source": ["packages/coding-agent/src/core/extensions/runner.ts:1525-1574"]},
-  "model-switch": {"surfaces": ["model switching"], "pi_source": ["packages/coding-agent/src/core/agent-session.ts:2542-2581", "packages/coding-agent/src/core/agent-session.ts:3509-3513"]},
-  "session-operations": {"surfaces": ["session operations"], "pi_source": ["packages/coding-agent/src/core/agent-session-runtime.ts:199-260", "packages/coding-agent/src/core/extensions/runner.ts:1095-1128"]},
-  "compaction": {"surfaces": ["compaction"], "pi_source": ["packages/coding-agent/src/core/agent-session.ts:2849-2961", "packages/coding-agent/src/core/agent-session.ts:3535-3546"]},
-  "hello": {"surfaces": ["tools"], "pi_source": ["packages/coding-agent/examples/extensions/hello.ts:8-30"]},
+  "hook-pipeline": {"surfaces": ["input hooks", "context hooks", "provider hooks", "tools"], "pi_source": ["packages/coding-agent/src/core/extensions/runner.ts:1203-1260", "packages/coding-agent/src/core/extensions/runner.ts:1318-1438", "packages/coding-agent/src/core/extensions/runner.ts:1538-1577"]},
+  "input-handled": {"surfaces": ["input hooks"], "pi_source": ["packages/coding-agent/src/core/extensions/runner.ts:1538-1577"]},
+  "model-switch": {"surfaces": ["model switching"], "pi_source": ["packages/coding-agent/src/core/agent-session.ts:2764-2784", "packages/coding-agent/src/core/agent-session.ts:3708-3712"]},
+  "later-members": {"surfaces": ["UI dialogs", "tools", "model switching", "tool namespaces"], "pi_source": ["packages/coding-agent/src/core/extensions/loader.ts:455-470", "packages/coding-agent/src/core/agent-session.ts:1617-1630", "packages/coding-agent/src/modes/interactive/interactive-mode.ts:3015-3029"]},
+  "tree-summary": {"surfaces": ["session operations", "branch summaries"], "pi_source": ["packages/coding-agent/src/core/agent-session.ts:4248-4430"]},
+  "session-operations": {"surfaces": ["session operations"], "pi_source": ["packages/coding-agent/src/core/agent-session-runtime.ts:157-172", "packages/coding-agent/src/core/agent-session-runtime.ts:227-295"]},
+  "compaction": {"surfaces": ["compaction"], "pi_source": ["packages/coding-agent/src/core/agent-session.ts:3043-3188", "packages/coding-agent/src/core/agent-session.ts:3734-3744"]},
+  "hello": {"surfaces": ["tools"], "pi_source": ["packages/coding-agent/examples/extensions/hello.ts:8-26"]},
   "with-deps": {"surfaces": ["dependency-bearing installs", "tools"], "pi_source": ["packages/coding-agent/examples/extensions/with-deps/index.ts:8-32"]},
   "commands": {"surfaces": ["commands", "UI dialogs"], "pi_source": ["packages/coding-agent/examples/extensions/commands.ts:15-71"]},
   "rpc-demo": {"surfaces": ["UI dialogs", "editor prefill"], "pi_source": ["packages/coding-agent/examples/extensions/rpc-demo.ts:27-115"]},
@@ -12,5 +14,5 @@
   "widget-placement": {"surfaces": ["UI panels"], "pi_source": ["packages/coding-agent/examples/extensions/widget-placement.ts:4-8"]},
   "status-line": {"surfaces": ["UI components", "lifecycle hooks"], "pi_source": ["packages/coding-agent/examples/extensions/status-line.ts:13-31"]},
   "rainbow-editor": {"surfaces": ["custom editors"], "pi_source": ["packages/coding-agent/examples/extensions/rainbow-editor.ts:32-88"]},
-  "overlay-test": {"surfaces": ["UI components", "UI panels"], "pi_source": ["packages/coding-agent/examples/extensions/overlay-test.ts:15-25"]}
+  "overlay-test": {"surfaces": ["UI components", "UI panels"], "pi_source": ["packages/coding-agent/examples/extensions/overlay-test.ts:21-165"]}
 }

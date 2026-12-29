@@ -21,15 +21,16 @@ HOME=$(mktemp -d) TMPDIR=$(mktemp -d) E2E_OCTET="$target/ci-test/octet" \
 python3 -B scripts/pi-conformance/selftest.py
 ```
 
-The 14 representative journeys have explicit success assertions, not just equality.
-They cover nine unchanged Pi examples and five small callback fixtures: commands,
+The 16 representative journeys have explicit success assertions, not just equality.
+They cover nine unchanged Pi examples and seven small callback fixtures: commands,
 tools, dependency resolution, input transformation/handling, context, all three HTTP
 provider hooks, dialogs, footer/status/widgets/overlay, a custom editor, session
 append/name/cancellation/new/setup/switch-back, actual compaction with callbacks and
-a later turn, and model switching with a later request. `journeys.json` maps each
+a later turn, model switching with a later request, the summary of a branch left
+through `/tree`, and members Pi added after 1.6. `journeys.json` maps each
 journey to surfaces and **Pi source file:line** at the reviewed reference. Optional
 `--pi-source /reviewed/source-snapshot` records its `REVISION` file without executing
-source. The published npm Pi 1.5.0 CLI is the executable oracle.
+source. The published npm Pi 1.12.0 CLI is the executable oracle.
 
 For a narrow retry use `--only hook-pipeline,model-switch`. Use a fresh `--out` each
 run. `--all-examples` retains #720's generic load/startup/tool-catalog corpus; it does
@@ -54,7 +55,7 @@ or the user's whole setup. Each leg gets its own HOME, TMPDIR, workspace and age
 directory. Existing Pi settings, auth and sessions are never imported.
 
 Environment: `E2E_OCTET` (default `target/release/octet`), `E2E_NODE_BIN`,
-`E2E_PI_ROOT` (directory containing Pi 1.5.0 and `@xterm/headless` in `node_modules`),
+`E2E_PI_ROOT` (directory containing Pi 1.12.0 and `@xterm/headless` in `node_modules`),
 `E2E_TMP`, `E2E_WIRE=<prefix>` (fixture wire trace), `E2E_CPUS` (optional Linux CPU
 set, applied to the correct executable on both hosts).
 

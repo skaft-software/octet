@@ -8,7 +8,7 @@ Not a test module; see README.md.
 import fcntl, http.server, json, os, pty, select, shutil, signal, struct, subprocess, sys, tempfile, termios, threading, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-# PI_ROOT: a directory whose node_modules holds @earendil-works/pi-coding-agent (Pi 1.5.0) and @xterm/headless;
+# PI_ROOT: a directory whose node_modules holds @earendil-works/pi-coding-agent (Pi 1.12.0) and @xterm/headless;
 # by default this directory (`npm install --prefix scripts/pi-conformance`).
 PI_ROOT = os.environ.get('E2E_PI_ROOT') or HERE
 THIN = PI_ROOT

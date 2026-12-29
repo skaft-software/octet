@@ -1,6 +1,6 @@
-// Pi packages/coding-agent/src/core/agent-session.ts:2849-2961:
+// Pi packages/coding-agent/src/core/agent-session.ts:3043-3188:
 // awaited before hook precedes summary generation; compact event follows durable append.
-// :3535-3546 ctx.compact is void and delivers completion asynchronously.
+// :3734-3744 ctx.compact is void and delivers completion asynchronously.
 import { appendFileSync } from 'node:fs';
 const trace = value => appendFileSync('conformance-trace.jsonl', JSON.stringify(value) + '\n');
 export default pi => {

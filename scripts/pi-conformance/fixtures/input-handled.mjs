@@ -1,4 +1,4 @@
-// Pi packages/coding-agent/src/core/extensions/runner.ts:1525-1574:
+// Pi packages/coding-agent/src/core/extensions/runner.ts:1538-1577:
 // handled stops the chain before persistence or provider invocation.
 export default pi => {
   pi.on('input', (e, ctx) => {

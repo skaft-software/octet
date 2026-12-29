@@ -1,4 +1,4 @@
-// Pi packages/coding-agent/src/core/agent-session.ts:2542-2581 and :3509-3513:
+// Pi packages/coding-agent/src/core/agent-session.ts:2764-2784 and :3708-3712:
 // setModel returns true after selection and emits model_select with previous model.
 import { appendFileSync } from 'node:fs';
 const trace = value => appendFileSync('conformance-trace.jsonl', JSON.stringify(value) + '\n');

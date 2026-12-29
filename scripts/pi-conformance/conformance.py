@@ -427,6 +427,38 @@ def s_model_switch(term, mock):
     return obs, []
 
 
+def s_later_members(term, mock):
+    obs = {'pending_notice': command(term, '/conform-pending', 'CONFORMANCE_PENDING')}
+    obs['dialog_opened'] = command(term, '/conform-ask', 'CONFORMANCE_CONFIRM', 10)
+    settle(term, 0.5); term.send('\r')
+    obs['dialog_answered'] = term.wait_for('CONFORMANCE_ANSWERED', 10)
+    obs['tool_turn'] = ask(term, 'use the later tool', 'all done')
+    obs['tool_executed'] = len(mock.requests) == 2 and any(m.get('role') == 'tool' and message_text(m) == 'LATER:member' for m in mock.requests[-1].get('messages', []))
+    obs['next_notice'] = command(term, '/conform-next', 'CONFORMANCE_NEXT')
+    command(term, 'after the switch'); settle(term, 2)
+    trace = trace_rows(term)
+    obs['pending_receipt'] = {'stage': 'pending', 'during': ['conformance'], 'after': []} in trace
+    obs['confirm_receipt'] = {'stage': 'confirm', 'yes': True} in trace
+    obs['prompt_models'] = [row for row in trace if row['stage'] == 'prompt'] == [
+        {'stage': 'prompt', 'id': id, 'named': True, 'provider': 'string'} for id in ('probe', 'probe-next')]
+    return obs, ['conformance_later']
+
+
+def s_tree(term, mock):
+    obs = {'first_turn': ask(term, 'first tree prompt', 'all done')}
+    command(term, 'second tree prompt'); settle(term, 2)
+    obs['two_turns'] = len(mock.requests) == 2
+    command(term, '/tree'); settle(term, 1)
+    term.send('\x1b[A'); term.pump(0.5); term.send('\r'); settle(term, 1)  # from the newest answer to its prompt
+    obs['summary_offered'] = has(term.screen(), 'No summary')
+    term.send('\x1b[B'); term.pump(0.5); term.send('\r'); settle(term, 3)  # "Summarize"
+    trace = trace_rows(term)
+    obs['selected_message_summarized'] = {'stage': 'before', 'target': 'second tree prompt', 'ancestorIsParent': True, 'users': ['second tree prompt']} in trace
+    obs['summary_requested'] = len(mock.requests) == 3 and 'second tree prompt' in json.dumps(mock.requests[-1])
+    obs['prompt_restored'] = has(term.screen(), 'second tree prompt', 'editor')
+    return obs, []
+
+
 def s_sessions(term, mock):
     obs = {'first_turn': ask(term, 'original session', 'all done')}
     for name, marker in [('state', 'STATE'), ('cancel', 'CANCELLED'), ('new', 'NEW')]:
@@ -483,6 +515,8 @@ SCENARIOS = {
     'hook-pipeline': ([HERE + '/fixtures/pipeline.mjs'], mock_tool('conformance_echo', {'value': 'payload'}), s_pipeline),
     'input-handled': ([HERE + '/fixtures/input-handled.mjs'], None, s_input_handled),
     'model-switch': ([HERE + '/fixtures/model-switch.mjs'], None, s_model_switch),
+    'later-members': ([HERE + '/fixtures/later-members.mjs'], mock_tool('conformance_later', {'value': 'member'}), s_later_members),
+    'tree-summary': ([HERE + '/fixtures/tree.mjs'], None, s_tree),
     'session-operations': ([HERE + '/fixtures/sessions.mjs'], None, s_sessions),
     'compaction': ([HERE + '/fixtures/compaction.mjs'], None, s_compaction),
     'project-trust': (['project-trust.ts'], drive.MockProvider, s_project_trust),

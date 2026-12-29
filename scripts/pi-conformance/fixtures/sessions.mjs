@@ -1,5 +1,5 @@
-// Pi packages/coding-agent/src/core/extensions/runner.ts:1095-1128 (veto),
-// :730-750 (stale contexts), types.ts:429-450 (new/setup/withSession/switch/fork).
+// Pi packages/coding-agent/src/core/agent-session-runtime.ts:157-172 (veto),
+// :227-295 (switch, new, setup and withSession).
 // SessionManager is canonical; observations below test IDs/ancestry without comparing generated IDs.
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 const trace = value => appendFileSync('conformance-trace.jsonl', JSON.stringify(value) + '\n');
