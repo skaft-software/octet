@@ -684,9 +684,15 @@ impl ExtensionProcess {
                 let _ = self.inner.events.send(ExtensionEvent::Diagnostic {
                     message: format!("warning: extension {:?} stage before_tool_call interrupted; skipped without replay", self.inner.descriptor.manifest.name),
                 });
+                self.notify_skipped_tool_hook("before_tool_call", context);
                 return Ok(None);
             }
-            Err(error) => return Err(ToolError::new(error.to_string())),
+            Err(error) => {
+                return Err(ToolError::new(format!(
+                    "extension {:?} before_tool_call hook failed, so the tool did not run: {error}",
+                    self.inner.descriptor.manifest.name
+                )))
+            }
         };
         self.publish_hook_output(&output);
         if let ExtensionHookDisposition::Deny { reason } = output.disposition {
@@ -701,6 +707,24 @@ impl ExtensionProcess {
             });
         }
         Ok(output.arguments)
+    }
+
+    /// Tell the user that a tool ran without this extension's hook. The cause is
+    /// in the diagnostics, and frontends show a repeated notice only once.
+    fn notify_skipped_tool_hook(&self, stage: &str, context: &ToolContext<'_>) {
+        if context.cancellation.is_cancelled() || tools::supervisor_is_stopping(&self.inner) {
+            return;
+        }
+        let _ = self.inner.events.send(ExtensionEvent::Notification {
+            notification: ExtensionNotification {
+                level: ExtensionNotificationLevel::Warning,
+                title: None,
+                message: format!(
+                    "{stage} hook failed and was skipped. Update or disable the extension if this keeps happening."
+                ),
+                source: None,
+            },
+        });
     }
 
     fn has_hook(&self, hook: ExtensionHook) -> bool {
@@ -792,6 +816,7 @@ impl ExtensionProcess {
                 let _ = self.inner.events.send(ExtensionEvent::Diagnostic {
                     message: format!("after_tool_call hook failed: {error}"),
                 });
+                self.notify_skipped_tool_hook("after_tool_call", context);
                 None
             }
         }

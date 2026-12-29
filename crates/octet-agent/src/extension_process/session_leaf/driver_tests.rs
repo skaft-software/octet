@@ -348,8 +348,65 @@ async fn turn_calling(
 async fn a_dead_hook_extension_never_refuses_another_tool() {
     let temp = tempfile::tempdir().unwrap();
     let process = process(&temp).await;
+    let mut events = process.subscribe();
     let persisted = turn_calling(&temp, &process, Tiny, true).await;
     assert!(persisted.contains("tiny success"), "{persisted}");
+    // A guard that did not run is worth telling the user about.
+    let mut warnings = Vec::new();
+    while let Ok(event) = events.try_recv() {
+        if let ExtensionEvent::Notification { notification } = event {
+            assert_eq!(notification.level, ExtensionNotificationLevel::Warning);
+            warnings.push(notification.message);
+        }
+    }
+    for stage in ["before_tool_call", "after_tool_call"] {
+        assert!(
+            warnings
+                .iter()
+                .any(|message| message.contains(stage) && message.contains("skipped")),
+            "{stage}: {warnings:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_guard_that_answers_with_an_error_is_named_in_the_refusal() {
+    let temp = tempfile::tempdir().unwrap();
+    write_executable_script(
+        &temp.path().join("extension.py"),
+        r#"#!/usr/bin/env python3
+import json, sys
+for line in sys.stdin:
+    m = json.loads(line)
+    if m.get('method') == 'initialize': r = {'result': {'api_version': '0.1', 'tools': [], 'commands': []}}
+    elif m.get('method') == 'hook/run': r = {'error': {'code': -32603, 'message': 'internal error'}}
+    else: r = {'result': {}}
+    if 'id' in m: print(json.dumps({'jsonrpc': '2.0', 'id': m['id'], **r}), flush=True)
+    if m.get('method') == 'shutdown': break
+"#,
+    );
+    let manifest = ExtensionManifest::parse(
+        r#"name = "broken-guard"
+version = "0.1.0"
+api_version = "0.1"
+[entrypoint]
+command = "extension.py"
+[contributes]
+hooks = ["before_tool_call"]
+"#,
+    )
+    .unwrap();
+    let mut config = ExtensionRuntimeConfig::new(temp.path());
+    config.supervise = false;
+    let process = ExtensionProcess::start(trusted_descriptor(temp.path(), manifest), config)
+        .await
+        .unwrap();
+    let persisted = turn_calling(&temp, &process, Tiny, false).await;
+    assert!(!persisted.contains("tiny success"), "{persisted}");
+    for part in ["broken-guard", "before_tool_call", "internal error"] {
+        assert!(persisted.contains(part), "{part}: {persisted}");
+    }
+    assert!(process.shutdown().await);
 }
 
 #[tokio::test]
