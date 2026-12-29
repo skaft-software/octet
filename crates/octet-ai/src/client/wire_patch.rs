@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 pub(super) fn encode(original: &[u8], replacement: &Value) -> Result<Vec<u8>, serde_json::Error> {
     let before: Value = serde_json::from_slice(original)?;
     let raw = std::str::from_utf8(original).expect("decoded JSON is UTF-8");
-    let mut output = Vec::with_capacity(original.len());
+    let mut output = crate::recorded_audio::body_buffer(original.len());
     patch(raw, &before, replacement, &mut output)?;
     Ok(output)
 }

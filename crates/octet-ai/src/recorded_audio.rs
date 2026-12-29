@@ -163,6 +163,20 @@ pub(crate) fn check_projected_media_budget(
     }
 }
 
+/// Large request buffers come in multiples of this, so that the slightly larger
+/// body of the next request fits the buffer this one frees. macOS keeps freed
+/// buffers of other sizes, up to several hundred megabytes in a long session.
+const BODY_BLOCK: usize = 1 << 20;
+
+/// An empty buffer for a request body of about `len` bytes.
+pub(crate) fn body_buffer(len: usize) -> Vec<u8> {
+    Vec::with_capacity(if len > BODY_BLOCK {
+        len.next_multiple_of(BODY_BLOCK)
+    } else {
+        len
+    })
+}
+
 /// A writer ceiling bounds escaped text, schemas and encoded media together.
 pub(crate) fn encode<T: serde::Serialize>(model: &Model, value: &T) -> Result<Vec<u8>, AiError> {
     encode_with_limit(
@@ -181,16 +195,29 @@ fn encode_with_limit<T: serde::Serialize>(
     value: &T,
     limit: usize,
 ) -> Result<Vec<u8>, AiError> {
+    /// Collects the body in blocks: its length is only known at the end.
+    #[derive(Default)]
     struct Bounded {
-        bytes: Vec<u8>,
+        full: Vec<Vec<u8>>,
+        last: Vec<u8>,
+        len: usize,
         limit: usize,
     }
     impl std::io::Write for Bounded {
         fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-            if bytes.len() > self.limit.saturating_sub(self.bytes.len()) {
+            if bytes.len() > self.limit.saturating_sub(self.len) {
                 return Err(std::io::Error::other("request byte limit"));
             }
-            self.bytes.extend_from_slice(bytes);
+            self.len += bytes.len();
+            let mut rest = bytes;
+            while rest.len() > BODY_BLOCK - self.last.len() {
+                let (fits, more) = rest.split_at(BODY_BLOCK - self.last.len());
+                self.last.extend_from_slice(fits);
+                let next = Vec::with_capacity(BODY_BLOCK);
+                self.full.push(std::mem::replace(&mut self.last, next));
+                rest = more;
+            }
+            self.last.extend_from_slice(rest);
             Ok(bytes.len())
         }
         fn flush(&mut self) -> std::io::Result<()> {
@@ -198,8 +225,8 @@ fn encode_with_limit<T: serde::Serialize>(
         }
     }
     let mut writer = Bounded {
-        bytes: Vec::new(),
         limit,
+        ..Bounded::default()
     };
     serde_json::to_writer(&mut writer, value).map_err(|error| {
         if error.is_io() {
@@ -208,7 +235,15 @@ fn encode_with_limit<T: serde::Serialize>(
             crate::DecodeError::Json("request serialization failed".into()).into()
         }
     })?;
-    Ok(writer.bytes)
+    if writer.full.is_empty() {
+        return Ok(writer.last);
+    }
+    let mut body = body_buffer(writer.len);
+    for block in &writer.full {
+        body.extend_from_slice(block);
+    }
+    body.extend_from_slice(&writer.last);
+    Ok(body)
 }
 
 #[cfg(test)]
@@ -252,6 +287,26 @@ mod tests {
         );
         assert!(error.contains("fewer or smaller"), "{error}");
         assert_eq!(encode_with_limit(&model, &"123", 5).unwrap(), b"\"123\"");
+    }
+    /// A long session sends a slightly larger body on every request. A buffer
+    /// that doubles its way up can't reuse the last one, and macOS keeps those.
+    #[test]
+    fn long_bodies_use_buffers_the_next_request_can_reuse() {
+        let model = crate::ModelCatalog::builtin()
+            .unwrap()
+            .resolve(&crate::ModelId("gpt-4o-mini".into()))
+            .unwrap();
+        for turns in [2, 1_400, 7_000, 7_001, 7_040] {
+            let value = vec!["a \"quoted\" line\n".repeat(40); turns];
+            let encoded = encode(&model, &value).unwrap();
+            assert_eq!(encoded, serde_json::to_vec(&value).unwrap());
+            if encoded.len() > BODY_BLOCK {
+                let blocks = encoded.len().next_multiple_of(BODY_BLOCK);
+                assert_eq!(encoded.capacity(), blocks, "{turns} turns");
+            } else {
+                assert!(encoded.capacity() <= encoded.len() * 2);
+            }
+        }
     }
     #[test]
     fn aggregate_media_budget_rejects_before_any_audio_encoding() {

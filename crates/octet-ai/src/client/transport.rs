@@ -162,6 +162,14 @@ pub(super) fn request_open_transport_error(error: reqwest::Error, operation: &st
     };
     reqwest_transport_error(error, phase, operation)
 }
+pub(super) fn compress(body: &[u8]) -> std::io::Result<Vec<u8>> {
+    let bound = zstd::zstd_safe::compress_bound(body.len());
+    let mut compressed = crate::recorded_audio::body_buffer(bound);
+    zstd::bulk::Compressor::new(CODEX_REQUEST_ZSTD_LEVEL)?
+        .compress_to_buffer(body, &mut compressed)?;
+    Ok(compressed)
+}
+
 /// Apply the request runtime selected by the endpoint declaration.
 ///
 /// Codecs produce canonical bodies. Endpoint declarations independently opt
@@ -180,11 +188,7 @@ pub(super) async fn prepare_request_body(
     }
 
     let owned = body.clone();
-    match tokio::task::spawn_blocking(move || {
-        zstd::bulk::compress(owned.as_ref(), CODEX_REQUEST_ZSTD_LEVEL)
-    })
-    .await
-    {
+    match tokio::task::spawn_blocking(move || compress(owned.as_ref())).await {
         Ok(Ok(compressed)) => {
             headers.insert(
                 http::header::CONTENT_ENCODING,

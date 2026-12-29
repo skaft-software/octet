@@ -112,6 +112,17 @@ async fn client_generated_websocket_errors_fence_pool_before_publication() {
     }
 }
 
+#[test]
+fn compressed_bodies_of_nearby_sizes_use_buffers_of_one_size() {
+    let compressed = |len: usize| {
+        let body = vec![b'a'; len];
+        let compressed = super::transport::compress(&body).unwrap();
+        assert_eq!(zstd::stream::decode_all(&compressed[..]).unwrap(), body);
+        compressed.capacity()
+    };
+    assert_eq!(compressed(5_500_000), compressed(5_502_000));
+}
+
 #[tokio::test]
 async fn declared_request_runtime_compresses_without_provider_identity() {
     let original = bytes::Bytes::from(vec![b'a'; 128 * 1024]);
