@@ -164,6 +164,30 @@ impl UnifiedDiffWriter {
         !self.truncated
     }
 
+    /// The lines of the text these parts make together, each after `prefix`.
+    fn push_parts(&mut self, prefix: &str, parts: &[&str]) -> bool {
+        let mut line_open = false;
+        for piece in parts.iter().flat_map(|part| part.split_inclusive('\n')) {
+            if !line_open {
+                self.push_bounded(prefix);
+            }
+            line_open = !piece.ends_with('\n');
+            if line_open {
+                self.push_bounded(piece);
+            } else {
+                self.push_bounded(piece.lines().next().unwrap_or_default());
+                self.push_bounded("\n");
+            }
+            if self.truncated {
+                return false;
+            }
+        }
+        if line_open {
+            self.push_bounded("\n");
+        }
+        !self.truncated
+    }
+
     fn finish(self) -> String {
         self.output
     }
@@ -214,6 +238,13 @@ pub(crate) fn bounded_diff_metadata(mut diff: String) -> serde_json::Value {
     serde_json::json!({ "diff": diff })
 }
 
+/// Lines in the text these parts make together.
+fn count_lines(parts: &[&str]) -> usize {
+    let breaks: usize = parts.iter().map(|part| part.matches('\n').count()).sum();
+    let last = parts.iter().rev().find(|part| !part.is_empty());
+    breaks + usize::from(last.is_some_and(|part| !part.ends_with('\n')))
+}
+
 /// Build a minimal, bounded unified diff showing the replacement with
 /// surrounding context lines so the rendered output is scannable at a glance.
 /// Hunk counts always describe the complete replacement, even when the body is
@@ -230,8 +261,26 @@ pub(crate) fn format_unified_diff(path: &str, old: &str, new: &str, full_text: &
     // newlines would otherwise allocate hundreds of MiB just to retain
     // borrowed line slices while constructing a three-line context window.
     let full_line_count = full_text.lines().count();
-    let old_count = old.lines().count();
-    let new_count = new.lines().count();
+    // The replaced text may start and end anywhere. Show the lines it is part
+    // of, borrowed from the file rather than copied: a line can be megabytes.
+    let match_end = if full_text[match_offset..].starts_with(old) {
+        match_offset + old.len()
+    } else {
+        full_text.len()
+    };
+    let line_start = full_text[..match_offset].rfind('\n').map_or(0, |at| at + 1);
+    let before = &full_text[line_start..match_offset];
+    let break_kept = new.ends_with('\n') || (new.is_empty() && before.is_empty());
+    let after = if old.ends_with('\n') && break_kept {
+        ""
+    } else {
+        let rest = &full_text[match_end..];
+        &rest[..rest.find('\n').map_or(rest.len(), |at| at + 1)]
+    };
+    let old_parts = [before, old, after];
+    let new_parts = [before, new, after];
+    let old_count = count_lines(&old_parts);
+    let new_count = count_lines(&new_parts);
     let context_start = change_line.saturating_sub(3);
     let context_before_count = change_line
         .min(full_line_count)
@@ -262,15 +311,8 @@ pub(crate) fn format_unified_diff(path: &str, old: &str, new: &str, full_text: &
             return diff.finish();
         }
     }
-    for line in old.lines() {
-        if !diff.push_line("-", line) {
-            return diff.finish();
-        }
-    }
-    for line in new.lines() {
-        if !diff.push_line("+", line) {
-            return diff.finish();
-        }
+    if !diff.push_parts("-", &old_parts) || !diff.push_parts("+", &new_parts) {
+        return diff.finish();
     }
     for line in full_text
         .lines()
