@@ -54,13 +54,16 @@ pub enum ExtensionCommand {
         /// Official extension bundle name.
         #[arg(
             value_name = "NAME",
-            required_unless_present = "path",
-            conflicts_with = "path"
+            required_unless_present_any = ["path", "all"],
+            conflicts_with_all = ["path", "all"]
         )]
         name: Option<String>,
         /// Update from a local release archive instead of downloading one.
-        #[arg(long, value_name = "ARCHIVE")]
+        #[arg(long, value_name = "ARCHIVE", conflicts_with = "all")]
         path: Option<PathBuf>,
+        /// Update every installed official bundle to match this octet.
+        #[arg(long)]
+        all: bool,
     },
     /// Remove an installed bundle without deleting external data.
     Remove { name: String },
@@ -95,8 +98,11 @@ pub async fn run(command: ExtensionCommand) -> anyhow::Result<()> {
             Ok(())
         }
         ExtensionCommand::List => list_installed_bundles(&extensions_root()?),
-        ExtensionCommand::Update { name, path } => {
+        ExtensionCommand::Update { name, path, all } => {
             let root = extensions_root()?;
+            if all {
+                return update_all_official(&root).await;
+            }
             if let Some(path) = path {
                 let path = resolve_local_archive_path(&path)?;
                 let manifest = crate::extension_bundle::install_local(&root, &path, true)?;
@@ -155,6 +161,64 @@ async fn install_all_official(root: &Path) -> anyhow::Result<()> {
         );
     }
     Ok(())
+}
+
+async fn update_all_official(root: &Path) -> anyhow::Result<()> {
+    let current = format!("={}", env!("CARGO_PKG_VERSION"));
+    let bundles = crate::extension_bundle::list_installed(root)?
+        .into_iter()
+        .filter(|bundle| crate::extension_bundle::is_official_bundle(&bundle.id))
+        .collect::<Vec<_>>();
+    if bundles.is_empty() {
+        crate::output::stdout_line("No official extensions are installed.");
+        return Ok(());
+    }
+    let updates = bundles.iter().map(|bundle| async {
+        if bundle.requires_octet == current {
+            crate::output::stdout_line(format!("{} is up to date.", bundle.id));
+            return true;
+        }
+        match crate::extension_bundle::install_official(root, &bundle.id, true, &|_, _| {}).await {
+            Ok(manifest) => {
+                crate::output::stdout_line(format!(
+                    "Updated {} {}.",
+                    manifest.id, manifest.version
+                ));
+                true
+            }
+            Err(error) => {
+                crate::output::stderr_line(format!("Could not update {}: {error:#}", bundle.id));
+                false
+            }
+        }
+    });
+    let results = futures_util::future::join_all(updates).await;
+    let failed = results.iter().filter(|updated| !**updated).count();
+    if failed > 0 {
+        anyhow::bail!(
+            "{failed} of {} extensions could not be updated; the installed ones were kept",
+            results.len()
+        );
+    }
+    Ok(())
+}
+
+/// Whether `octet extension update` can replace the bundle with this manifest.
+pub(crate) fn can_update(manifest: &Path) -> bool {
+    let Some(bundle) = manifest.parent() else {
+        return false;
+    };
+    let official = bundle
+        .file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(crate::extension_bundle::is_official_bundle);
+    official
+        && extensions_root().is_ok_and(|root| {
+            bundle
+                .parent()
+                .and_then(|parent| parent.canonicalize().ok())
+                .is_some_and(|parent| parent == root)
+        })
 }
 
 fn print_bundle_installed(

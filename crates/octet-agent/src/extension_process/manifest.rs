@@ -213,9 +213,10 @@ impl ExtensionManifest {
                 ))
             })?;
             if !requirement.matches(&host) {
-                return Err(ExtensionRuntimeError::InvalidManifest(format!(
-                    "extension requires octet `{requires_octet}`, but this binary is {host}"
-                )));
+                return Err(ExtensionRuntimeError::IncompatibleOctet {
+                    requires: requires_octet.clone(),
+                    host: host.to_string(),
+                });
             }
         }
         if self.api_version == EXTENSION_API_VERSION_0_1 && self.contributes.presentation {

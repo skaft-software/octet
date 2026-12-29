@@ -3470,6 +3470,7 @@ fn extension_package_commands_parse_without_a_prompt() {
             command: ExtensionCommand::Update {
                 name: Some(ref name),
                 path: None,
+                all: false,
             }
         }) if name == "octet-web-search"
     ));
@@ -3481,6 +3482,7 @@ fn extension_package_commands_parse_without_a_prompt() {
             command: ExtensionCommand::Update {
                 name: None,
                 path: Some(_),
+                all: false,
             }
         })
     ));

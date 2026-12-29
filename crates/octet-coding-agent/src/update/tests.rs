@@ -111,6 +111,20 @@ async fn installed_version_probe_requires_success_and_exact_target_without_expos
 
 #[cfg(unix)]
 #[tokio::test]
+async fn the_new_octet_updates_the_installed_extensions() {
+    let directory = tempfile::tempdir().unwrap();
+    let executable = directory.path().join("octet");
+    for (script, updated) in [
+        ("[ \"$*\" = \"extension update --all\" ]", true),
+        ("exit 1", false),
+    ] {
+        write_probe_script(&executable, script);
+        assert_eq!(update_installed_extensions(&executable).await, updated);
+    }
+}
+
+#[cfg(unix)]
+#[tokio::test]
 async fn installed_version_probe_has_a_bounded_deadline() {
     let directory = tempfile::tempdir().unwrap();
     let executable = directory.path().join("octet");

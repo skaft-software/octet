@@ -258,6 +258,28 @@ pub(crate) fn selected_extension_flag_declarations_with_resolver(
         .collect()
 }
 
+const OUTDATED: &str = "warning: extensions installed for another octet version can't start: ";
+const UPDATE_OUTDATED: &str = ". Run `octet extension update --all`, then restart octet.";
+
+/// After an octet update every official bundle is out of date at once, so they
+/// share one message with the one command that fixes them.
+fn report_outdated(name: &str, diagnostics: &mut Vec<String>) {
+    let shared = diagnostics
+        .iter_mut()
+        .find(|line| line.starts_with(OUTDATED) && line.ends_with(UPDATE_OUTDATED));
+    match shared {
+        Some(line) => line.insert_str(line.len() - UPDATE_OUTDATED.len(), &format!(", {name}")),
+        None => diagnostics.push(format!("{OUTDATED}{name}{UPDATE_OUTDATED}")),
+    }
+}
+
+fn is_outdated_bundle(resource: &ResolvedResource, error: &anyhow::Error) -> bool {
+    matches!(
+        error.downcast_ref(),
+        Some(octet_agent::extension_process::ExtensionRuntimeError::IncompatibleOctet { .. })
+    ) && crate::extension_package::can_update(&resource.path)
+}
+
 pub(super) fn load_extension_descriptor(
     resolver: &ResourceResolver,
     resource: &ResolvedResource,
@@ -270,7 +292,11 @@ pub(super) fn load_extension_descriptor(
     {
         Ok(manifest) => manifest,
         Err(error) => {
-            diagnostics.push(format!("error: {}: {error}", resource.path.display()));
+            if is_outdated_bundle(resource, &error) {
+                report_outdated(&resource.name, diagnostics);
+            } else {
+                diagnostics.push(format!("error: {}: {error}", resource.path.display()));
+            }
             return None;
         }
     };

@@ -107,7 +107,9 @@ archive, path and trust checks are still required.
 ## Update and release notes
 
 Run `octet update` to update through the channel that installed the binary, then
-restart octet. On Windows, an `install-octet.ps1` installation in its default
+restart octet. Official extensions only run with the octet version they were built
+for, so the update also brings the installed ones up to date. If that part fails,
+the old bundles stay in place and `octet extension update --all` tries again. On Windows, an `install-octet.ps1` installation in its default
 `%LOCALAPPDATA%\Programs\octet\bin` directory is updated by re-running the
 version-pinned PowerShell installer; a release ZIP unpacked into another folder is updated in
 that folder the same way. `octet update --check` checks without installing. Starting an

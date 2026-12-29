@@ -325,6 +325,7 @@ match the running host version:
 octet extension install NAME
 octet extension install --all
 octet extension update NAME
+octet extension update --all
 octet extension remove NAME
 ```
 

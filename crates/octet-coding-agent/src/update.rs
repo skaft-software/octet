@@ -1053,12 +1053,26 @@ async fn run_update(
     crate::output::stdout_line(format!(
         "octet updated to {latest}. Restart octet to use it."
     ));
-    for extension in crate::extension_package::installed_official_bundle_ids() {
-        crate::output::stdout_line(format!(
-            "Run `octet extension update {extension}` to install the bundle matching octet {latest}."
-        ));
+    if !crate::extension_package::installed_official_bundle_ids().is_empty()
+        && !update_installed_extensions(&executable).await
+    {
+        crate::output::stderr_line(
+            "octet is updated, but not all of its extensions are. Run `octet extension update --all` to try again.",
+        );
     }
     Ok(())
+}
+
+/// Bundles only run with the octet they were built for, so the new octet
+/// fetches its own. Returns whether all of them are up to date.
+async fn update_installed_extensions(executable: &Path) -> bool {
+    tokio::process::Command::new(executable)
+        .args(["extension", "update", "--all"])
+        .stdin(std::process::Stdio::null())
+        .kill_on_drop(true)
+        .status()
+        .await
+        .is_ok_and(|status| status.success())
 }
 
 // Fetch completely before executing: `curl | sh` can otherwise report success

@@ -176,6 +176,7 @@ pub(super) fn permanent_supervisor_error(error: &ExtensionRuntimeError) -> bool 
     matches!(
         error,
         ExtensionRuntimeError::InvalidManifest(_)
+            | ExtensionRuntimeError::IncompatibleOctet { .. }
             | ExtensionRuntimeError::UnsupportedApiVersion { .. }
             | ExtensionRuntimeError::ReloadRequiresReregistration { .. }
     )

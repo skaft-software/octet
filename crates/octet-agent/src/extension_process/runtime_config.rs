@@ -238,6 +238,14 @@ pub enum ExtensionRuntimeError {
     /// Parsed manifest failed semantic validation.
     #[error("invalid extension manifest: {0}")]
     InvalidManifest(String),
+    /// The extension was built for another octet version.
+    #[error("extension requires octet `{requires}`, but this is octet {host}")]
+    IncompatibleOctet {
+        /// The manifest's `requires_octet`.
+        requires: String,
+        /// This host's version.
+        host: String,
+    },
     /// The extension asks for an unsupported API version.
     #[error("extension API {extension} is unsupported; host implements {host}")]
     UnsupportedApiVersion {
