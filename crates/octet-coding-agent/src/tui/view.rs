@@ -4864,6 +4864,7 @@ impl InteractiveShell {
         let render_state = self.state.clone();
         let render_size = self.size.clone();
         let application_viewport = self.capture_mouse;
+        let clear_on_start = self.state.clear_on_resume();
         let render_thread = thread::Builder::new()
             .name("octet-tui-render".to_owned())
             .spawn(move || {
@@ -4873,7 +4874,7 @@ impl InteractiveShell {
                     render_size,
                     render_rx,
                     application_viewport,
-                    true,
+                    clear_on_start,
                 )
             })?;
         *self

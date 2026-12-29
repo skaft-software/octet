@@ -241,6 +241,8 @@ enum StartupFixture<'a> {
     ConfiguredGemma {
         reload: bool,
     },
+    /// `octet --tui-mode inline` with no renderer environment override.
+    InlineFlag,
     /// Empty inventory and no appearance preference: both onboarding owners run.
     Setup,
     Changelog {
@@ -456,7 +458,9 @@ impl PtyOctet {
                         .unwrap();
                 }
             }
-            StartupFixture::Model(_) | StartupFixture::DiscoveringModel(_, _) => {}
+            StartupFixture::Model(_)
+            | StartupFixture::DiscoveringModel(_, _)
+            | StartupFixture::InlineFlag => {}
         }
 
         let mut pty = Pty::open(dimensions.0, dimensions.1);
@@ -572,6 +576,10 @@ impl PtyOctet {
                 fs::write(&copier, "#!/bin/sh\ncat > \"$HOME/clipboard-copy\"\n").unwrap();
                 fs::set_permissions(&copier, fs::Permissions::from_mode(0o700)).unwrap();
                 command.env("PATH", format!("{}:/usr/bin:/bin", bin.display()));
+            }
+            StartupFixture::InlineFlag => {
+                command.args(["--model", "custom/probe", "--theme", "dark"]);
+                command.args(["--tui-mode", "inline"]);
             }
             StartupFixture::Changelog { model, initial } => {
                 command.args(["--theme", "dark"]);
@@ -1318,6 +1326,31 @@ fn real_octet_defaults_to_fullscreen_and_restores_the_primary_screen() {
         &capture.output[capture.shutdown_start..],
         b"\x1b[?1049l"
     ));
+}
+
+/// The flag is applied after the default fullscreen renderer is created, so the
+/// inline renderer replaces one that never painted. Nothing of octet's is in
+/// saved lines yet: clearing them would erase the user's own shell history.
+#[test]
+fn real_octet_inline_launch_keeps_the_shell_history() {
+    let _guard = pty_test_lock()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut octet = PtyOctet::spawn_default_fullscreen(
+        Path::new(env!("CARGO_BIN_EXE_octet")),
+        MouseMode::Default,
+        StartupFixture::InlineFlag,
+    );
+    octet.wait_until(STARTUP_TIMEOUT, |bytes| {
+        synchronized_frame_end_containing(bytes, READY_MARKER).is_some()
+    });
+    assert!(!contains_bytes(&octet.pty.output, b"\x1b[?1049h"));
+    assert_eq!(
+        count_bytes(&octet.pty.output, b"\x1b[3J"),
+        0,
+        "launch erased the terminal's saved lines"
+    );
+    assert!(octet.shutdown().status.success());
 }
 
 #[test]

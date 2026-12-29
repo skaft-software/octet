@@ -90,6 +90,9 @@ pub(super) struct SharedState(
     Arc<Mutex<super::program_status::Publisher>>,
     Arc<AtomicU64>,
     Arc<crate::tui::terminal::AutoBackgroundProbe>,
+    /// Whether an inline renderer has written the transcript to the terminal's
+    /// own screen, so its saved lines hold octet rows that a new one replaces.
+    Arc<AtomicBool>,
 );
 
 impl SharedState {
@@ -117,6 +120,7 @@ impl SharedState {
             Arc::new(Mutex::new(super::program_status::Publisher::default())),
             Arc::new(AtomicU64::new(0)),
             probe,
+            Arc::new(AtomicBool::new(false)),
         )
     }
 
@@ -226,6 +230,13 @@ impl SharedState {
 
     fn fullscreen(&self) -> bool {
         self.4.load(Ordering::Acquire)
+    }
+
+    /// A renderer that takes over must clear and replay only when an earlier one
+    /// left something to replace. Before that, saved lines are the user's own
+    /// shell history: `--tui-mode inline` swaps the renderer before any paint.
+    pub(super) fn clear_on_resume(&self) -> bool {
+        self.fullscreen() || self.8.load(Ordering::Acquire)
     }
 
     fn set_fullscreen(&self, enabled: bool) -> bool {
@@ -887,6 +898,9 @@ pub(super) fn render_loop_with_terminal(
         sync_terminal_chrome(tui, &state, &mut last_title);
         tui.start();
     });
+    if !alternate_screen {
+        state.8.store(true, Ordering::Release);
+    }
     if last_title.is_some() {
         crate::app::bootstrap::startup_phase("title.written");
     }

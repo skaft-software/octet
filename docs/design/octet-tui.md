@@ -188,6 +188,10 @@ pending resize epochs. Height-only changes reuse wrapped transcript rows; width
 changes still reflow canonical layout. No total-history-independent CPU or memory bound is
 claimed for width reflow or canonical frame materialization.
 
+Clear-and-replay applies only once an inline renderer has painted the primary
+screen. Before that, including `--tui-mode inline` replacing the default
+fullscreen renderer at launch, saved lines are the user's shell history and stay.
+
 Default terminal-owned resume materializes the complete active branch before it
 is rendered, because terminal scrollback cannot prepend a deferred prefix later.
 Explicit application-owned mode may retain the bounded tail-first hydration
