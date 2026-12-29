@@ -295,6 +295,33 @@ class ExtensionTests(unittest.TestCase):
             runner.join(2)
             self.assertTrue(extension._shutdown_done.wait(1))
 
+    def test_a_stuck_handler_never_outlives_the_host(self):
+        program = """
+import sys, threading
+from octet_extension import Extension
+extension = Extension(shutdown_timeout=0.2, cancellation_grace=0.05)
+@extension.tool(name="stuck", description="Never returns")
+def stuck(_arguments):
+    print("handler started", file=sys.stderr, flush=True)
+    threading.Event().wait()
+extension.run()
+"""
+        child = subprocess.Popen(
+            [sys.executable, "-c", program], cwd=Path(__file__).resolve().parents[1],
+            stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
+        )
+        try:
+            for message in (initialize(tools=["stuck"]), request(2, "tool/call", {"name": "stuck", "arguments": {}})):
+                child.stdin.write(json.dumps(message) + "\n")
+            child.stdin.flush()
+            self.assertTrue(any("handler started" in line for line in iter(child.stderr.readline, "")))
+            child.stdin.close()  # What the extension sees when octet is killed.
+            child.wait(timeout=10)
+        finally:
+            child.kill()
+            child.wait()
+            child.stderr.close()
+
     def test_contribution_defaults_and_handlers(self):
         output = io.StringIO()
         messages = [

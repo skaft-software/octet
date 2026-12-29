@@ -1994,6 +1994,7 @@ class Extension:
             raise RuntimeError("previous extension protocol writer has not stopped")
         reader = stdin if stdin is not None else self.stdin
         writer = stdout if stdout is not None else self.stdout
+        serves_process = reader is None
         if reader is None:
             import sys
 
@@ -2069,6 +2070,22 @@ class Extension:
             # cannot create a second writer concurrently on the same stream.
             if self._writer is not None and not self._writer._thread.is_alive():
                 self._writer = None
+            if serves_process and self._futures:
+                threading.Thread(
+                    target=self._leave_stuck_handlers,
+                    name="octet-extension-exit",
+                    daemon=True,
+                ).start()
+
+    def _leave_stuck_handlers(self) -> None:
+        """End the process when a handler never returns after octet is gone.
+
+        Python joins executor threads before it exits, so one handler that
+        ignores cancellation would otherwise keep the process alive for good.
+        """
+
+        if not self._wait_for_futures(self.shutdown_timeout):
+            os._exit(1)
 
     def handle_message(self, message: Mapping[str, Any]) -> bool:
         """Queueing is required for 0.2; use :meth:`run` for embedded tests."""
