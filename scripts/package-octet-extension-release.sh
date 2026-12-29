@@ -129,10 +129,12 @@ if not isinstance(manifest["version"], str) or re.fullmatch(
     raise SystemExit("extension.toml version is not semantic versioning")
 if manifest["api_version"] not in ("0.2", "0.3", "0.4"):
     raise SystemExit("release bundles must declare api_version = '0.2', '0.3', or '0.4'")
-expected_octet = f"={octet_version}"
-if manifest["requires_octet"] != expected_octet:
+# Through the next minor series, or only this version. See docs/extensions.md.
+major, minor = octet_version.split(".")[:2]
+supported = f">={octet_version}, <{major}.{int(minor) + 2}.0"
+if manifest["requires_octet"] not in (supported, f"={octet_version}"):
     raise SystemExit(
-        f"release bundle must declare requires_octet = {expected_octet!r}"
+        f"release bundle must declare requires_octet = {supported!r}"
     )
 entrypoint = manifest["entrypoint"]
 if not isinstance(entrypoint, dict) or not isinstance(entrypoint.get("command"), str):

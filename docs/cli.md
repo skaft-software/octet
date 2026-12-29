@@ -315,8 +315,8 @@ octet extension update --path ARCHIVE
 octet extension list
 ```
 
-The six executable bundles are pinned exactly to the
-running host: 0.10.10 bundles require `=0.10.10`. See the
+Each bundle names the octet versions it runs on: 0.10.10 bundles require
+`=0.10.10`, and later ones [accept newer releases too](extensions.md#compatibility). See the
 [0.10.10 release notes](releases/v0.10.10.md) and the version-pinned GitHub release
 for published assets. Catalog installs need verified published assets that
 match the running host version:

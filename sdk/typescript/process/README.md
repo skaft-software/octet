@@ -90,7 +90,7 @@ installed Node, SDK CLI and author source. The host may stage/copy the script
 without relocating Node away from installation-relative dynamic libraries.
 Startup does not depend on the host workspace cwd. It is **local packaging**, not a
 portable distributable bundle; it deliberately omits `requires_octet`.
-Distributable bundles additionally need an exact host-version pin and the
+Distributable bundles additionally need a `requires_octet` range and the
 existing bundle validation. The generator executes module registration code;
 review it first. It does not run handlers, discover automatically, install,
 enable, or grant trust.

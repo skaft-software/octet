@@ -230,7 +230,7 @@ examples and shared host operations, not a license to retag their
 implementations.
 
 `requires_octet` is optional for an unpackaged local extension, enforced when
-present, and mandatory (as an exact running version) for an installed bundle.
+present, and mandatory for an installed bundle. See [compatibility](#compatibility).
 Installing never enables, records a trust grant, starts or runs setup code.
 Full-access trust is a runtime policy, not an installer side effect. See [bundle
 validation and
@@ -266,6 +266,56 @@ Each `[contributes].flags` entry needs a globally visible `name`, an exact
 API `0.1` manifests can't declare these flags. Supported later manifests keep
 their selected initialization wires. Declaring a flag doesn't run third-party
 code or imply Pi `registerFlag` compatibility.
+
+## Compatibility
+
+octet reads two declarations before it starts any extension code: the wire an
+extension speaks (`api_version`) and the octet versions it runs on
+(`requires_octet`). A refusal names what the extension asks for and which octet
+this is.
+
+### What stays the same
+
+While an API version is supported, its methods, required fields and feature
+names keep their meaning and don't disappear. Any release may add optional
+features, fields and limits. An extension selects the features it uses, ignores
+whatever else it is offered, and doesn't rely on the wording of errors, on
+timing or on undocumented behavior.
+
+### Which octet runs which extension
+
+| Extension | `requires_octet` | Runs on |
+| --- | --- | --- |
+| Official bundle, from 0.10.11 | `>=X.Y.Z, <X.(Y+2).0` | the octet it ships with, through the next minor series |
+| Official bundle, up to 0.10.10 | `=X.Y.Z` | that octet only |
+| Any other bundle | a version or range that includes the octet installing it | what its author tested |
+| Unpackaged local extension | optional | what it names, or any octet that supports its API version |
+
+A 0.10.11 bundle, for example, declares `>=0.10.11, <0.12.0`: it runs on later
+0.10 releases and on all of 0.11. `octet update` still brings official bundles
+up to date with octet; the range keeps them working when that part can't finish.
+
+### Retiring support
+
+An API version is retired in a minor release, never in a patch release. The
+minor series before it still runs the extensions that use it, with a warning
+that names the extension and the release that stops running it. The changelog
+lists the retirement under Breaking Changes. None is scheduled.
+
+### Changing these rules
+
+A change that breaks a guarantee here needs a new API version or a retirement as
+above, the maintainer's explicit approval, and its own changelog entry. CI runs
+the bundles of the latest published release on the new octet
+(`scripts/check-bundle-compat.py`), so a break shows up before a release does.
+
+### The Pi baseline
+
+The Pi adapter follows the Pi release that [Pi compatibility](pi-compatibility.md)
+names, and accepts the installed Pi versions listed there. Moving that baseline
+is a change of its own: it records what is newly supported, deliberately
+different or missing, reruns the conformance suite and says so in the changelog.
+It is never a side effect of a dependency update.
 
 ## Transport contract
 

@@ -164,7 +164,6 @@ async fn install_all_official(root: &Path) -> anyhow::Result<()> {
 }
 
 async fn update_all_official(root: &Path) -> anyhow::Result<()> {
-    let current = format!("={}", env!("CARGO_PKG_VERSION"));
     let bundles = crate::extension_bundle::list_installed(root)?
         .into_iter()
         .filter(|bundle| crate::extension_bundle::is_official_bundle(&bundle.id))
@@ -174,7 +173,8 @@ async fn update_all_official(root: &Path) -> anyhow::Result<()> {
         return Ok(());
     }
     let updates = bundles.iter().map(|bundle| async {
-        if bundle.requires_octet == current {
+        // Official bundles share octet's version. An older one may still run.
+        if bundle.version == env!("CARGO_PKG_VERSION") {
             crate::output::stdout_line(format!("{} is up to date.", bundle.id));
             return true;
         }

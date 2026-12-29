@@ -4,6 +4,7 @@ import ast
 import io
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -74,8 +75,12 @@ class ExtensionBundleTests(unittest.TestCase):
                 self.assertIn("api_version", result.stderr)
                 self.assertFalse(self.archive.exists())
 
-    def test_current_api_still_requires_exact_host_version(self):
-        for requirement in ("=0.7.6", ">=0.8.0", "0.8.0", "*"):
+    def test_bundle_runs_through_the_next_minor_series_or_only_on_its_own_version(self):
+        self.manifest(requirement=">=0.8.0, <0.10.0")
+        result = self.package()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.archive.unlink()
+        for requirement in ("=0.7.6", ">=0.8.0", ">=0.8.0, <0.11.0", ">=0.7.0, <0.10.0", "0.8.0", "*"):
             with self.subTest(requirement=requirement):
                 self.manifest(requirement=requirement)
                 result = self.package()
@@ -237,7 +242,7 @@ class PiCompatBundleTests(unittest.TestCase):
             capture_output=True, text=True, timeout=90,
         )
 
-    def test_official_catalog_bundle_has_exact_host_pin(self):
+    def test_official_catalog_bundle_names_its_octet_range(self):
         catalog = (self.repository / "extensions/release-catalog.txt").read_text().splitlines()
         self.assertEqual(catalog.count("octet-pi-compat"), 1)
         result = subprocess.run(
@@ -252,7 +257,7 @@ class PiCompatBundleTests(unittest.TestCase):
         manifest = tomllib.loads(manifest_bytes.decode())
         self.assertEqual(manifest["version"], VERSION)
         self.assertEqual(manifest["api_version"], "0.4")
-        self.assertEqual(manifest["requires_octet"], f"={VERSION}")
+        self.assertRegex(manifest["requires_octet"], rf"^>={re.escape(VERSION)}, <\d+\.\d+\.0$")
 
     def test_configured_factories_and_missing_lockfile_are_refused_before_npm(self):
         self.fake_npm("raise RuntimeError('npm must not run')\n")

@@ -29,7 +29,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(manifest["name"], "octet-subagents")
         self.assertEqual(manifest["version"], version)
         self.assertEqual(manifest["api_version"], "0.4")
-        self.assertEqual(manifest["requires_octet"], f"={version}")
+        self.assertTrue(manifest["requires_octet"].startswith(f">={version}, <"))
         self.assertEqual(manifest["entrypoint"]["command"], "octet-subagents")
         self.assertEqual(manifest["capabilities"]["filesystem"], "none")
         self.assertFalse(manifest["capabilities"]["process"])

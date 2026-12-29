@@ -30,7 +30,7 @@ keeps its historical version-matched assets and channel evidence.
 | Canonical TypeScript source package | `@skaft-software/octet-extension-api-v03` |
 | Executable bundles | `octet-codemode`, `octet-computer-use`, `octet-mcp`, `octet-pi-compat`, `octet-subagents`, `octet-web-search` |
 | Product environment and roots | `OCTET_*`, `~/.octet`, project `.octet`; packaged docs `share/octet` |
-| Product, Python/TypeScript SDK source and six bundle distribution versions | `0.10.11`; installed compatibility `requires_octet = "=0.10.11"`; independent Rust SDK remains `0.8.2` |
+| Product, Python/TypeScript SDK source and six bundle distribution versions | `0.10.11`; installed compatibility `requires_octet = ">=0.10.11, <0.12.0"`; independent Rust SDK remains `0.8.2` |
 | Independent contracts | current extension API `0.4`, retained `0.1` / `0.2` and canonical `0.3`; native-host protocol `1`; schema revisions remain independent |
 | Source/release repository | `skaft-software/octet`; v0.7.0 signatures retain `skaft-software/ygg` |
 | Website | `https://octet.skaft.org`; deployment is separate from native publication |

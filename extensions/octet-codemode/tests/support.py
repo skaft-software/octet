@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY = ROOT.parents[1]
-# The one octet release this bundle runs on; its manifest pins both sides.
+# The octet release this bundle ships with.
 RELEASE = next(
     line.split('"')[1]
     for line in (ROOT / "extension.toml").read_text(encoding="utf-8").splitlines()

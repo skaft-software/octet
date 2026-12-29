@@ -18,7 +18,8 @@ class AuthorTests(unittest.TestCase):
             manifest = tomllib.loads(manifest_text)
             self.assertEqual(manifest['entrypoint'], {'command':'run-extension','args':[]})
             host_version = tomllib.loads((ROOT/'Cargo.toml').read_text())['workspace']['package']['version']
-            self.assertEqual(manifest['requires_octet'], f'={host_version}')
+            major, minor = host_version.split('.')[:2]
+            self.assertEqual(manifest['requires_octet'], f'>={host_version}, <{major}.{int(minor) + 2}.0')
             self.assertTrue((out/'run-extension').stat().st_mode & 0o111)
             launcher = (out/'run-extension').read_text()
             self.assertIn('OCTET_EXTENSION_DIR', launcher)

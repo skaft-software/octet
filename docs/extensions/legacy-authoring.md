@@ -785,23 +785,24 @@ octet-web-search/
         └── SKILL.md
 ```
 
-Select a bundle-supported API and exact octet compatibility independently of the
+Select a bundle-supported API and the octet versions it runs on independently of the
 extension version. New packages follow [API `0.4`](API-0.4-REFERENCE.md).
 Existing API `0.2` packages remain installable; API `0.1` is supported only
 unpackaged for legacy runtime compatibility. The current source bundle declares:
 
 ```toml
 name = "octet-web-search"
-version = "0.10.10"
+version = "0.10.11"
 api_version = "0.4"
-requires_octet = "=0.10.10"
+requires_octet = ">=0.10.11, <0.12.0"
 ```
 
 `requires_octet` is optional for unpackaged local copies but enforced when
-present. Installed bundles require an exact match to the running octet version.
+present. An installed bundle must include the running octet version.
 The first-party catalog is `octet-codemode`,
 `octet-computer-use`, `octet-mcp`, `octet-pi-compat`, `octet-subagents`, and `octet-web-search`.
-The six manifests declare API `0.4`; their exact host pins still apply.
+The six manifests declare API `0.4`; [compatibility](../extensions.md#compatibility)
+explains their ranges.
 
 For catalog installation:
 
@@ -824,7 +825,7 @@ validation, publication, and recovery rules. Official installs download the
 archive and release `SHA256SUMS` over HTTPS, then verify the digest. Local installs compute
 and record SHA-256. The host rejects oversized archives, entries, manifests,
 paths, file counts, expanded data; non-UTF-8/non-portable paths; multiple roots;
-duplicates; links/devices/special entries; directory/manifest mismatch; API/exact
+duplicates; links/devices/special entries; directory/manifest mismatch; API or
 octet incompatibility; and unsafe relative entrypoints.
 
 Regular files extract into a same-filesystem private staging directory and
@@ -836,9 +837,9 @@ its backup with recovery instructions if restoration is blocked. Listing,
 package operations and global managed discovery recover after process
 interruption. Close programs using the bundle before updating on Windows; see
 [update recovery](../windows.md#managed-extension-updates-unreleased). Restoring
-an older bundle does not make its host pin compatible with a newer host.
+an older bundle does not change which octet versions it runs on.
 
-`install.json` records schema, ID, extension/API versions, exact octet requirement,
+`install.json` records schema, ID, extension/API versions, octet requirement,
 official URL or canonical local source, archive digest, and installing octet
 version. Removal accepts only managed bundles and deletes only their directory.
 Config, provider state, sessions, artifacts, browser profiles, and other data

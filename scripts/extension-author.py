@@ -76,7 +76,10 @@ try:
     rels = [rel for _, rel, _ in files]
     if len(rels) != len(set(rels)): raise ValueError('asset destination collision')
     if sum(len(data) for _, _, data in files) > MAX_TOTAL: raise ValueError('source and assets exceed 20 MB total')
-    manifest = (f'name = {toml_string(a.name)}\nversion = {toml_string(a.version)}\napi_version = "0.4"\nrequires_octet = {toml_string("=" + host_version)}\n\n'
+    # Through the next minor series, like official bundles: docs/extensions.md.
+    major, minor = host_version.split('.')[:2]
+    requires_octet = f'>={host_version}, <{major}.{int(minor) + 2}.0'
+    manifest = (f'name = {toml_string(a.name)}\nversion = {toml_string(a.version)}\napi_version = "0.4"\nrequires_octet = {toml_string(requires_octet)}\n\n'
         f'[entrypoint]\ncommand = "run-extension"\nargs = []\n\n'
         '[capabilities]\nfilesystem = "none"\nprocess = false\nnetwork = false\n\n'
         f'[contributes]\ntools = [{", ".join(toml_string(n) for n in sorted(a.tool))}]\n')

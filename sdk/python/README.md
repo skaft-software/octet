@@ -89,7 +89,7 @@ sandbox. Use a
 reviewed isolated environment and keep stdout exclusively for protocol.
 
 This unpackaged recipe intentionally has no `requires_octet` pin. Distributed
-bundles must supply an exact host-version requirement and matching artifacts.
+bundles must say which octet versions they run on, with matching artifacts.
 The host authoring smoke must also exercise cancellation during bounded work
 and clean shutdown, not just load or inspect generated types. Longer handlers
 must poll cancellation between effects; cancellation never means rollback.

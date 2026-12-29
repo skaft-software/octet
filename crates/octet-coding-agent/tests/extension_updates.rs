@@ -29,13 +29,18 @@ impl Fixture {
     }
 
     fn install(&self, id: &str, octet: &str) {
+        self.install_for(id, octet, &format!("={octet}"));
+    }
+
+    /// Installs the bundle of octet `octet`, which runs on `requires`.
+    fn install_for(&self, id: &str, octet: &str, requires: &str) {
         let bundle = self.bundle(id);
         fs::create_dir_all(&bundle).unwrap();
         fs::write(
             bundle.join("extension.toml"),
             format!(
                 "name = {id:?}\nversion = {octet:?}\napi_version = \"0.4\"\n\
-                 requires_octet = \"={octet}\"\n\n[entrypoint]\ncommand = {id:?}\n\n\
+                 requires_octet = {requires:?}\n\n[entrypoint]\ncommand = {id:?}\n\n\
                  [capabilities]\nfilesystem = \"none\"\nprocess = false\nnetwork = false\n"
             ),
         )
@@ -44,7 +49,7 @@ impl Fixture {
         fs::set_permissions(bundle.join(id), fs::Permissions::from_mode(0o700)).unwrap();
         let record = json!({
             "schema_version": 1, "id": id, "version": octet, "api_version": "0.4",
-            "requires_octet": format!("={octet}"), "source_kind": "official",
+            "requires_octet": requires, "source_kind": "official",
             "source": "fixture", "archive_sha256": "a".repeat(64),
             "installed_by_octet": octet,
         });
@@ -102,6 +107,13 @@ async fn startup_names_outdated_extensions_once_with_the_command_that_updates_th
         "{stderr}"
     );
     assert!(!stderr.contains("invalid extension manifest"), "{stderr}");
+
+    // An older bundle that still runs on this octet needs no attention.
+    fixture.install_for("octet-mcp", "0.10.1", ">=0.10.1, <99.0.0");
+    fixture.install_for("octet-web-search", "0.10.1", ">=0.10.1, <99.0.0");
+    let output = fixture.run(&["--model", "custom/local/probe", "--print", "go"]);
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(output.status.success() && stderr.is_empty(), "{stderr}");
 }
 
 #[test]
@@ -127,4 +139,10 @@ fn update_all_leaves_current_bundles_alone_and_keeps_old_ones_when_it_fails() {
     assert!(!stderr.contains("octet-codemode"), "{stderr}");
     let kept = fs::read_to_string(fixture.bundle("octet-mcp").join("extension.toml")).unwrap();
     assert!(kept.contains("=0.10.1"), "the old bundle stays in place");
+
+    // Still running on this octet isn't the same as being up to date.
+    fixture.install_for("octet-mcp", "0.10.1", ">=0.10.1, <99.0.0");
+    let failed = fixture.run(&["extension", "update", "--all"]);
+    let stderr = String::from_utf8_lossy(&failed.stderr);
+    assert!(stderr.contains("Could not update octet-mcp"), "{stderr}");
 }

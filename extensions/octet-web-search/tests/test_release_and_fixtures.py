@@ -52,7 +52,7 @@ class ReleaseAndFixtureTests(unittest.TestCase):
             'name = "octet-web-search"',
             f'version = "{version}"',
             'api_version = "0.4"',
-            f'requires_octet = "={version}"',
+            f'requires_octet = ">={version}, <',
             'command = "extension.py"',
             'tools = ["web_search", "web_fetch", "web_find"]',
             'commands = ["web-search"]',

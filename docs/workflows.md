@@ -76,7 +76,7 @@ configuration. See [Subagents](../extensions/octet-subagents/README.md).
 Extensions need full-access mode, and installing, enabling and trusting are
 separate steps. Catalog setup works once the matching release is published
 ([Optional packages](installation.md#optional-packages)). The bundle declares
-API 0.4, and exact host-version pins still apply.
+API 0.4 and the [octet versions it runs on](extensions.md#compatibility).
 
 ## Extend or embed
 

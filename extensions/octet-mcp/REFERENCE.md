@@ -214,7 +214,7 @@ independent gates.
 
 ## Requirements and installation
 
-- octet exactly `0.8.0` (`requires_octet = "=0.8.0"`)
+- an octet version in the range `requires_octet` names in `extension.toml`
 - Python 3.9 or newer on `PATH`
 - separately installed MCP server executables
 

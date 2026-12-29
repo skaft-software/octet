@@ -276,7 +276,9 @@ class SourceDistributionVersionTests(unittest.TestCase):
             manifest = (self.root / "extensions" / package / "extension.toml").read_text()
             with self.subTest(package=package):
                 self.assertIn(f'\nversion = "{self.version}"\n', manifest)
-                self.assertIn(f'\nrequires_octet = "={self.version}"\n', manifest)
+                # Through the next minor series: docs/extensions.md, "Compatibility".
+                major, minor = self.version.split(".")[:2]
+                self.assertIn(f'\nrequires_octet = ">={self.version}, <{major}.{int(minor) + 2}.0"\n', manifest)
                 self.assertIn('\napi_version = "0.4"\n', manifest)
 
     def test_native_hello_build_pins_the_workspace_host_without_a_literal_version(self):

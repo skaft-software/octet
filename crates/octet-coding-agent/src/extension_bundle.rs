@@ -299,18 +299,15 @@ fn validate_bundle_manifest(
     }
 
     let current = Version::parse(env!("CARGO_PKG_VERSION"))?;
-    let expected_requirement = format!("={current}");
     let requires_octet = manifest.requires_octet.as_deref().ok_or_else(|| {
         anyhow::anyhow!(
-            "installable extension manifest must declare requires_octet = {expected_requirement:?}"
+            "installable extension manifest must say which octet versions it runs on, such as requires_octet = \"={current}\""
         )
     })?;
     let requirement = VersionReq::parse(requires_octet)
         .context("extension requires_octet is not a valid semantic version requirement")?;
-    if requires_octet != expected_requirement || !requirement.matches(&current) {
-        anyhow::bail!(
-            "extension requires octet {requires_octet:?}; this release requires exact compatibility {expected_requirement:?}"
-        );
+    if !requirement.matches(&current) {
+        anyhow::bail!("extension requires octet {requires_octet:?}, but this is octet {current}");
     }
 
     Ok(InstalledBundleManifest {
@@ -689,9 +686,8 @@ fn validate_install_record(record: &InstallRecord, expected_id: &str) -> anyhow:
         .context("installed_by_octet is not semantic versioning")?;
     let requirement = VersionReq::parse(&record.requires_octet)
         .context("installed extension requires_octet is invalid")?;
-    let expected_requirement = format!("={installed_by_octet}");
-    if record.requires_octet != expected_requirement || !requirement.matches(&installed_by_octet) {
-        anyhow::bail!("installed extension octet requirement is not the exact installer version");
+    if !requirement.matches(&installed_by_octet) {
+        anyhow::bail!("installed extension does not run on the octet version that installed it");
     }
     validate_sha256(&record.archive_sha256)?;
     if record.source.trim().is_empty() || record.source.chars().any(char::is_control) {
@@ -1126,8 +1122,48 @@ mod tests {
         assert!(validate_bundle_manifest(&parsed, "test-extension").is_err());
     }
 
+    /// A bundle built for an earlier octet keeps its files, its record and its
+    /// skills for as long as it says it works.
+    #[cfg(any(target_os = "linux", target_os = "macos", windows))]
     #[test]
-    fn bundle_requires_exact_octet_compatibility() {
+    fn bundle_that_names_a_range_of_octet_versions_installs_and_stays_usable() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().join("extensions");
+        let archive = create_bundle(directory.path(), "test-extension", b"body");
+        install_local(&root, &archive, false).unwrap();
+        let package = root.join("test-extension");
+        // As an octet two releases ago wrote them.
+        for (file, field) in [
+            (BUNDLE_MANIFEST, "requires_octet = "),
+            ("install.json", "\"requires_octet\": "),
+        ] {
+            let path = package.join(file);
+            let text = fs::read_to_string(&path).unwrap();
+            let pin = format!("{field}\"={}\"", env!("CARGO_PKG_VERSION"));
+            assert!(text.contains(&pin), "{text}");
+            let text = text
+                .replace(&pin, &format!("{field}\">=0.1.0, <99.0.0\""))
+                .replace(
+                    &format!("\"installed_by_octet\": \"{}\"", env!("CARGO_PKG_VERSION")),
+                    "\"installed_by_octet\": \"0.1.0\"",
+                );
+            fs::write(&path, text).unwrap();
+        }
+        let source = fs::read_to_string(package.join(BUNDLE_MANIFEST)).unwrap();
+        let parsed = octet_agent::ExtensionManifest::parse(&source).unwrap();
+        let installed = validate_bundle_manifest(&parsed, "test-extension").unwrap();
+        assert_eq!(installed.requires_octet, ">=0.1.0, <99.0.0");
+        assert_eq!(list_installed(&root).unwrap().len(), 1);
+        assert_eq!(installed_skill_roots(&root), vec![package.join("skills")]);
+
+        // The octet that installed it has to be one of them.
+        let mut record = load_install_record(&package, "test-extension").unwrap();
+        record.installed_by_octet = "0.0.9".into();
+        assert!(validate_install_record(&record, "test-extension").is_err());
+    }
+
+    #[test]
+    fn bundle_must_say_which_octet_versions_it_runs_on() {
         let source = manifest("test-extension");
         let parsed = octet_agent::ExtensionManifest::parse(&source).unwrap();
         validate_bundle_manifest(&parsed, "test-extension").unwrap();

@@ -64,8 +64,8 @@ safe and inert; load it explicitly with `/skills load octet-web-search` when web
 research is wanted. The runtime contains its dependency-free Python SDK, so
 installation performs no `pip install`, model call, service setup, or other
 arbitrary code. Python 3.9 or newer must be available as `python3`.
-Release compatibility is recorded in `extension.toml`: bundle `0.10.7`, extension
-API `0.4`, exact octet `0.10.7`.
+`extension.toml` records the bundle version, extension API and the octet versions
+the bundle runs on.
 
 ## Choose a provider
 

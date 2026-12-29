@@ -152,7 +152,7 @@ canonical Node/Bun executable and this package's absolute runner path, and refus
 existing files unless `--overwrite` is explicit. It does not copy factories or
 their dependencies. Install a factory's own dependencies separately.
 The generated manifest is local/unpackaged; publishing an installable bundle also
-requires the host's exact `requires_octet` pin and independently reviewed packaging.
+requires `requires_octet`, the octet versions it runs on, and independently reviewed packaging.
 The 0.10.10 release catalog includes this adapter. For an installed bundle,
 generate configuration in a separate directory rather than
 overwriting integrity-checked bundle files; see [Bring your Pi extensions](../../docs/pi-compatibility.md#bring-your-pi-extensions).

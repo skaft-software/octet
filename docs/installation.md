@@ -107,9 +107,10 @@ archive, path and trust checks are still required.
 ## Update and release notes
 
 Run `octet update` to update through the channel that installed the binary, then
-restart octet. Official extensions only run with the octet version they were built
-for, so the update also brings the installed ones up to date. If that part fails,
-the old bundles stay in place and `octet extension update --all` tries again. On Windows, an `install-octet.ps1` installation in its default
+restart octet. The update also brings installed official extensions up to date. If
+that part fails, the old bundles stay in place and `octet extension update --all`
+tries again; until then, bundles from 0.10.11 on [keep working through the next
+minor series](extensions.md#compatibility). On Windows, an `install-octet.ps1` installation in its default
 `%LOCALAPPDATA%\Programs\octet\bin` directory is updated by re-running the
 version-pinned PowerShell installer; a release ZIP unpacked into another folder is updated in
 that folder the same way. `octet update --check` checks without installing. Starting an
@@ -157,9 +158,10 @@ need Git for Windows or another Bash-compatible shell.
 
 ## Optional packages
 
-Executable extension bundles are pinned to the host version. The 0.10.10 catalog
-includes six optional bundles, including Pi. Older bundles need their matching
-host; do not reuse a 0.9.6 bundle with octet 0.10.10.
+Each extension bundle names the octet versions it runs on. The 0.10.10 catalog
+includes six optional bundles, including Pi. Bundles up to 0.10.10 run only on
+the octet they shipped with; later ones [also run on newer
+releases](extensions.md#compatibility).
 
 ```sh
 octet extension install octet-web-search
@@ -193,9 +195,9 @@ reference](cli.md#packages).
 | `octet-pi-compat` | [Pi 1.0.2 compatibility adapter](pi-compatibility.md). Enabling the stock bridge automatically mirrors and executes enabled Pi factories with OS permissions; not blanket parity. |
 
 The six source executable-bundle manifests declare API `0.4`, distribution
-version `0.10.11`, and require octet `=0.10.11`. Published bundles stay pinned to their host.
+version `0.10.11`, and require octet `>=0.10.11, <0.12.0`.
 Distribution and host versions are independent boundaries, and an API number
-doesn't bypass the exact host pin. See [current authoring](extensions.md) for
+doesn't bypass `requires_octet`. See [current authoring](extensions.md) for
 the Python API 0.4 process recipe and the retained API 0.3 conformance example.
 Generated contract bindings alone aren't a process runtime. Pi installation
 and discovery are inert; separate enablement of the stock bridge automatically

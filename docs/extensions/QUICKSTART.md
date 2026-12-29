@@ -80,8 +80,9 @@ license and provenance. The generator accepts literal static tool declarations;
 extra modules/assets must be included deliberately. See the
 [Python SDK](../../sdk/python/README.md) and
 [single-file recipe](../../examples/extensions/python-single-file/README.md).
-The generator pins the actual workspace host version (`=0.10.10` here) and emits
-relative executable `run-extension`. That launcher uses `OCTET_EXTENSION_DIR`
+The generator names the workspace's octet version through the next minor series
+(such as `>=0.10.11, <0.12.0`; see [compatibility](../extensions.md#compatibility)) and
+emits relative executable `run-extension`. That launcher uses `OCTET_EXTENSION_DIR`
 when staged by the host, selects the vendored SDK and suppresses bytecode writes;
 no global SDK installation or original checkout path is needed.
 
@@ -245,7 +246,7 @@ octet extension list
 octet --enable-extension hello-tools
 ```
 
-An unpackaged manifest without the exact host pin must not be passed off as
+An unpackaged manifest without `requires_octet` must not be passed off as
 installable. In particular, TS's generated launcher/absolute paths are local,
 not a portable release bundle; Python's generated relative-launcher package has
 local release-format archive evidence, not publication qualification.

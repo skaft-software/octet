@@ -359,33 +359,22 @@ pub(super) struct Negotiated {
     pub inline_budget: u64,
     pub concurrent: usize,
 }
-/// The bundle ships with exactly one octet release (`requires_octet` pins it),
-/// so the host and the bundle must both report this crate's version.
+/// The host runs a bundle only on the octet versions `requires_octet` names.
+/// What is left to check here is that the manifest it read is this one's.
 const RELEASE: &str = env!("CARGO_PKG_VERSION");
 
 pub(super) fn negotiate(init: &Value) -> Result<Negotiated> {
     params(
         init["api_version"] == "0.4"
-            && init["octet_version"] == RELEASE
             && init["extension"]["name"] == "octet-codemode"
             && init["extension"]["version"] == RELEASE,
-        &format!("requires API 0.4, octet {RELEASE} and octet-codemode {RELEASE}"),
+        &format!("requires API 0.4 and the manifest of octet-codemode {RELEASE}"),
     )?;
     let offer = &init["protocol"];
+    // A later octet may offer more than this extension knows. Whatever it needs
+    // is checked by name, and nothing it doesn't select reaches it.
     params(
-        exact(
-            offer,
-            &[
-                "version",
-                "required_features",
-                "optional_features",
-                "limits",
-                // Offered as initialization data, never selected: this
-                // extension declares no bulk-object or resource capability.
-                "bulk_objects_v1",
-                "session_snapshot_transport_v1",
-            ],
-        ) && offer["version"] == "0.4"
+        offer["version"] == "0.4"
             && offer["required_features"].is_array()
             && offer["optional_features"].is_array(),
         "feature-negotiated API 0.4 offer required",
@@ -416,15 +405,7 @@ pub(super) fn negotiate(init: &Value) -> Result<Negotiated> {
         "required protocol features unavailable",
     )?;
     params(
-        exact(
-            &offer["limits"],
-            // Transport-only values; this extension selects no resource service.
-            &[
-                "max_concurrent_requests",
-                "max_message_bytes",
-                "resource_refs_v1",
-            ],
-        ) && integer(&offer["limits"]["max_concurrent_requests"], 4, 64),
+        integer(&offer["limits"]["max_concurrent_requests"], 4, 64),
         "host concurrency offer must be 4..64",
     )?;
     params(init["flag_values"].is_array(), "flag_values must be a list")?;
@@ -769,24 +750,27 @@ mod tests {
         }
     }
     #[test]
-    fn negotiation_requires_this_release_on_both_sides() {
-        // The shipped manifest pins the same release the handshake checks.
+    fn negotiation_accepts_a_later_octet_and_what_it_adds() {
+        // Which octet versions this bundle runs on is the manifest's to say, and
+        // the host's to check before it starts anything.
         let manifest = include_str!("../../extension.toml");
+        assert!(manifest.contains(&format!("version = \"{RELEASE}\"")));
+        assert!(manifest.contains(&format!("requires_octet = \">={RELEASE}, <")));
+        let mut later = offer();
+        later["octet_version"] = json!("99.0.0");
+        later["protocol"]["something_new_v1"] = json!({"profile": "new"});
+        later["protocol"]["limits"]["something_new"] = json!(7);
+        let known = negotiate(&offer()).unwrap().result;
+        assert_eq!(negotiate(&later).unwrap().result, known);
+
+        // The manifest that was read has to belong to this executable.
+        let mut stale = offer();
+        stale["extension"]["version"] = json!("0.9.6");
+        let error = negotiate(&stale).err().unwrap().to_string();
         assert!(
-            manifest.contains(&format!("version = \"{RELEASE}\"")),
-            "{manifest}"
+            error.contains(&format!("octet-codemode {RELEASE}")),
+            "{error}"
         );
-        assert!(
-            manifest.contains(&format!("requires_octet = \"={RELEASE}\"")),
-            "{manifest}"
-        );
-        assert!(negotiate(&offer()).is_ok());
-        for pointer in ["/octet_version", "/extension/version"] {
-            let mut stale = offer();
-            *stale.pointer_mut(pointer).unwrap() = json!("0.9.6");
-            let error = negotiate(&stale).err().unwrap().to_string();
-            assert!(error.contains(&format!("octet {RELEASE}")), "{error}");
-        }
     }
     #[test]
     fn unqualified_extension_value_services_are_not_negotiated() {

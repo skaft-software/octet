@@ -21,7 +21,8 @@ The current host retains these runtime and bundle version gates:
 
 Declare `api_version = "0.4"` for new extensions. Initialization must match that
 exact version; neither a manifest retag nor a package version translates a wire.
-Distributed bundles also require an exact `requires_octet` host pin. Trust,
+Distributed bundles also declare the octet versions they run on in
+`requires_octet`; see [compatibility](../extensions.md#compatibility). Trust,
 enablement and process policy remain separate gates. Executable extensions run
 with the user's OS authority, not in an OS sandbox.
 
