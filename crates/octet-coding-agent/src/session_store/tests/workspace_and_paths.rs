@@ -117,3 +117,23 @@ fn new_path_is_inside_dir_with_jsonl_extension_and_prefix() {
         .and_then(|name| name.to_str())
         .is_some_and(|name| name.starts_with("2026-07-12T14-30-05Z-")));
 }
+
+/// Two windows opened at once in a new folder both write the same marker. The
+/// one that loses has nothing to report: the marker already says what it wanted.
+#[test]
+fn windows_that_start_together_both_find_the_marker_written() {
+    for _ in 0..20 {
+        let root = tempfile::tempdir().unwrap();
+        let workspace = tempfile::tempdir().unwrap();
+        let start = std::sync::Barrier::new(4);
+        std::thread::scope(|scope| {
+            for _ in 0..4 {
+                scope.spawn(|| {
+                    let store = SessionStore::new(root.path(), workspace.path());
+                    start.wait();
+                    store.write_workspace_marker().unwrap();
+                });
+            }
+        });
+    }
+}

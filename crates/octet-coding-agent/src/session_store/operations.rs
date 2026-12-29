@@ -66,12 +66,20 @@ impl SessionStore {
         // Only a validated owner-only, no-follow read may skip publication.
         // Missing, oversized, or insecure markers take the existing atomic
         // writer path, which repairs or rejects them as before.
-        if octet_agent::secure_fs::read_private_file_bounded(&marker, bytes.len())
-            .is_ok_and(|current| current == bytes.as_bytes())
-        {
+        let already_there = || {
+            octet_agent::secure_fs::read_private_file_bounded(&marker, bytes.len())
+                .is_ok_and(|current| current == bytes.as_bytes())
+        };
+        if already_there() {
             return Ok(());
         }
-        crate::auth::write_private_atomic(&marker, bytes.as_bytes(), ".workspace-")?;
+        let written = crate::auth::write_private_atomic(&marker, bytes.as_bytes(), ".workspace-");
+        // Another octet that started in this folder at the same moment writes
+        // the same marker. Losing to it is success.
+        if written.is_err() && already_there() {
+            return Ok(());
+        }
+        written?;
         Ok(())
     }
 
