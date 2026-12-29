@@ -127,3 +127,60 @@ hooks = ["before_prompt"]
         .any(|message| message.contains("is not running")));
     extensions.shutdown().await;
 }
+
+/// Stands in for the shell: records what it is told and cancels on request.
+#[derive(Default)]
+struct RecordingFrontend {
+    told: Vec<Option<String>>,
+    cancel_once_told: bool,
+}
+
+impl PromptFrontend for RecordingFrontend {
+    fn serve(&mut self, _: &mut ExecutableExtensions) -> bool {
+        !(self.cancel_once_told && !self.told.is_empty())
+    }
+
+    fn waiting_for(&mut self, extension: Option<&str>) {
+        self.told.push(extension.map(str::to_owned));
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn only_an_extension_that_holds_the_prompt_is_named() {
+    use std::time::Duration;
+
+    let mut extensions = ExecutableExtensions::default();
+    let mut frontend = RecordingFrontend::default();
+    let quick = tokio::time::sleep(Duration::from_secs(2));
+    let done = extensions
+        .await_prompt_work("quick", quick, &mut Vec::new(), Some(&mut frontend))
+        .await;
+    assert!(done.is_some());
+    assert!(frontend.told.is_empty(), "{:?}", frontend.told);
+
+    let slow = tokio::time::sleep(Duration::from_secs(3600));
+    let done = extensions
+        .await_prompt_work("slow", slow, &mut Vec::new(), Some(&mut frontend))
+        .await;
+    assert!(done.is_some(), "octet waits as long as Pi does");
+    assert_eq!(frontend.told, [Some("slow".to_owned()), None]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_cancelled_prompt_wait_no_longer_names_its_extension() {
+    let mut extensions = ExecutableExtensions::default();
+    let mut frontend = RecordingFrontend {
+        cancel_once_told: true,
+        ..Default::default()
+    };
+    let done = extensions
+        .await_prompt_work(
+            "stuck",
+            std::future::pending::<()>(),
+            &mut Vec::new(),
+            Some(&mut frontend),
+        )
+        .await;
+    assert!(done.is_none());
+    assert_eq!(frontend.told, [Some("stuck".to_owned()), None]);
+}

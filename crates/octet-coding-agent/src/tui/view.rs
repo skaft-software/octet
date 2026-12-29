@@ -6881,8 +6881,9 @@ impl InteractiveShell {
         self.state.borrow().status_detail.clone()
     }
 
-    pub(crate) fn set_extension_loading_status(&mut self, label: Option<String>) {
-        self.state.borrow_mut().extension_loading_status = label;
+    /// Set the extension status row and return what it showed before.
+    pub(crate) fn set_extension_loading_status(&mut self, label: Option<String>) -> Option<String> {
+        std::mem::replace(&mut self.state.borrow_mut().extension_loading_status, label)
     }
 
     pub fn set_run_label(&mut self, label: &str) {

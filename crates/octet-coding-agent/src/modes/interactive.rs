@@ -1460,6 +1460,8 @@ struct ShellPromptFrontend<'a, S> {
     shell: &'a mut InteractiveShell,
     input: &'a mut S,
     input_open: bool,
+    /// The status row's own text while a wait is shown in its place.
+    replaced_status: Option<String>,
 }
 
 impl<'a, S> ShellPromptFrontend<'a, S> {
@@ -1468,6 +1470,7 @@ impl<'a, S> ShellPromptFrontend<'a, S> {
             shell,
             input,
             input_open: true,
+            replaced_status: None,
         }
     }
 }
@@ -1508,6 +1511,20 @@ where
             }
         }
         true
+    }
+
+    fn waiting_for(&mut self, extension: Option<&str>) {
+        match extension {
+            Some(name) => {
+                let status = format!("waiting for {name} · Esc cancels");
+                self.replaced_status = self.shell.set_extension_loading_status(Some(status));
+            }
+            None => {
+                let status = self.replaced_status.take();
+                self.shell.set_extension_loading_status(status);
+            }
+        }
+        self.shell.render();
     }
 }
 

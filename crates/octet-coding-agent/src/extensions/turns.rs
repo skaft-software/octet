@@ -76,7 +76,13 @@ pub(super) fn publish_host_state<'a>(
 pub(crate) trait PromptFrontend {
     /// Serve pending frontend work once. `false` means the user cancelled.
     fn serve(&mut self, extensions: &mut ExecutableExtensions) -> bool;
+    /// Show that `extension` holds the prompt; `None` once it no longer does.
+    fn waiting_for(&mut self, extension: Option<&str>);
 }
+
+/// How long an extension may hold a prompt before octet names it. Prompt hooks
+/// have no deadline, as in Pi, so a stuck one would otherwise look like octet.
+const PROMPT_WAIT_NOTICE: Duration = Duration::from_secs(5);
 
 /// A prompt wait the user cancelled from the frontend.
 #[derive(Debug)]
@@ -161,6 +167,7 @@ impl ExecutableExtensions {
             let started = std::time::Instant::now();
             let idle = self
                 .await_prompt_work(
+                    &extension_name,
                     process.wait_until_idle(SESSION_START_WAIT),
                     &mut waited,
                     frontend.as_deref_mut(),
@@ -186,6 +193,7 @@ impl ExecutableExtensions {
             let mut served = Vec::new();
             let outcome = self
                 .await_prompt_work(
+                    &extension_name,
                     process.run_hook(
                         ExtensionHook::BeforePrompt,
                         serde_json::json!({"phase":"input", "text":input.text, "images":input.images,
@@ -791,35 +799,57 @@ impl ExecutableExtensions {
     /// its response. This drain never borrows a shell: an interactive consumer
     /// queues those requests for its next shell pump, and a host without one
     /// refuses them.
-    /// `None` when the frontend reports that the user cancelled the wait.
-    async fn await_prompt_work<'f, F: std::future::Future>(
+    /// `None` when the user cancelled the wait, from the frontend or, without
+    /// one, by stopping octet: the extensions are being shut down by then, and
+    /// none of them failed.
+    pub(super) async fn await_prompt_work<'f, F: std::future::Future>(
         &mut self,
+        extension: &str,
         work: F,
         notifications: &mut Vec<String>,
         mut frontend: Option<&mut (dyn PromptFrontend + 'f)>,
     ) -> Option<F::Output> {
         tokio::pin!(work);
+        let notice = tokio::time::sleep(PROMPT_WAIT_NOTICE);
+        tokio::pin!(notice);
+        let mut named = false;
+        let headless = frontend.is_none();
         // A synchronous editor call wakes the frontend at once; the tick only
         // bounds how long anything else waits.
         let wake = frontend.as_ref().and_then(|_| self.remote_ui_wake());
         let mut tick = tokio::time::interval(Duration::from_millis(50));
         tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-        loop {
+        let result = loop {
             tokio::select! {
                 biased;
-                result = &mut work => return Some(result),
+                _ = crate::tui::terminal::wait_for_shutdown_signal(), if headless => break None,
+                result = &mut work => break Some(result),
+                () = &mut notice, if !named => {
+                    named = true;
+                    match frontend.as_deref_mut() {
+                        Some(frontend) => frontend.waiting_for(Some(extension)),
+                        // The composition's own notices come after the wait.
+                        None => crate::output::stderr_line(format!(
+                            "extension: {extension} is still working on your prompt; it is sent when {extension} finishes"
+                        )),
+                    }
+                }
                 _ = super::remote_ui::notified(&wake) => {}
                 _ = tick.tick() => {}
             }
             match frontend.as_deref_mut() {
                 Some(frontend) => {
                     if !frontend.serve(self) {
-                        return None;
+                        break None;
                     }
                 }
                 None => notifications.extend(self.drain_events()),
             }
+        };
+        if let Some(frontend) = frontend.filter(|_| named) {
+            frontend.waiting_for(None);
         }
+        result
     }
 
     pub async fn compose_prompt(
@@ -900,6 +930,7 @@ impl ExecutableExtensions {
                 let started = std::time::Instant::now();
                 if self
                     .await_prompt_work(
+                        &extension_name,
                         process.wait_until_idle(SESSION_START_WAIT),
                         &mut notifications,
                         frontend.as_deref_mut(),
@@ -923,6 +954,7 @@ impl ExecutableExtensions {
                 .contains(&ExtensionHook::BeforePrompt)
             {
                 let outcome = self.await_prompt_work(
+                    &extension_name,
                     process.run_hook(
                         ExtensionHook::BeforePrompt,
                         if process.supports_feature(octet_agent::extension_process::EXTENSION_FEATURE_BEFORE_PROMPT_STATE_V1) {
@@ -1010,6 +1042,7 @@ impl ExecutableExtensions {
             if process.contributions().context {
                 let outcome = self
                     .await_prompt_work(
+                        &extension_name,
                         process.collect_context(Some(prompt.clone()), execution),
                         &mut notifications,
                         frontend.as_deref_mut(),

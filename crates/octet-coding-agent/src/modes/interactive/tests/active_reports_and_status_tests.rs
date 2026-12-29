@@ -434,3 +434,30 @@ fn starting_a_new_prompt_clears_the_previous_error() {
 
     assert_eq!(shell.debug_error(), None);
 }
+
+#[tokio::test]
+async fn an_extension_that_holds_the_prompt_is_named_until_it_finishes() {
+    use crate::extensions::PromptFrontend as _;
+
+    let mut shell = InteractiveShell::test_shell();
+    shell.set_extension_loading_status(Some("search loading…".into()));
+    let mut input = futures_util::stream::pending::<std::io::Result<Event>>();
+
+    let mut frontend = ShellPromptFrontend::new(&mut shell, &mut input);
+    frontend.waiting_for(Some("plan-mode"));
+    let frame = frontend
+        .shell
+        .dump_rendered_frame()
+        .await
+        .unwrap()
+        .join("\n");
+    assert!(
+        frame.contains("waiting for plan-mode · Esc cancels"),
+        "{frame}"
+    );
+
+    frontend.waiting_for(None);
+    let frame = shell.dump_rendered_frame().await.unwrap().join("\n");
+    assert!(!frame.contains("plan-mode"), "{frame}");
+    assert!(frame.contains("search loading"), "{frame}");
+}

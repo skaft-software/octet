@@ -517,6 +517,14 @@ append authority to the current generation; completed callbacks and durable
 entries are never replayed. Owner, namespace, persistence and stale-grant
 refusals still protect the session.
 
+### Slow prompt hooks
+
+octet waits for `before_prompt`, input and context hooks as long as they take, as
+Pi does, because a hook may be waiting for your answer. After five seconds it names
+the extension: the status row reads `waiting for <name> · Esc cancels`, and print,
+JSON and RPC modes write one line to stderr. Cancelling keeps your draft and
+doesn't count as a failure of any extension.
+
 ### Crash log
 
 When an extension process ends unexpectedly, octet adds an entry to
