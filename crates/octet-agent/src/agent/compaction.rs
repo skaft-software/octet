@@ -1831,9 +1831,6 @@ impl Agent {
             return Err(AgentError::Cancelled);
         }
         let old_head = self.session.head();
-        if old_head.as_ref() == Some(&target) {
-            return Ok(TreeNavigationResult::default());
-        }
         let selected = self
             .session
             .entry(&target)
@@ -1857,6 +1854,10 @@ impl Agent {
             }
             _ => (Some(target.clone()), None),
         };
+        // A prompt at the head still moves the head to its parent.
+        if old_head.as_ref() == Some(&target) && new_parent.as_ref() == Some(&target) {
+            return Ok(TreeNavigationResult::default());
+        }
         let instructions = custom_instructions
             .map(str::trim)
             .filter(|text| !text.is_empty());
@@ -1874,7 +1875,10 @@ impl Agent {
             .cancel(&mut self.session, "session tree navigation")?;
         let branch = session_operation_branch(&self.session).map_err(session_operation_error)?;
         let source_ids = branch.iter().map(|entry| &entry.id).collect::<HashSet<_>>();
-        let mut common_ancestor_id = Some(target.clone());
+        // A selected prompt goes back to the editor, so it leaves the context
+        // and is summarized with the rest of its branch, as in Pi 1.8
+        // (dist/core/agent-session.js navigateTree).
+        let mut common_ancestor_id = new_parent.clone();
         while let Some(id) = common_ancestor_id.as_ref() {
             if source_ids.contains(id) {
                 break;

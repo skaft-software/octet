@@ -243,7 +243,7 @@ fn summary_count(agent: &Agent) -> usize {
 }
 
 #[tokio::test]
-async fn user_root_navigation_summarizes_only_abandoned_span_and_persists_once() {
+async fn user_root_navigation_summarizes_the_selected_prompt_and_persists_once() {
     let mut f = fixture(Reply::Normal, HookAction::Observe);
     let result = f
         .agent
@@ -275,12 +275,13 @@ async fn user_root_navigation_summarizes_only_abandoned_span_and_persists_once()
         .contains("retain exact paths"));
     let source = serialize_conversation(&requests[0].messages);
     assert!(source.contains("abandoned answer"));
-    assert!(!source.contains("shared root"));
+    // The prompt goes back to the editor, so it leaves the context as well.
+    assert!(source.contains("shared root"));
     drop(requests);
     let seen = f.seen.lock().unwrap();
     assert!(
         matches!(&seen[0], SessionOperation::BeforeTree { preparation: Some(preparation), .. }
-        if preparation.common_ancestor_id == Some(f.root.clone()) && preparation.entries_to_summarize.len() == 1
+        if preparation.common_ancestor_id.is_none() && preparation.entries_to_summarize.len() == 2
         && preparation.user_wants_summary && preparation.custom_instructions.as_deref() == Some("retain exact paths"))
     );
     assert!(
@@ -296,6 +297,20 @@ async fn user_root_navigation_summarizes_only_abandoned_span_and_persists_once()
     let context = serialize_conversation(&reopened.context().unwrap());
     assert!(context.contains("carry abandoned work"));
     assert!(!context.contains("shared root"));
+}
+
+#[tokio::test]
+async fn selecting_the_newest_prompt_returns_it_to_the_editor() {
+    let mut f = fixture(Reply::Normal, HookAction::Observe);
+    let prompt = user(&mut f.agent, "unanswered prompt");
+    let result = f
+        .agent
+        .navigate_session_tree_with_summary(prompt, false, None, f.cancellation.clone(), drop)
+        .await
+        .unwrap();
+    assert_eq!(result.editor_text.as_deref(), Some("unanswered prompt"));
+    assert_eq!(f.agent.session.head(), Some(f.head));
+    assert_eq!(summary_count(&f.agent), 0);
 }
 
 #[tokio::test]
@@ -574,7 +589,7 @@ async fn non_root_user_summary_attaches_to_parent_and_preserves_nested_file_deta
     let source = serialize_conversation(&f.requests.lock().unwrap()[0].messages);
     assert!(source.contains("earlier exploration"));
     assert!(source.contains("more exploration"));
-    assert!(!source.contains("editable request"));
+    assert!(source.contains("editable request"));
 }
 
 #[tokio::test]

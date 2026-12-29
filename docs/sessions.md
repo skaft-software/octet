@@ -35,7 +35,8 @@ session file**; `/fork` creates a distinct new file. Choose no summary, a normal
 branch summary, or a summary with custom instructions. A summary covers only the
 abandoned span since the common ancestor, not sibling branches; it adds handoff
 context without compacting the selected ancestry. Selecting a user/custom message
-restores its text for editing rather than submitting it. Cancellation, veto or
+restores its text for editing rather than submitting it, and the summary covers
+that message too. Cancellation, veto or
 summary-provider failure leaves the branch selection unpublished. In the interactive TUI, a name you give a
 session shows in the terminal window title as `octet · <name>`, and unnamed
 sessions use `octet`. Renaming, resuming or starting a session updates the
