@@ -882,8 +882,8 @@ pub(super) fn stage_entrypoint(path: &Path) -> std::io::Result<Option<ResolvedEn
             "extension entrypoint grew beyond the 64 MiB staging limit",
         ));
     }
+    // Not synced to disk: the copy lasts as long as the process that runs it.
     destination.flush()?;
-    destination.sync_all()?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt as _;
@@ -893,7 +893,6 @@ pub(super) fn stage_entrypoint(path: &Path) -> std::io::Result<Option<ResolvedEn
         } else {
             0o600
         }))?;
-        destination.sync_all()?;
     }
     Ok(Some(ResolvedEntrypoint {
         command: staged,
