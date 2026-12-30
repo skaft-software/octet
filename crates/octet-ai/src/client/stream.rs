@@ -461,6 +461,7 @@ pub(super) async fn stream_http(
                     Some(body_bytes)
                 },
                 retryable,
+                quota_denied: false,
             }),
         ));
     }

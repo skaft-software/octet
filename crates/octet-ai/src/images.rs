@@ -1125,6 +1125,7 @@ impl AiClient {
                     body_snippet: snippet,
                     retryable: status.is_server_error()
                         || status == http::StatusCode::TOO_MANY_REQUESTS,
+                    quota_denied: false,
                 }));
             }
             let body = read_bounded_body(&mut response, MAX_IMAGE_RESPONSE_BYTES).await?;
