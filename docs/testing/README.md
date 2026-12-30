@@ -21,8 +21,9 @@ CARGO_BUILD_JOBS=6 scripts/gate.sh
 ```
 
 Only the full gate qualifies a push. A remote Linux build host is fine. It runs
-CI's Linux `quality` and `test` checks: fmt, clippy, workspace tests and doctests,
-the native editor host and release-catalog Node suites, Python tooling tests,
+CI's Linux `quality` and `test` checks and the suites of every official extension:
+fmt, clippy, workspace tests and doctests, the native editor host and
+release-catalog Node suites, the Python SDK and extension suites, Python tooling tests,
 release packaging checks and the no-default-features check. Each step prints
 PASS or FAIL; failures do not stop later steps. The final summary exits nonzero
 if any step failed. This does not replace other CI lanes or release qualification.

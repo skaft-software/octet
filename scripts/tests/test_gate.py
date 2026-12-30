@@ -38,13 +38,18 @@ class GateTests(unittest.TestCase):
         represented = commands(gate)
         # Named CI steps are read at runtime, including their dependency installs
         # and Python release tests. Check the real extractor, not a copied list.
-        for job, name in re.findall(r"ci_(?:step|checks) (quality|test) '([^']+)'", gate):
+        for job, name in re.findall(r"ci_(?:step|checks) (quality|test|first-party-extension-tests) '([^']+)'", gate):
             result = self.shell('ci_script "$1" "$2"', job, name)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn(name, workflow_jobs[job])
             represented.update(commands(result.stdout))
-        expected = commands(workflow_jobs["quality"]) | commands(workflow_jobs["test"])
-        self.assertTrue(expected)
+        # Source-only extensions are not published, and their step installs a
+        # toolchain, which the gate never does. Every other step counts.
+        extensions, source_only = workflow_jobs["first-party-extension-tests"].split(
+            "      - name: Test source-only first-party extensions")
+        self.assertIn("source-catalog.txt", source_only)
+        expected = commands(workflow_jobs["quality"]) | commands(workflow_jobs["test"]) | commands(extensions)
+        self.assertTrue(commands(extensions))
         for command in sorted(expected):
             with self.subTest(command=shlex.join(command)):
                 self.assertIn(command, represented, "CI changed: update scripts/gate.sh")

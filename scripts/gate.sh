@@ -93,6 +93,11 @@ step() {
     fi
 }
 
+codemode_extension() {
+    # Its suite reads the binary from the extension's own target directory.
+    (unset CARGO_TARGET_DIR; ci_step first-party-extension-tests 'Build the no-Node codemode extension')
+}
+
 pi_fixture() {
     # CI starts clean; allow reruns without replacing an unrelated fixture link.
     local link=extensions/octet-pi-compat/node_modules/@earendil-works/pi-ai
@@ -193,6 +198,8 @@ main() {
             fi
             step "node-$extension" npm test --prefix "$root"
         done < <(grep -Ev '^[[:space:]]*(#|$)' extensions/release-catalog.txt)
+        step extension-codemode codemode_extension
+        step extension-suites ci_step first-party-extension-tests 'Test the shared Python SDK and every official extension adapter'
         ci_checks quality 'Test models.dev metadata tooling (offline)'
         ci_checks quality 'Test binary release tooling'
         # Includes changelog policy and current release-note synchronization.
