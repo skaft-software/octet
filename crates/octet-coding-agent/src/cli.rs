@@ -199,7 +199,8 @@ pub struct SetupCommand {
     #[arg(long, value_name = "LABEL")]
     pub label: Option<String>,
     /// Select this ID from the discovered model inventory. Without it, setup
-    /// uses the lexicographically first discovered model deterministically.
+    /// uses the lexicographically first discovered model whose context window
+    /// is known, or the first one when --context-window supplies it.
     #[arg(long, value_name = "ID", conflicts_with = "manual_model")]
     pub model: Option<String>,
     /// Store exactly this explicit model inventory without probing. Required for
