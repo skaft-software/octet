@@ -85,6 +85,10 @@ export function loadIssue(failure) {
 // A factory left out of the mirror when the setup was captured: said once at
 // start, with the one reason that is safe to show, never its raw error text.
 export function excludedIssue({ entry, reason = '' }) {
+  if (reason.startsWith('unsupported_feature ')) {
+    return { path: entry, level: 'error', reason: 'left out: uses a Pi feature octet does not support',
+      next: 'Update octet or the extension, or disable.' };
+  }
   const code = reportedCode(reason);
   return { path: entry, level: 'error',
     reason: `left out: ${stalledFor(reason) ?? (code ? `failed with "${code}"` : 'could not be loaded')}`,

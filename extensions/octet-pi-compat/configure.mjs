@@ -371,12 +371,12 @@ export async function configureMirror({ output, reviewed, expectedFingerprint, o
   const refused = routed.filter(result => !result.route);
   // A factory octet cannot run (for example one that needs a terminal it does
   // not own) is left out and listed, so one unsupported extension never blocks
-  // the rest of the setup. A registration collision always needs an owner
+  // the rest of the setup, even when it is the only one: its prompts, skills
+  // and themes still load. A registration collision always needs an owner
   // decision, never exclusion; --strict refuses every unsupported factory too.
   if (refused.length && (strict || refused.some(result => result.disposition === 'review_required'))) {
     throw new Error(`mirror review refused factories (no partial import):\n${refused.map(result => `${result.entry}: ${result.error}`).join('\n').slice(0, 4096)}${strict ? '\nRerun without --strict to mirror the rest of your Pi setup without these factories.' : ''}`);
   }
-  if (refused.length && refused.length === routed.length) throw new Error('none of your Pi extensions loaded');
   const mirrorExcluded = refused.map(result => ({ entry: realpathSync(result.entry), reason: String(result.error).slice(0, 512) }));
   const accepted = routed.filter(result => result.route);
   const current = reused ? prepared : mirrorPreparation({ output, cwd, env, projectTrusted });

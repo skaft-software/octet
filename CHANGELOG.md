@@ -71,6 +71,7 @@
 - Keep an extension's own error text out of the conversation when its tool guard fails: octet names the extension and says the tool did not run.
 - Put a note in place of an attachment the model can't take on OpenAI Responses and Codex, as on other providers.
 - Say why your Pi setup can't be loaded in print, RPC and plain mode too.
+- Keep your Pi prompts and themes when the only Pi extension fails, and say if it needs a feature octet lacks.
 
 ## [0.10.10] - 2026-12-17
 

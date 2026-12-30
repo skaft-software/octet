@@ -113,12 +113,18 @@ test('a child-only tool descriptor stays on the emulated route during cold captu
   assert.deepEqual(setups(f), ['descriptor']);
 });
 
-test('a failed single-factory capture is not executed a second time on the same route', async t => {
-  const f = fixture(t);
-  factory(f, 'broken', { setup: `throw Error('single setup failed');` });
-  await assert.rejects(configureMirror(f.options), /none of your Pi extensions loaded/);
+// The rest of the setup used to be refused along with the only extension.
+test('a failed only extension runs once, is left out, and keeps the rest of the setup', async t => {
+  const f = fixture(t), entry = factory(f, 'broken', { setup: `throw Error('single setup failed');` });
+  put(join(f.agent, 'prompts/master.md'), 'Master this track: $1');
+  const captured = await configureMirror(f.options);
   assert.deepEqual(setups(f), ['broken']);
-  assert.equal(existsSync(join(f.output, 'bridge.json')), false);
+  assert.deepEqual(captured.config.extensions, []);
+  assert.deepEqual(captured.config.mirror_excluded.map(item => item.entry), [entry]);
+  const p = launch(t, [], { cwd: f.dir, env: f.env, config: join(f.output, 'bridge.json'), metadata: captured.registrations });
+  await p.init(['resource_paths_v1', 'session_entries', 'runtime_commands', 'dynamic_tools', 'shortcuts']);
+  await p.close();
+  await assert.rejects(configureMirror({ ...f.options, overwrite: true, strict: true }), /single setup failed/);
 });
 
 test('a stalled single-factory capture is not retried on either route', async t => {
