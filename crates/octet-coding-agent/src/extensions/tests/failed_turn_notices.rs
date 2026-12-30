@@ -96,3 +96,53 @@ notifications = true
         "a failed turn has no response for after_response hooks"
     );
 }
+
+#[tokio::test]
+async fn a_stuck_after_response_hook_is_skipped_and_named() {
+    let root = tempfile::tempdir().unwrap();
+    let directory = root.path().join("stuck-observer");
+    std::fs::create_dir(&directory).unwrap();
+    let script = directory.join("probe.py");
+    std::fs::write(
+        &script,
+        r#"#!/usr/bin/env python3
+import json, sys
+for line in sys.stdin:
+    m = json.loads(line)
+    if m.get("method") == "hook/run": continue
+    r = {"api_version": "0.1", "tools": [], "commands": []} if m.get("method") == "initialize" else {}
+    if "id" in m: print(json.dumps({"jsonrpc": "2.0", "id": m["id"], "result": r}), flush=True)
+    if m.get("method") == "shutdown": break
+"#,
+    )
+    .unwrap();
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let process = ExtensionProcess::start(
+        DiscoveredExtension {
+            manifest: ExtensionManifest::parse(
+                "name = \"stuck-observer\"\nversion = \"0.1.0\"\napi_version = \"0.1\"\n[entrypoint]\ncommand = \"probe.py\"\n[contributes]\nhooks = [\"after_response\"]\n",
+            )
+            .unwrap(),
+            manifest_path: directory.join(EXTENSION_MANIFEST_FILENAME),
+            source: ExtensionSource::Explicit,
+            activation: octet_agent::extension_process::ExtensionActivation {
+                enabled: true,
+                trust: ExtensionTrust::Trusted,
+            },
+        },
+        ExtensionRuntimeConfig::new(root.path()),
+    )
+    .await
+    .unwrap();
+    let mut extensions = ExecutableExtensions::default();
+    extensions.receivers.push(process.subscribe());
+    extensions.processes.push(process);
+
+    let started = std::time::Instant::now();
+    let notices = extensions.after_response("the answer").await;
+    assert!(started.elapsed() < AFTER_RESPONSE_RPC_DEADLINE + Duration::from_secs(1));
+    assert_eq!(notices.len(), 1, "{notices:?}");
+    assert!(notices[0].contains("stuck-observer"), "{notices:?}");
+    assert!(notices[0].contains("after_response"), "{notices:?}");
+    extensions.shutdown().await;
+}

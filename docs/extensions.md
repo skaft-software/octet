@@ -517,13 +517,51 @@ append authority to the current generation; completed callbacks and durable
 entries are never replayed. Owner, namespace, persistence and stale-grant
 refusals still protect the session.
 
-### Slow prompt hooks
+### When an extension fails
 
-octet waits for `before_prompt`, input and context hooks as long as they take, as
-Pi does, because a hook may be waiting for your answer. After five seconds it names
-the extension: the status row reads `waiting for <name> · Esc cancels`, and print,
-JSON and RPC modes write one line to stderr. Cancelling keeps your draft and
-doesn't count as a failure of any extension.
+An extension that fails doesn't end your session. octet leaves out what it would
+have added, carries on with the other extensions, and names it.
+
+| What happens | What octet does |
+|---|---|
+| A hook fails, times out or returns something invalid | Skips that hook's change and shows a warning with the extension and hook |
+| A hook answers with `deny` | Stops that prompt, tool, compaction or session change |
+| A `before_tool_call` hook answers with an error | Doesn't run that tool; its result names the extension |
+| A tool fails, times out or its process exits | Gives the model the error as that tool's result; the turn goes on |
+| The process crashes | Restarts it. Other extensions and tools that are already running continue |
+| It crashes again after eight restarts in a row | Leaves it stopped, shows an error, and starts it again on `/reload` |
+
+A hook that is skipped because its process crashed or timed out doesn't block the
+tool. If you rely on a guard, watch for its warning.
+
+octet waits a random time before each restart: at most 0.25 seconds at first, and
+up to 30 seconds after more crashes. Thirty seconds without a crash resets the
+count. A new process never repeats a hook or tool call that the old one had
+started.
+
+octet waits this long for an answer:
+
+| Work | Limit |
+|---|---|
+| `before_prompt` and input hooks, context collection | No limit, as in Pi |
+| `provider_context` hooks, which carry Pi's `context` event | 5 seconds for all extensions together |
+| Compaction, `/tree` and model turn hooks | 30 seconds each, 2 minutes for all extensions together |
+| Tool hooks, session change hooks and other requests | 30 seconds |
+| `after_response` hooks | 2 seconds |
+| A tool call | 10 minutes |
+| A model response from an extension | 30 seconds to start, 15 minutes without output, 60 minutes in total |
+| Leaving when octet quits or reloads | 2 seconds, then octet ends the process |
+
+The Pi adapter sets shorter limits for some events; see [slow or stalled
+extensions](pi-compatibility.md#slow-or-stalled-extensions).
+
+Prompt hooks have no limit because one may be waiting for your answer. After five
+seconds octet names the extension: the status row reads `waiting for <name> · Esc
+cancels`, and print, JSON and RPC modes write one line to stderr. Cancelling keeps
+your draft and doesn't count as a failure of any extension.
+
+Esc or Ctrl+C cancels the request an extension is working on. If octet itself is
+killed, its extensions see their input close and leave.
 
 ### Crash log
 

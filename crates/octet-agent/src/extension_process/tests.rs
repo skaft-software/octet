@@ -8174,6 +8174,54 @@ commands = ["tool"]
     assert!(process.shutdown().await);
 }
 
+#[tokio::test]
+async fn a_tool_past_its_time_limit_ends_and_its_extension_stays_usable() {
+    let temp = TempDir::new().unwrap();
+    write_executable_script(
+        &temp.path().join("tools.py"),
+        r#"#!/usr/bin/env python3
+import json, sys, time
+for line in sys.stdin:
+    m = json.loads(line)
+    if m.get("method") == "initialize":
+        tools = [{"name": n, "description": n, "parameters": {"type": "object"}} for n in ("slow", "quick")]
+        r = {"api_version": "0.1", "tools": tools, "commands": []}
+    elif m.get("method") == "tool/call":
+        if m["params"]["name"] == "slow": time.sleep(0.8)
+        r = {"content": m["params"]["name"] + " done"}
+    else: r = {}
+    if "id" in m: print(json.dumps({"jsonrpc": "2.0", "id": m["id"], "result": r}), flush=True)
+    if m.get("method") == "shutdown": break
+"#,
+    );
+    let manifest = ExtensionManifest::parse(
+        "name = \"timed\"\nversion = \"0.1.0\"\napi_version = \"0.1\"\n[entrypoint]\ncommand = \"tools.py\"\n[contributes]\ntools = [\"slow\", \"quick\"]\n",
+    )
+    .unwrap();
+    let mut config = ExtensionRuntimeConfig::new(temp.path());
+    config.tool_call_timeout = Duration::from_millis(300);
+    let process = ExtensionProcess::start(trusted_descriptor(temp.path(), manifest), config)
+        .await
+        .unwrap();
+    let context = process.current_context();
+    let slow = process
+        .call_tool("slow", serde_json::json!({}), context.clone())
+        .await;
+    assert!(
+        matches!(slow, Err(ExtensionRuntimeError::Timeout { .. })),
+        "{slow:?}"
+    );
+    // Its late answer belongs to nobody.
+    tokio::time::sleep(Duration::from_millis(700)).await;
+    let quick = process
+        .call_tool("quick", serde_json::json!({}), context)
+        .await
+        .unwrap();
+    assert_eq!(quick.content, "quick done");
+    assert_eq!(process.health_snapshot().generation, 1, "it was restarted");
+    assert!(process.shutdown().await);
+}
+
 #[test]
 fn menus_need_api_0_2_and_a_declared_command() {
     for (source, expected) in [
