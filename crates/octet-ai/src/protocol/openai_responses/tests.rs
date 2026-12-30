@@ -1769,6 +1769,43 @@ fn replayed_media_the_model_cannot_take_leaves_a_note_in_its_place() {
     }
 }
 
+/// A reply can be only a recording or an image: without a note the whole turn is gone.
+#[test]
+fn replayed_media_a_model_made_leaves_a_note_in_its_place() {
+    use crate::types::{AudioFormat, AudioMedia, AudioPayload};
+    let model = make_test_model(false);
+    let image = Media::image_bytes(bytes::Bytes::from_static(b"image"), mime::IMAGE_PNG);
+    let mut audio = AudioMedia {
+        preparation: Default::default(),
+        payload: AudioPayload::Inline(bytes::Bytes::from_static(b"audio")),
+        format: AudioFormat::Mp3,
+        transcript: Some("The mix is ready.".into()),
+    };
+    let spoken = Media::Audio(audio.clone());
+    audio.transcript = None;
+    for (media, note) in [
+        (image, "assistant image omitted"),
+        (spoken, "The mix is ready."),
+        (Media::Audio(audio), "assistant audio omitted"),
+    ] {
+        let assistant = crate::types::AssistantMessage {
+            content: vec![AssistantPart::Media(media)],
+            model: ModelId("another-model".into()),
+            protocol: Protocol::OpenAiChat,
+        };
+        let replay = [crate::responses::ResponsesReplayItem::LocalAssistant(
+            assistant,
+        )];
+        let input = crate::responses::encode_responses_replay(&model, None, &replay).unwrap();
+        let input = serde_json::to_value(&input).unwrap();
+        assert_eq!(input[0]["role"], "assistant", "{note}: {input}");
+        assert!(
+            input[0]["content"].to_string().contains(note),
+            "{note}: {input}"
+        );
+    }
+}
+
 #[test]
 fn responses_audio_without_model_support_or_format_is_refused_not_sent() {
     use crate::types::AudioFormat;

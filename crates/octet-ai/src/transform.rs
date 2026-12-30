@@ -527,26 +527,23 @@ fn transform_assistant_part(
             // only valid for the producing model. The saved history is untouched.
             None
         }
-        AssistantPart::Media(Media::Image(_)) => {
-            Some(AssistantPart::Text(ASSISTANT_IMAGE_PLACEHOLDER.to_string()))
-        }
-        AssistantPart::Media(Media::Video(_)) => {
-            Some(AssistantPart::Text("(video is input only)".into()))
-        }
-        AssistantPart::Media(Media::Document(_)) => Some(AssistantPart::Text(
-            ASSISTANT_DOCUMENT_PLACEHOLDER.to_string(),
-        )),
-        AssistantPart::Media(Media::Audio(audio)) => {
-            if assistant_audio_is_replayable(audio, target) {
-                Some(part.clone())
-            } else {
-                Some(AssistantPart::Text(audio_fallback_text(
-                    audio,
-                    ASSISTANT_AUDIO_PLACEHOLDER,
-                    target,
-                )))
-            }
-        }
+        AssistantPart::Media(media) => Some(match assistant_media_note(media, target) {
+            Some(note) => AssistantPart::Text(note),
+            None => part.clone(),
+        }),
+    }
+}
+
+/// The text that stands in for media an assistant made, unless `target` can
+/// take the media back. Shared with the Responses encoder, which writes its
+/// input straight from the saved history.
+pub(crate) fn assistant_media_note(media: &Media, target: &Model) -> Option<String> {
+    match media {
+        Media::Image(_) => Some(ASSISTANT_IMAGE_PLACEHOLDER.to_string()),
+        Media::Video(_) => Some("(video is input only)".into()),
+        Media::Document(_) => Some(ASSISTANT_DOCUMENT_PLACEHOLDER.to_string()),
+        Media::Audio(audio) => (!assistant_audio_is_replayable(audio, target))
+            .then(|| audio_fallback_text(audio, ASSISTANT_AUDIO_PLACEHOLDER, target)),
     }
 }
 
@@ -575,23 +572,10 @@ fn transform_assistant_part_owned(
             on_dropped_reasoning();
             None
         }
-        AssistantPart::Media(Media::Image(_)) => {
-            Some(AssistantPart::Text(ASSISTANT_IMAGE_PLACEHOLDER.to_string()))
-        }
-        AssistantPart::Media(Media::Video(_)) => {
-            Some(AssistantPart::Text("(video is input only)".into()))
-        }
-        AssistantPart::Media(Media::Document(_)) => Some(AssistantPart::Text(
-            ASSISTANT_DOCUMENT_PLACEHOLDER.to_string(),
-        )),
-        AssistantPart::Media(Media::Audio(audio)) => {
-            if assistant_audio_is_replayable(&audio, target) {
-                Some(AssistantPart::Media(Media::Audio(audio)))
-            } else {
-                let fallback = audio_fallback_text(&audio, ASSISTANT_AUDIO_PLACEHOLDER, target);
-                Some(AssistantPart::Text(fallback))
-            }
-        }
+        AssistantPart::Media(media) => Some(match assistant_media_note(&media, target) {
+            Some(note) => AssistantPart::Text(note),
+            None => AssistantPart::Media(media),
+        }),
     }
 }
 

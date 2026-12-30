@@ -452,7 +452,10 @@ pub(super) fn map_assistant_input(
                     }
                 }
             }
-            AssistantPart::Media(_) => {}
+            // This input has no form for media the assistant made.
+            AssistantPart::Media(media) => {
+                text_parts.extend(crate::transform::assistant_media_note(media, model));
+            }
             AssistantPart::ProviderMetadata(_) => {}
         }
     }
