@@ -2,28 +2,32 @@
  "schema_version": 1,
  "run": {
   "schema_version": 1,
-  "head": "ea596216f832045b4fa3c314c6c64aac76e33b88",
+  "head": "9623a2b7b6e967fc45d4844b323fb765b6c3d308",
   "source_dirty": false,
   "platform": "macOS-27.0-arm64-arm-64bit-Mach-O",
   "python": "3.14.0",
   "node": "v22.20.0",
   "octet_binary": "<target>/debug/octet",
-  "octet_sha256": "676afb76a84742d021b6121fdc852bdee762fb0aae4a08208553ec8e22c83cd0",
+  "octet_sha256": "3328150204ef2672bd383a5389358e90c856d430d7275e78ac10683d72d647eb",
   "pi_version": "1.12.0",
   "pi_dist_sha256": "da70ea177533766ad68fb57568b3aace81866447db5f3188c44976ea8d942df0",
   "dependency_lock_sha256": "7cf3de5739124f2264487102329a8a9ae5fd080b0a6b99eb3bafb8fee28b1722",
   "harness_sha256": {
-   "conformance.py": "1058da4de6c157de490d30299769a9f19fe82c7860b2b5e94ea7276576457660",
-   "drive.py": "9db4c5e149255ea4beb31553343894704c1b0dcad01e2387685607cf7a23a8c1",
+   "conformance.py": "199e0a488ce79d8882f14606d27107dd75f28dfd61090cba05c71db8e95ccb47",
+   "drive.py": "bf836f511c4034582061d3258e273ad8c3d1acc2d9e18700b0ac40bdaed22515",
    "render.mjs": "348760a26225260e9afca252f039bf4e5cd003f503e7975fe11cda4b6a5940e8",
-   "journeys.json": "ae14b154c4527014e59bea3e0ac95439f8f8f52431e5506c9e4b919906afa658"
+   "journeys.json": "12eb3ad8e2e31892f597ea66f89934c38c72c98ae2fa26c0f8e00e74d6b67cfc"
   },
-  "started_utc": "2026-12-30T00:40:41Z",
+  "started_utc": "2026-12-30T15:58:13Z",
   "pi_source_revision": "145f6b3a1f9239e82e587ad60a17290227ae1b55",
   "extensions": [
    {
     "path": "<repo>/scripts/pi-conformance/fixtures/compaction.mjs",
     "sha256": "31607fce07212f0db5a2f5cc0362d787e1f1fd633bccdfbeffb6242ce0e120a2"
+   },
+   {
+    "path": "<repo>/scripts/pi-conformance/fixtures/duration-command/index.mjs",
+    "sha256": "de8e99fe3124ee90af30f6b54d6d9e5b310e89c3d36a55fd2d06b3900a66b685"
    },
    {
     "path": "<repo>/scripts/pi-conformance/fixtures/input-handled.mjs",
@@ -95,6 +99,7 @@
    "session-operations",
    "compaction",
    "with-deps",
+   "duration-command",
    "rpc-demo",
    "hello",
    "commands",
@@ -107,12 +112,12 @@
   "scope": "isolated offline PTYs; unchanged examples and synthetic callback fixtures"
  },
  "counts": {
-  "pass": 16,
+  "pass": 17,
   "fail": 0,
   "blocked": 0,
   "skipped": 0
  },
- "comparisons": 111,
+ "comparisons": 124,
  "journeys": {
   "hook-pipeline": {
    "status": "pass",
@@ -959,8 +964,8 @@
     "ok": true,
     "pi_touched": [
      "models-store.json",
-     "sessions/--private-tmp-orec-rec-t-conf-pi-kgw_hzpy-ws--",
-     "sessions/--private-tmp-orec-rec-t-conf-pi-kgw_hzpy-ws--/2026-12-30T00-42-53-834Z_01a2c466-6209-721e-8f97-289384792284.jsonl"
+     "sessions/--private-tmp-orec-rec-t-conf-pi-fb9k4j3k-ws--",
+     "sessions/--private-tmp-orec-rec-t-conf-pi-fb9k4j3k-ws--/2026-12-30T16-00-24-429Z_01a2c7ae-636d-7499-999a-a621116ba792.jsonl"
     ],
     "current_touched": []
    },
@@ -1233,6 +1238,86 @@
    ],
    "pi_source": [
     "packages/coding-agent/examples/extensions/with-deps/index.ts:8-32"
+   ]
+  },
+  "duration-command": {
+   "status": "pass",
+   "rows": [
+    {
+     "key": "obs.command_uses_dependency",
+     "values": {
+      "pi": true,
+      "current": true
+     },
+     "current_matches_pi": true
+    },
+    {
+     "key": "obs.later_turn",
+     "values": {
+      "pi": true,
+      "current": true
+     },
+     "current_matches_pi": true
+    },
+    {
+     "key": "obs.package_untouched",
+     "values": {
+      "pi": true,
+      "current": true
+     },
+     "current_matches_pi": true
+    },
+    {
+     "key": "model.requests",
+     "values": {
+      "pi": 1,
+      "current": 1
+     },
+     "current_matches_pi": true
+    },
+    {
+     "key": "model.tools",
+     "values": {
+      "pi": {},
+      "current": {}
+     },
+     "current_matches_pi": true
+    },
+    {
+     "key": "model.conversation",
+     "values": {
+      "pi": [
+       [
+        "user",
+        "plain question"
+       ]
+      ],
+      "current": [
+       [
+        "user",
+        "plain question"
+       ]
+      ]
+     },
+     "current_matches_pi": true
+    }
+   ],
+   "agent_dir_safety": {
+    "extra_writes": [],
+    "protected_changed": [],
+    "ok": true,
+    "pi_touched": [
+     "models-store.json"
+    ],
+    "current_touched": []
+   },
+   "failures": [],
+   "surfaces": [
+    "dependency-bearing installs",
+    "commands"
+   ],
+   "pi_source": [
+    "packages/coding-agent/src/core/extensions/loader.ts:809-839"
    ]
   },
   "rpc-demo": {
@@ -1568,10 +1653,76 @@
      "current_matches_pi": true
     },
     {
+     "key": "obs.totals_follow_the_answer",
+     "values": {
+      "pi": true,
+      "current": true
+     },
+     "current_matches_pi": true
+    },
+    {
+     "key": "obs.narrow_footer_fits_one_row",
+     "values": {
+      "pi": true,
+      "current": true
+     },
+     "current_matches_pi": true
+    },
+    {
+     "key": "obs.reload_restores_default_footer",
+     "values": {
+      "pi": true,
+      "current": true
+     },
+     "current_matches_pi": true
+    },
+    {
+     "key": "obs.footer_works_after_reload",
+     "values": {
+      "pi": true,
+      "current": true
+     },
+     "current_matches_pi": true
+    },
+    {
      "key": "obs.custom_footer_removed",
      "values": {
       "pi": true,
       "current": true
+     },
+     "current_matches_pi": true
+    },
+    {
+     "key": "model.requests",
+     "values": {
+      "pi": 1,
+      "current": 1
+     },
+     "current_matches_pi": true
+    },
+    {
+     "key": "model.tools",
+     "values": {
+      "pi": {},
+      "current": {}
+     },
+     "current_matches_pi": true
+    },
+    {
+     "key": "model.conversation",
+     "values": {
+      "pi": [
+       [
+        "user",
+        "plain question"
+       ]
+      ],
+      "current": [
+       [
+        "user",
+        "plain question"
+       ]
+      ]
      },
      "current_matches_pi": true
     }
@@ -1766,16 +1917,16 @@
  },
  "supplemental": {
   "adapter": {
-   "passed": 1703,
+   "passed": 1714,
    "failed": 0,
    "skipped": 34
   },
   "native_pi": {
-   "passed": 78,
+   "passed": 80,
    "failed": 0
   },
   "coding_agent_lib": {
-   "passed": 3626,
+   "passed": 3631,
    "failed": 0,
    "ignored": 4
   },
@@ -1788,7 +1939,7 @@
    "state": "asserted",
    "test": "native_pi_terminal_input_hung_handler_fails_open_once_without_freezing_typing",
    "pi_source": "packages/tui/src/tui.ts:1503-1518",
-   "register": "docs/pi-compat-deviations.md:79"
+   "register": "docs/pi-compat-deviations.md:81"
   }
  },
  "limitations": [
