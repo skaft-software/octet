@@ -8,6 +8,7 @@
   "compaction": {"surfaces": ["compaction"], "pi_source": ["packages/coding-agent/src/core/agent-session.ts:3043-3188", "packages/coding-agent/src/core/agent-session.ts:3734-3744"]},
   "hello": {"surfaces": ["tools"], "pi_source": ["packages/coding-agent/examples/extensions/hello.ts:8-26"]},
   "with-deps": {"surfaces": ["dependency-bearing installs", "tools"], "pi_source": ["packages/coding-agent/examples/extensions/with-deps/index.ts:8-32"]},
+  "duration-command": {"surfaces": ["dependency-bearing installs", "commands"], "pi_source": ["packages/coding-agent/src/core/extensions/loader.ts:809-839"]},
   "commands": {"surfaces": ["commands", "UI dialogs"], "pi_source": ["packages/coding-agent/examples/extensions/commands.ts:15-71"]},
   "rpc-demo": {"surfaces": ["UI dialogs", "editor prefill"], "pi_source": ["packages/coding-agent/examples/extensions/rpc-demo.ts:27-115"]},
   "custom-footer": {"surfaces": ["UI components"], "pi_source": ["packages/coding-agent/examples/extensions/custom-footer.ts:15-64"]},

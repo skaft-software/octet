@@ -1,0 +1,7 @@
+{
+  "name": "conformance-duration-command",
+  "private": true,
+  "type": "module",
+  "pi": { "extensions": ["./index.mjs"] },
+  "dependencies": { "ms": "2.1.3" }
+}

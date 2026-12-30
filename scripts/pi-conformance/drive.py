@@ -87,6 +87,10 @@ class Env:
         self.env = {'TMPDIR': tmp, 'PATH': NODE_BIN + ':/usr/bin:/bin', 'HOME': self.home, 'PWD': self.ws, 'TERM': 'xterm-256color', 'LANG': 'C.UTF-8',
                     'PI_OFFLINE': '1', 'COLUMNS': str(COLUMNS), 'LINES': str(ROWS)}
         paths = [name if os.path.isabs(name) else os.path.join(EXAMPLES, name) for name in examples]
+        packages = [path for path in paths if os.path.isdir(path)]
+        if packages:  # a package folder comes from Pi's own settings, which octet reads like any user's
+            json.dump({'packages': packages}, open(self.agent + '/settings.json', 'w'))
+            paths = [path for path in paths if path not in packages] + ['--from-pi']
         done = subprocess.run(['node', ADAPTER + '/configure.mjs', '--reviewed', '--output', self.ext + '/octet-pi-compat', *paths],
                               cwd=self.ws, env=self.env, capture_output=True, text=True, timeout=60)
         self.configure_output = done.stdout + done.stderr
@@ -127,8 +131,12 @@ class Term:
                 os.execve('/usr/bin/taskset', ['taskset', '-c', os.environ['E2E_CPUS'], executable, *argv[1:]], env.env)
             os.execve(executable, argv, env.env)
         self.pid, self.fd = pid, fd
-        fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack('HHHH', ROWS, COLUMNS, 0, 0))
-        os.kill(pid, signal.SIGWINCH)
+        self.resize(COLUMNS)
+
+    def resize(self, columns):
+        self.columns = columns
+        fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack('HHHH', ROWS, columns, 0, 0))
+        os.kill(self.pid, signal.SIGWINCH)
 
     def pump(self, seconds):
         end = time.time() + seconds
@@ -151,7 +159,7 @@ class Term:
         return True
 
     def screen(self):
-        out = subprocess.run(['node', HERE + '/render.mjs', self.raw, str(COLUMNS), str(ROWS)], cwd=THIN, env=self.env.env,
+        out = subprocess.run(['node', HERE + '/render.mjs', self.raw, str(self.columns), str(ROWS)], cwd=THIN, env=self.env.env,
                              capture_output=True, text=True, check=True, timeout=10)
         return out.stdout
 

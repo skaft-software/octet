@@ -45,9 +45,11 @@ class PiEnv:
         open(self.ws + '/.pi/settings.json', 'w').write('{}')  # the octet harness workspace has it too; same project resources on both hosts
         json.dump({'providers': {'mock': {'baseUrl': provider_url.rstrip('/'), 'api': 'openai-completions', 'apiKey': 'x',
                    'models': [{'id': name, 'name': name, 'contextWindow': 32768, 'maxTokens': 4096} for name in ('probe', 'probe-next')]}}}, open(self.agent + '/models.json', 'w'))
+        paths = [x if os.path.isabs(x) else os.path.join(EXAMPLES, x) for x in examples]
+        packages = [path for path in paths if os.path.isdir(path)]
         json.dump({'defaultProvider': 'mock', 'defaultModel': 'probe', 'quietStartup': True, 'enableInstallTelemetry': False,
-                   'collapseChangelog': True, 'lastChangelogVersion': '99.0.0'}, open(self.agent + '/settings.json', 'w'))
-        self.examples = [x if os.path.isabs(x) else os.path.join(EXAMPLES, x) for x in examples]
+                   'collapseChangelog': True, 'lastChangelogVersion': '99.0.0', 'packages': packages}, open(self.agent + '/settings.json', 'w'))
+        self.examples = [path for path in paths if path not in packages]
         tmp = self.root + '/tmp'
         os.makedirs(tmp)
         self.env = {'TMPDIR': tmp, 'PATH': drive.NODE_BIN + ':/usr/bin:/bin', 'HOME': self.home, 'PWD': self.ws, 'TERM': 'xterm-256color', 'LANG': 'C.UTF-8',
@@ -199,7 +201,7 @@ def fixture_dir(name):
     """A copy of one Pi example directory whose npm dependencies are linked from the Pi install (no network):
     the same resolution `npm install` gives (`ms` 2.1.3 is the version pinned in with-deps/package.json; the
     Anthropic SDK is the one Pi itself ships)."""
-    src = os.path.join(EXAMPLES, name)
+    src = os.path.join(HERE, 'fixtures', name) if name == 'duration-command' else os.path.join(EXAMPLES, name)
     dest = os.path.join(TMP, 'pi-conformance-fixtures', name)
     if not os.path.isdir(dest + '/node_modules'):
         shutil.rmtree(dest, ignore_errors=True)
@@ -210,7 +212,7 @@ def fixture_dir(name):
         for dep in ('ms', '@anthropic-ai/sdk'):
             if os.path.exists(os.path.join(modules, dep)) and not os.path.exists(os.path.join(dest, 'node_modules', dep)):
                 os.symlink(os.path.join(modules, dep), os.path.join(dest, 'node_modules', dep))
-    return dest + '/index.ts'
+    return dest if name == 'duration-command' else dest + '/index.ts'
 
 
 def ask(term, text, expect, timeout=30):
@@ -254,12 +256,24 @@ def s_status(term, mock):
     return obs, []
 
 
+FOOTER_TOTALS = '↑1 ↓1 $0.000'  # the scripted provider reports one token each way and no price
+
+
 def s_footer(term, mock):
     command(term, '/footer', 'footer', 8)
     screen = settle(term, 2)
     obs = {'cost_in_footer': has(screen, '$0.000', 'below')}
+    ask(term, 'plain question', 'all done'); screen = settle(term)
+    obs['totals_follow_the_answer'] = has(screen, FOOTER_TOTALS, 'below')
+    term.resize(44); screen = settle(term, 2)
+    obs['narrow_footer_fits_one_row'] = len([row for row in regions(screen)['below'] if squash(row).startswith(FOOTER_TOTALS)]) == 1
+    term.resize(drive.COLUMNS); settle(term, 2)
+    command(term, '/reload'); screen = settle(term, 5)
+    obs['reload_restores_default_footer'] = not has(screen, FOOTER_TOTALS)
     command(term, '/footer'); screen = settle(term, 2)
-    obs['custom_footer_removed'] = not has(screen, '↑0 ↓0 $0.000')
+    obs['footer_works_after_reload'] = has(screen, FOOTER_TOTALS, 'below')
+    command(term, '/footer'); screen = settle(term, 2)
+    obs['custom_footer_removed'] = not has(screen, FOOTER_TOTALS)
     return obs, []
 
 
@@ -354,6 +368,12 @@ def s_with_deps(term, mock):
     obs = {'turn_finished': ask(term, 'how long is two days', 'all done')}
     obs['tool_result_in_transcript'] = has(settle(term), '2 days = 172800000 milliseconds', 'above')
     return obs, ['parse_duration']
+
+
+def s_duration_command(term, mock):
+    obs = {'command_uses_dependency': command(term, '/conform-duration 2 days', 'CONFORMANCE_DURATION 2 days = 172800000 ms', 15)}
+    obs['later_turn'] = ask(term, 'plain question', 'all done')
+    return obs, []
 
 
 def s_rpc_demo(term, mock):
@@ -516,6 +536,7 @@ def compaction_env(env):
 s_compaction.configure_env = compaction_env
 
 
+DURATION_COMMAND = 'duration-command'  # a package folder: its package.json declares the entrypoint
 SCENARIOS = {
     'hook-pipeline': ([HERE + '/fixtures/pipeline.mjs'], mock_tool('conformance_echo', {'value': 'payload'}), s_pipeline),
     'input-handled': ([HERE + '/fixtures/input-handled.mjs'], None, s_input_handled),
@@ -527,6 +548,7 @@ SCENARIOS = {
     'project-trust': (['project-trust.ts'], drive.MockProvider, s_project_trust),
     'auto-commit-on-exit': ([os.path.join(EXAMPLES, 'auto-commit-on-exit.ts')], drive.MockProvider, s_auto_commit),
     'with-deps': (['with-deps/index.ts'], lambda: drive.MockProvider('parse_duration', {'duration': '2 days'}), s_with_deps),
+    'duration-command': ([DURATION_COMMAND], None, s_duration_command),
     'rpc-demo': (['rpc-demo.ts'], None, s_rpc_demo),
     'custom-provider-anthropic': (['custom-provider-anthropic/index.ts'], None, s_provider_registration('custom-anthropic')),
     'custom-provider-gitlab-duo': (['custom-provider-gitlab-duo/index.ts'], None, s_provider_registration('gitlab-duo')),
@@ -598,7 +620,8 @@ def run_one(host, examples, mock_factory, fn, evidence=None):
     env = None
     result = {}
     try:
-        examples = [fixture_dir(path.split('/')[0]) if path in ('with-deps/index.ts', 'custom-provider-anthropic/index.ts') else path for path in examples]
+        examples = [fixture_dir(path.split('/')[0]) if path in ('with-deps/index.ts', 'custom-provider-anthropic/index.ts', DURATION_COMMAND) else path for path in examples]
+        packages = {path: tree_digest(path) for path in examples if os.path.isdir(path)}
         env = make_env(host, examples, mock.url, not getattr(fn, 'trust_prompt', False))
         if getattr(fn, 'setup', None):
             fn.setup(env.ws)
@@ -613,6 +636,8 @@ def run_one(host, examples, mock_factory, fn, evidence=None):
             term.close()
         time.sleep(1.0)
         delta = fp_delta(before, fingerprint(env.agent))
+        if packages:
+            obs['package_untouched'] = all(tree_digest(path) == digest for path, digest in packages.items())
         names = set(tools) if tools is not None else {t['function']['name'] for r in mock.requests[:1] for t in (r.get('tools') or [])} - BUILTIN_TOOLS
         result = {'obs': obs, 'model': request_view(mock, names), 'final_rows': [squash(x) for x in rows(screen) if squash(x)][:80], 'agent_dir': delta}
         if obs.get('load_error'):
@@ -678,7 +703,8 @@ def run_metadata(plan, pi_source=None):
         return subprocess.check_output(['git', *args], cwd=repo, text=True).strip()
     def digest(path):
         return hashlib.sha256(open(path, 'rb').read()).hexdigest()
-    entries = sorted({path if os.path.isabs(path) else os.path.join(EXAMPLES, path)
+    entries = sorted({HERE + '/fixtures/duration-command/index.mjs' if path == DURATION_COMMAND else
+                      path if os.path.isabs(path) else os.path.join(EXAMPLES, path)
                       for examples, _, _ in plan.values() for path in examples})
     reference = json.load(open(os.path.join(PI_DIR, 'package.json')))
     return {'schema_version': 1, 'head': git('rev-parse', 'HEAD'),

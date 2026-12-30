@@ -21,10 +21,11 @@ HOME=$(mktemp -d) TMPDIR=$(mktemp -d) E2E_OCTET="$target/ci-test/octet" \
 python3 -B scripts/pi-conformance/selftest.py
 ```
 
-The 16 representative journeys have explicit success assertions, not just equality.
-They cover nine unchanged Pi examples and seven small callback fixtures: commands,
-tools, dependency resolution, input transformation/handling, context, all three HTTP
-provider hooks, dialogs, footer/status/widgets/overlay, a custom editor, session
+The 17 representative journeys have explicit success assertions, not just equality.
+They cover nine unchanged Pi examples and eight small fixtures: commands, tools,
+a command and a tool with their own npm dependency, input transformation/handling, context, all three HTTP
+provider hooks, dialogs, footer (after an answer, on a
+narrow terminal and across `/reload`), status, widgets, overlay, a custom editor, session
 append/name/cancellation/new/setup/switch-back, actual compaction with callbacks and
 a later turn, model switching with a later request, the summary of a branch left
 through `/tree`, and members Pi added after 1.6. `journeys.json` maps each
