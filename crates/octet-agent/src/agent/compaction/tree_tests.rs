@@ -97,6 +97,7 @@ enum HookAction {
     Observe,
     Veto,
     CancelBefore,
+    CancelAfter,
     FailAfter,
 }
 struct Hook {
@@ -143,6 +144,10 @@ impl SessionOperationHook for Hook {
             match (action, before) {
                 (HookAction::Veto, true) => Ok(SessionOperationDecision::Cancel),
                 (HookAction::CancelBefore, true) => {
+                    cancellation.cancel();
+                    Ok(SessionOperationDecision::Continue)
+                }
+                (HookAction::CancelAfter, false) => {
                     cancellation.cancel();
                     Ok(SessionOperationDecision::Continue)
                 }
@@ -593,8 +598,29 @@ async fn non_root_user_summary_attaches_to_parent_and_preserves_nested_file_deta
 }
 
 #[tokio::test]
-async fn post_commit_failure_reports_durable_head_without_retry_or_rollback() {
+async fn an_observer_that_fails_after_navigation_does_not_make_it_a_failure() {
     let mut f = fixture(Reply::Normal, HookAction::FailAfter);
+    let result = f
+        .agent
+        .navigate_session_tree_with_summary(
+            f.root.clone(),
+            true,
+            None,
+            f.cancellation.clone(),
+            drop,
+        )
+        .await
+        .unwrap();
+    let summary = result.summary_entry.expect("the summary was committed");
+    assert_eq!(f.agent.session.head(), Some(summary));
+    assert_eq!(summary_count(&f.agent), 1);
+}
+
+// A failing observer is skipped, so what still ends the operation after its
+// commit is the user's cancellation.
+#[tokio::test]
+async fn post_commit_failure_reports_durable_head_without_retry_or_rollback() {
+    let mut f = fixture(Reply::Normal, HookAction::CancelAfter);
     let error = f
         .agent
         .navigate_session_tree_with_summary(

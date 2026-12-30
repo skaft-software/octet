@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::compaction::{
-    run_session_operation_hooks, session_operation_branch, SessionCompactionReason,
+    run_isolated_session_operation_hooks, session_operation_branch, SessionCompactionReason,
     SessionCompactionReplacement, SessionOperation, SessionOperationDecision,
     SessionOperationError, SessionOperationHook, SessionSourceRevision,
 };
@@ -60,12 +60,13 @@ async fn intercept_compaction(
         branch_entries: session_operation_branch(session).map_err(session_operation_error)?,
         custom_instructions: instructions.map(str::to_owned),
     };
-    match run_session_operation_hooks(
+    match run_isolated_session_operation_hooks(
         session,
         hooks,
         &operation,
         cancellation,
         SESSION_OPERATION_TIMEOUT,
+        |hook, operation, _| hook.report_skipped(operation),
     )
     .await
     .map_err(session_operation_error)?
@@ -94,7 +95,7 @@ async fn observe_compaction(
         .expect("successful compaction publishes its entry")
         .clone();
     let committed_id = entry.id.clone();
-    run_session_operation_hooks(
+    run_isolated_session_operation_hooks(
         session,
         hooks,
         &SessionOperation::Compacted {
@@ -104,6 +105,7 @@ async fn observe_compaction(
         },
         cancellation,
         SESSION_OPERATION_TIMEOUT,
+        |hook, operation, _| hook.report_skipped(operation),
     )
     .await
     .map_err(|_| {
@@ -1762,12 +1764,13 @@ impl Agent {
             old_head: old_head.clone(),
             preparation: None,
         };
-        match run_session_operation_hooks(
+        match run_isolated_session_operation_hooks(
             &mut self.session,
             &self.extensions.session_operation_hooks,
             &before,
             &cancellation,
             SESSION_OPERATION_TIMEOUT,
+            |hook, operation, _| hook.report_skipped(operation),
         )
         .await
         .map_err(session_operation_error)?
@@ -1794,7 +1797,7 @@ impl Agent {
             Some(id) => self.session.checkout(id.clone())?,
             None => self.session.checkout_root()?,
         }
-        run_session_operation_hooks(
+        run_isolated_session_operation_hooks(
             &mut self.session,
             &self.extensions.session_operation_hooks,
             &SessionOperation::Tree {
@@ -1804,6 +1807,7 @@ impl Agent {
             },
             &cancellation,
             SESSION_OPERATION_TIMEOUT,
+            |hook, operation, _| hook.report_skipped(operation),
         )
         .await
         .map_err(|_| {
@@ -1949,12 +1953,13 @@ impl Agent {
                 custom_instructions: instructions.map(str::to_owned),
             }),
         };
-        match run_session_operation_hooks(
+        match run_isolated_session_operation_hooks(
             &mut self.session,
             &self.extensions.session_operation_hooks,
             &before,
             &cancellation,
             SESSION_OPERATION_TIMEOUT,
+            |hook, operation, _| hook.report_skipped(operation),
         )
         .await
         .map_err(session_operation_error)?
@@ -2012,7 +2017,7 @@ impl Agent {
                 .expect("summary just committed")
                 .clone()
         });
-        run_session_operation_hooks(
+        run_isolated_session_operation_hooks(
             &mut self.session,
             &self.extensions.session_operation_hooks,
             &SessionOperation::Tree {
@@ -2022,6 +2027,7 @@ impl Agent {
             },
             &cancellation,
             SESSION_OPERATION_TIMEOUT,
+            |hook, operation, _| hook.report_skipped(operation),
         )
         .await
         .map_err(|_| {

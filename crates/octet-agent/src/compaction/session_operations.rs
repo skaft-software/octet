@@ -197,6 +197,9 @@ pub trait SessionOperationHook: Send + Sync {
         None
     }
 
+    /// Tell the user that `operation` went on without this hook.
+    fn report_skipped(&self, _operation: &SessionOperation) {}
+
     /// None means this implementation does not subscribe to this event.
     /// Returning a guard must install its append producer before callback polling.
     fn begin(
@@ -397,6 +400,64 @@ pub async fn run_session_operation_hooks(
     }
     if cancellation.is_cancelled() {
         return Err(SessionOperationError::Cancelled);
+    }
+    Ok(selected)
+}
+
+/// Runs the hooks in order and leaves out each one whose own callback failed,
+/// ran out of time, lost its process or proposed an unusable replacement. Pi's
+/// runner likewise reports a throwing handler and goes on with the next
+/// (pi packages/coding-agent/src/core/extensions/runner.ts:1110-1144).
+///
+/// Cancellation, vetoes, changed authority or source, and refused appends still
+/// end the operation. All hooks share `timeout`, so nothing runs after a hook
+/// that used it up.
+pub(crate) async fn run_isolated_session_operation_hooks(
+    session: &mut Session,
+    hooks: &[Arc<dyn SessionOperationHook>],
+    operation: &SessionOperation,
+    cancellation: &CancellationToken,
+    timeout: Duration,
+    mut skipped: impl FnMut(&dyn SessionOperationHook, &SessionOperation, &SessionOperationError),
+) -> Result<SessionOperationDecision, SessionOperationError> {
+    let deadline = tokio::time::Instant::now() + timeout;
+    let mut selected = SessionOperationDecision::Continue;
+    for hook in hooks {
+        let decision = run_session_operation_hooks(
+            session,
+            std::slice::from_ref(hook),
+            operation,
+            cancellation,
+            deadline.saturating_duration_since(tokio::time::Instant::now()),
+        )
+        .await;
+        match decision {
+            Ok(SessionOperationDecision::Continue) => {}
+            Ok(SessionOperationDecision::Cancel) => return Ok(SessionOperationDecision::Cancel),
+            Ok(replacement) => selected = replacement,
+            Err(error) => {
+                let isolated = match &error {
+                    SessionOperationError::Callback
+                    | SessionOperationError::Deadline
+                    | SessionOperationError::ProcessRetired => true,
+                    // An unusable replacement. After the commit this is a veto
+                    // that comes too late, which must not look like success.
+                    SessionOperationError::InvalidDecision => matches!(
+                        operation,
+                        SessionOperation::BeforeCompact { .. }
+                            | SessionOperation::BeforeTree { .. }
+                    ),
+                    _ => false,
+                };
+                if !isolated {
+                    return Err(error);
+                }
+                skipped(hook.as_ref(), operation, &error);
+                if matches!(error, SessionOperationError::Deadline) {
+                    break;
+                }
+            }
+        }
     }
     Ok(selected)
 }

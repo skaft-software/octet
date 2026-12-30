@@ -15,6 +15,25 @@ enum Action {
     Replace,
     RewindOnce,
     Observe,
+    /// Every callback fails.
+    Fail,
+    /// No callback ever answers.
+    Hang,
+    /// The replacement summary is unusable.
+    ReplaceWithNothing,
+}
+/// A callback that fails, or never answers.
+struct Broken {
+    hangs: bool,
+}
+impl SessionOperationInvocation for Broken {
+    fn take_future(&mut self) -> SessionOperationFuture {
+        if self.hangs {
+            Box::pin(std::future::pending())
+        } else {
+            Box::pin(async { Err("callback failed".into()) })
+        }
+    }
 }
 struct Interceptor {
     action: Action,
@@ -27,15 +46,26 @@ impl SessionOperationHook for Interceptor {
         operation: &SessionOperation,
     ) -> Result<Option<Box<dyn SessionOperationInvocation>>, String> {
         self.seen.lock().unwrap().push(operation.clone());
+        if matches!(self.action, Action::Fail | Action::Hang) {
+            return Ok(Some(Box::new(Broken {
+                hangs: matches!(self.action, Action::Hang),
+            })));
+        }
         let decision = match operation {
             SessionOperation::BeforeCompact { first_kept, .. } => match self.action {
                 Action::Cancel => SessionOperationDecision::Cancel,
-                Action::Replace => SessionOperationDecision::ReplaceCompaction {
-                    replacement: SessionCompactionReplacement {
-                        summary: "real extension handoff".into(),
-                        first_kept: first_kept.clone(),
-                    },
-                },
+                Action::Replace | Action::ReplaceWithNothing => {
+                    SessionOperationDecision::ReplaceCompaction {
+                        replacement: SessionCompactionReplacement {
+                            summary: if matches!(self.action, Action::Replace) {
+                                "real extension handoff".into()
+                            } else {
+                                " ".into()
+                            },
+                            first_kept: first_kept.clone(),
+                        },
+                    }
+                }
                 Action::RewindOnce
                     if self
                         .seen
@@ -55,7 +85,9 @@ impl SessionOperationHook for Interceptor {
                         },
                     }
                 }
-                Action::RewindOnce | Action::Observe => SessionOperationDecision::Continue,
+                Action::RewindOnce | Action::Observe | Action::Fail | Action::Hang => {
+                    SessionOperationDecision::Continue
+                }
             },
             SessionOperation::BeforeTree { .. } if matches!(self.action, Action::Cancel) => {
                 SessionOperationDecision::Cancel
@@ -115,6 +147,16 @@ fn agent(
     Arc<AtomicUsize>,
     tempfile::TempDir,
 ) {
+    agent_with(&[action])
+}
+fn agent_with(
+    actions: &[Action],
+) -> (
+    Agent,
+    Arc<Mutex<Vec<SessionOperation>>>,
+    Arc<AtomicUsize>,
+    tempfile::TempDir,
+) {
     let workspace = tempfile::tempdir().unwrap();
     let mut model = octet_ai::ModelCatalog::builtin()
         .unwrap()
@@ -130,10 +172,12 @@ fn agent(
         Arc::new(LocalProvider(calls.clone())),
     );
     let mut host = ExtensionHost::new();
-    host.session_operation_hook(Interceptor {
-        action,
-        seen: seen.clone(),
-    });
+    for action in actions {
+        host.session_operation_hook(Interceptor {
+            action: *action,
+            seen: seen.clone(),
+        });
+    }
     let mut agent = Agent::new(AgentConfig {
         client,
         model,
@@ -631,4 +675,51 @@ async fn tree_observation_follows_real_synced_checkout_and_survives_reopen() {
             .head(),
         Some(target)
     );
+}
+
+fn compaction_summaries(agent: &Agent) -> Vec<String> {
+    let entries = agent.session.entries().iter();
+    entries
+        .filter_map(|entry| match &entry.value {
+            EntryValue::Compaction { summary, .. } => Some(summary.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_broken_compaction_hook_never_fails_the_turn_that_needs_the_room() {
+    for action in [Action::Fail, Action::Hang, Action::ReplaceWithNothing] {
+        let (mut agent, _seen, _calls, _dir) = agent(action);
+        agent.complete("a short next prompt").await.unwrap();
+        assert_eq!(compaction_summaries(&agent), ["local summary"]);
+    }
+}
+
+#[tokio::test]
+async fn a_failing_compaction_hook_leaves_the_other_extensions_in_charge() {
+    let (mut agent, _seen, _calls, _dir) = agent_with(&[Action::Fail, Action::Replace]);
+    agent.complete("a short next prompt").await.unwrap();
+    assert_eq!(compaction_summaries(&agent), ["real extension handoff"]);
+
+    let (mut agent, _seen, calls, _dir) = agent_with(&[Action::Fail, Action::Cancel]);
+    agent.complete("a short next prompt").await.unwrap();
+    assert!(compaction_summaries(&agent).is_empty(), "the veto was lost");
+    assert_eq!(calls.load(Ordering::Relaxed), 1);
+}
+
+#[tokio::test]
+async fn a_failing_hook_does_not_stop_manual_compaction_or_navigation() {
+    let (mut agent, _seen, _calls, _dir) = agent(Action::Fail);
+    let target = agent.session.entries()[0].id.clone();
+    agent
+        .compact_session_with_instructions(None, CancellationToken::default(), drop)
+        .await
+        .unwrap();
+    assert_eq!(compaction_summaries(&agent), ["local summary"]);
+    agent
+        .navigate_session_tree(Some(target.clone()), CancellationToken::default())
+        .await
+        .unwrap();
+    assert_eq!(agent.session.head(), Some(target));
 }

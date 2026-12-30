@@ -177,9 +177,31 @@ impl ExtensionProcess {
     }
 }
 
+fn operation_hook(operation: &SessionOperation) -> (ExtensionHook, &'static str) {
+    match operation {
+        SessionOperation::BeforeCompact { .. } => (
+            ExtensionHook::SessionBeforeCompact,
+            "session_before_compact",
+        ),
+        SessionOperation::Compacted { .. } => (ExtensionHook::SessionCompact, "session_compact"),
+        SessionOperation::BeforeTree { .. } => {
+            (ExtensionHook::SessionBeforeTree, "session_before_tree")
+        }
+        SessionOperation::Tree { .. } => (ExtensionHook::SessionTree, "session_tree"),
+        SessionOperation::ModelTurnStart { .. } => {
+            (ExtensionHook::ModelTurnStart, "model_turn_start")
+        }
+        SessionOperation::ModelTurnEnd { .. } => (ExtensionHook::ModelTurnEnd, "model_turn_end"),
+    }
+}
+
 impl SessionOperationHook for ExtensionProcess {
     fn failure_notice_name(&self) -> Option<&str> {
         Some(&self.descriptor().manifest.name)
+    }
+
+    fn report_skipped(&self, operation: &SessionOperation) {
+        self.notify_skipped_hook(operation_hook(operation).1);
     }
 
     fn begin(
@@ -187,14 +209,7 @@ impl SessionOperationHook for ExtensionProcess {
         session: &Session,
         operation: &SessionOperation,
     ) -> Result<Option<Box<dyn SessionOperationInvocation>>, String> {
-        let hook = match operation {
-            SessionOperation::BeforeCompact { .. } => ExtensionHook::SessionBeforeCompact,
-            SessionOperation::Compacted { .. } => ExtensionHook::SessionCompact,
-            SessionOperation::BeforeTree { .. } => ExtensionHook::SessionBeforeTree,
-            SessionOperation::Tree { .. } => ExtensionHook::SessionTree,
-            SessionOperation::ModelTurnStart { .. } => ExtensionHook::ModelTurnStart,
-            SessionOperation::ModelTurnEnd { .. } => ExtensionHook::ModelTurnEnd,
-        };
+        let (hook, _) = operation_hook(operation);
         if !self.inner.contributions.hooks.contains(&hook) {
             return Ok(None);
         }

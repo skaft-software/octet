@@ -46,6 +46,7 @@
 - Keep every other tool working when the Pi adapter crashes, including one that is already running, instead of failing each call.
 - See when an extension's tool hook fails: a skipped hook shows a warning, and a tool it stopped names the extension.
 - See when octet gives up on an extension that keeps crashing, and that `/reload` starts it again, instead of losing its tools silently.
+- Keep working when an extension's compaction or `/tree` hook fails: octet skips the hook with a warning instead of failing each turn.
 - Stop ending extension-provider turns, such as Claude, after 30 quiet seconds or 5 minutes in total; the limits are now 15 and 60 minutes.
 - Keep other turns and subagents running when a cancelled extension-provider turn sends late output, instead of closing the shared connection.
 - Stop a Python extension within seconds of octet being killed, even if one of its handlers never returns (Python SDK).

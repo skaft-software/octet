@@ -27,14 +27,10 @@ impl SessionOperationInvocation for CompactReply {
         let decision = self.decision.take().unwrap();
         let completion = self.completion.take();
         let settled = self.after_settled.clone();
-        let fail = self.fail_after;
         Box::pin(async move {
             if let Some(completion) = completion {
                 completion.await.unwrap();
                 settled.store(true, Ordering::Release);
-                if fail {
-                    return Err("after-hook failure".into());
-                }
             }
             Ok(decision)
         })
@@ -56,6 +52,11 @@ impl SessionOperationInvocation for CompactReply {
                 reasoning_mode: None,
             })
             .map_err(|error| error.to_string())?;
+        if self.fail_after {
+            // A failing observer is skipped; a refused native write is not.
+            self.after_settled.store(true, Ordering::Release);
+            return Err("native append refused".into());
+        }
         self.append = false;
         self.completed.take().unwrap().send(()).unwrap();
         Ok(())

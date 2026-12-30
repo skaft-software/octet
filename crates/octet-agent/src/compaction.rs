@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use crate::session::{Entry, EntryId, EntryValue, Session, SessionError};
 
 mod session_operations;
+pub(crate) use session_operations::run_isolated_session_operation_hooks;
 pub use session_operations::{
     run_session_operation_hooks, session_operation_branch, ModelTurnAssistantMetadata,
     SessionCompactionReason, SessionCompactionReplacement, SessionOperation,

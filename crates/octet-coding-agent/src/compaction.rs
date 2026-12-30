@@ -666,7 +666,7 @@ pub(crate) mod tests {
     }
 
     #[tokio::test]
-    async fn frontend_compaction_honors_hooks_restores_policy_and_retains_committed_failure() {
+    async fn frontend_compaction_honors_hooks_restores_policy_and_survives_a_failing_observer() {
         for (veto, fail_after) in [(true, false), (false, false), (false, true)] {
             let seen = Arc::new(Mutex::new(Vec::new()));
             let (_directory, mut app) = app_for_session_operation(ManualSessionHook {
@@ -716,11 +716,8 @@ pub(crate) mod tests {
                 assert_eq!(app.agent.session().head(), head);
             } else {
                 assert_eq!(events.len(), 2);
-                if fail_after {
-                    assert!(result.unwrap_err().to_string().contains("do not retry"));
-                } else {
-                    assert_eq!(result.unwrap(), CompactionOutcome::Compacted { elided: 3 });
-                }
+                // An observer that fails after the commit changes nothing.
+                assert_eq!(result.unwrap(), CompactionOutcome::Compacted { elided: 3 });
                 assert_ne!(app.agent.session().head(), head);
                 assert!(
                     matches!(&latest_compaction(app.agent.session()).unwrap().value,

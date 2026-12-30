@@ -4,7 +4,7 @@
 //! overlap the next response, so provider completion alone cannot end a turn.
 use super::*;
 use crate::compaction::{
-    run_session_operation_hooks, ModelTurnAssistantMetadata, SessionOperation,
+    run_isolated_session_operation_hooks, ModelTurnAssistantMetadata, SessionOperation,
     SessionOperationError, SessionOperationHook,
 };
 
@@ -170,26 +170,15 @@ impl<'a> ModelTurnHooks<'a> {
         operation: SessionOperation,
         cancellation: &CancellationToken,
     ) -> Result<(), Box<FinishReason>> {
-        let deadline = tokio::time::Instant::now() + MODEL_TURN_HOOK_TIMEOUT;
-        for hook in self.hooks {
-            let result = run_session_operation_hooks(
-                session,
-                std::slice::from_ref(hook),
-                &operation,
-                cancellation,
-                deadline.saturating_duration_since(tokio::time::Instant::now()),
-            )
-            .await;
-            let Err(error) = result else { continue };
-            if matches!(
-                error,
-                SessionOperationError::Callback
-                    | SessionOperationError::Deadline
-                    | SessionOperationError::ProcessRetired
-            ) {
-                // Pi reports a throwing observer and continues the response:
-                // packages/coding-agent/src/core/extensions/runner.ts:1096-1123.
-                let phase = match &operation {
+        let warnings = &mut self.warnings;
+        let result = run_isolated_session_operation_hooks(
+            session,
+            self.hooks,
+            &operation,
+            cancellation,
+            MODEL_TURN_HOOK_TIMEOUT,
+            |hook, operation, error| {
+                let phase = match operation {
                     SessionOperation::ModelTurnStart { .. } => "start",
                     SessionOperation::ModelTurnEnd { .. } => "end",
                     _ => unreachable!("model-turn observations only"),
@@ -200,16 +189,15 @@ impl<'a> ModelTurnHooks<'a> {
                     "hook failed and was skipped"
                 };
                 let name = hook.failure_notice_name().unwrap_or("extension");
-                self.warnings.push(AgentEvent::ExtensionObservationWarning {
+                warnings.push(AgentEvent::ExtensionObservationWarning {
                     message: format!(
                         "{name}: model response {phase} {happened}. Response continues. Session history is saved. Update or disable the extension if this keeps happening.",
                     ),
                 });
-                if matches!(error, SessionOperationError::Deadline) {
-                    break; // Keep one shared budget, not one timeout per observer.
-                }
-                continue;
-            }
+            },
+        )
+        .await;
+        if let Err(error) = result {
             // Cancellation, vetoes, owner/source changes and failed private
             // appends remain fail-closed. Only callback failures are isolated.
             self.stopped = true;
