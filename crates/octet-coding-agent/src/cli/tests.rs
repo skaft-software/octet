@@ -3431,6 +3431,23 @@ fn sessions_subcommands_do_not_consume_the_positional_prompt() {
 }
 
 #[test]
+fn extensions_names_the_extension_command_instead_of_starting_a_prompt() {
+    let args = ["octet", "extensions", "list"];
+    let cli = Cli::try_parse_from(args).unwrap();
+    assert!(cli.message.is_none(), "{:?} is not a prompt", cli.message);
+    assert!(matches!(
+        cli.command,
+        Some(TopLevelCommand::Extension {
+            command: ExtensionCommand::List
+        })
+    ));
+    assert!(invocation_has_top_level_subcommand(
+        &args.map(OsString::from),
+        &[]
+    ));
+}
+
+#[test]
 fn extension_package_commands_parse_without_a_prompt() {
     let cli = Cli::try_parse_from(["octet", "extension", "install", "octet-subagents"]).unwrap();
     assert!(cli.message.is_none());

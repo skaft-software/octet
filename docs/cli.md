@@ -329,6 +329,8 @@ octet extension update --all
 octet extension remove NAME
 ```
 
+`octet extensions` is another name for `octet extension`.
+
 The executable catalog is `octet-codemode`, `octet-computer-use`, `octet-mcp`,
 `octet-pi-compat`, `octet-subagents` and `octet-web-search`. See
 [Pi compatibility](pi-compatibility.md) for adapter setup. Checksummed bundles are validated in staging

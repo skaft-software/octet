@@ -299,11 +299,19 @@ Resource discovery is reserved only if a reviewed factory registered
 consumer. Late resource subscriptions require reconfiguration, not silent
 activation. Capture alone does not qualify native resource loading.
 
-In that workspace, inspect `octet extensions list`, then explicitly enable and
-trust the generated extension with the normal [extension
-commands](extensions.md). Alternatively use octet's interactive
-extension manager. Keep the Node package at its configured absolute path;
-the generated manifest references it. Node dependencies are extension-local.
+Then trust that workspace and enable the generated extension:
+
+```sh
+octet --workspace-trusted --enable-extension octet-pi-compat
+```
+
+You can also start `octet --workspace-trusted` there and turn it on in
+`/extensions`, which doesn't show a project's extensions until the workspace is
+trusted. In safe mode it also needs [host authority](extensions.md).
+`octet extension list` shows installed bundles only, not generated extensions.
+
+Keep the Node package at its configured absolute path; the generated manifest
+references it. Node dependencies are extension-local.
 
 ## Cached Pi chrome at first paint
 

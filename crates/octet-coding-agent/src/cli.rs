@@ -263,6 +263,7 @@ pub enum TopLevelCommand {
         command: crate::herdr::HerdrCommand,
     },
     /// Install and manage extension packages.
+    #[command(visible_alias = "extensions")]
     Extension {
         #[command(subcommand)]
         command: ExtensionCommand,
