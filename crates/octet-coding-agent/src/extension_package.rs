@@ -173,6 +173,14 @@ async fn update_all_official(root: &Path) -> anyhow::Result<()> {
         return Ok(());
     }
     let updates = bundles.iter().map(|bundle| async {
+        // The user's own build of an official extension isn't ours to replace.
+        if bundle.local {
+            crate::output::stdout_line(format!(
+                "{0} was installed from a local archive, so it stays as it is. Run `octet extension update {0}` for the official version.",
+                bundle.id
+            ));
+            return true;
+        }
         // Official bundles share octet's version. An older one may still run.
         if bundle.version == env!("CARGO_PKG_VERSION") {
             crate::output::stdout_line(format!("{} is up to date.", bundle.id));
@@ -203,7 +211,7 @@ async fn update_all_official(root: &Path) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Whether `octet extension update` can replace the bundle with this manifest.
+/// Whether `octet extension update --all` replaces the bundle with this manifest.
 pub(crate) fn can_update(manifest: &Path) -> bool {
     let Some(bundle) = manifest.parent() else {
         return false;
@@ -211,7 +219,7 @@ pub(crate) fn can_update(manifest: &Path) -> bool {
     let official = bundle
         .file_name()
         .and_then(|name| name.to_str())
-        .is_some_and(crate::extension_bundle::is_official_bundle);
+        .is_some_and(|id| crate::extension_bundle::is_official_install(bundle, id));
     official
         && extensions_root().is_ok_and(|root| {
             bundle

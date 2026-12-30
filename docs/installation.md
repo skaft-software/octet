@@ -107,8 +107,8 @@ archive, path and trust checks are still required.
 ## Update and release notes
 
 Run `octet update` to update through the channel that installed the binary, then
-restart octet. The update also brings installed official extensions up to date. If
-that part fails, the old bundles stay in place and `octet extension update --all`
+restart octet. The update also brings installed official extensions up to date,
+except those you installed from a local archive with `--path`. If that part fails, the old bundles stay in place and `octet extension update --all`
 tries again; until then, bundles from 0.10.11 on [keep working through the next
 minor series](extensions.md#compatibility). On Windows, an `install-octet.ps1` installation in its default
 `%LOCALAPPDATA%\Programs\octet\bin` directory is updated by re-running the

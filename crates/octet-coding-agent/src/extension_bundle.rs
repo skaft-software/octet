@@ -55,6 +55,8 @@ pub(super) struct InstalledBundle {
     pub api_version: String,
     pub requires_octet: String,
     pub source: String,
+    /// Installed from the user's own archive, not from an octet release.
+    pub local: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -696,6 +698,13 @@ fn validate_install_record(record: &InstallRecord, expected_id: &str) -> anyhow:
     Ok(())
 }
 
+/// Whether this directory holds a bundle that octet installed from a release.
+pub(super) fn is_official_install(bundle: &Path, id: &str) -> bool {
+    is_official_bundle(id)
+        && load_install_record(bundle, id)
+            .is_ok_and(|record| record.source_kind == BundleSourceKind::Official)
+}
+
 pub(super) fn list_installed(root: &Path) -> anyhow::Result<Vec<InstalledBundle>> {
     #[cfg(windows)]
     let _lock = match crate::extension_package::lock_existing(root)? {
@@ -736,6 +745,7 @@ pub(super) fn list_installed(root: &Path) -> anyhow::Result<Vec<InstalledBundle>
             api_version: record.api_version,
             requires_octet: record.requires_octet,
             source: record.source,
+            local: record.source_kind == BundleSourceKind::Local,
         });
     }
     installed.sort_by(|left, right| left.id.cmp(&right.id));

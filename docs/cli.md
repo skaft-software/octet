@@ -340,8 +340,11 @@ Windows uses locked, recoverable replacement, not an atomic swap. Close programs
 using a Windows bundle before updating; after an interruption, `octet extension
 list` or global managed discovery recovers the pending update. See
 [Windows update recovery](windows.md#managed-extension-updates-unreleased).
-`--all` (or `/extensions install` in the TUI) installs every catalog bundle that
-is not installed yet and leaves installed ones untouched. Nothing runs at install: no hook, dependency setup, activation,
+`install --all` (or `/extensions install` in the TUI) installs every catalog bundle
+that is not installed yet and leaves installed ones untouched. `update --all`
+updates the official bundles you installed from a release; one you installed with
+`--path` stays as it is until you run `octet extension update NAME`.
+Nothing runs at install: no hook, dependency setup, activation,
 trust or launch. Packaged skills must be loaded explicitly. See
 [Extensions](extensions.md).
 

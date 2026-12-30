@@ -56,6 +56,13 @@ impl Fixture {
         fs::write(bundle.join("install.json"), record.to_string()).unwrap();
     }
 
+    /// Makes an installed bundle one that came from the user's own archive.
+    fn mark_local(&self, id: &str) {
+        let path = self.bundle(id).join("install.json");
+        let record = fs::read_to_string(&path).unwrap();
+        fs::write(path, record.replace("\"official\"", "\"local\"")).unwrap();
+    }
+
     fn run(&self, args: &[&str]) -> Output {
         let root: &Path = self.0.path();
         Command::new(env!("CARGO_BIN_EXE_octet"))
@@ -114,6 +121,18 @@ async fn startup_names_outdated_extensions_once_with_the_command_that_updates_th
     let output = fixture.run(&["--model", "custom/local/probe", "--print", "go"]);
     let stderr = String::from_utf8(output.stderr).unwrap();
     assert!(output.status.success() && stderr.is_empty(), "{stderr}");
+
+    // `update --all` skips a bundle from a local archive, so it is no advice here.
+    fixture.install("octet-mcp", "0.10.1");
+    fixture.mark_local("octet-mcp");
+    let output = fixture.run(&["--model", "custom/local/probe", "--print", "go"]);
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(output.status.success(), "{stderr}");
+    assert!(
+        stderr.contains("octet-mcp") && stderr.contains("0.10.1"),
+        "{stderr}"
+    );
+    assert!(!stderr.contains("update --all"), "{stderr}");
 }
 
 #[test]
@@ -145,4 +164,21 @@ fn update_all_leaves_current_bundles_alone_and_keeps_old_ones_when_it_fails() {
     let failed = fixture.run(&["extension", "update", "--all"]);
     let stderr = String::from_utf8_lossy(&failed.stderr);
     assert!(stderr.contains("Could not update octet-mcp"), "{stderr}");
+}
+
+#[test]
+fn update_all_leaves_a_bundle_from_a_local_archive_alone() {
+    let fixture = Fixture::new();
+    fixture.install("octet-mcp", "0.10.1");
+    fixture.mark_local("octet-mcp");
+    let output = fixture.run(&["extension", "update", "--all"]);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    // Nothing was tried, so the unreachable release server is no failure.
+    assert!(output.status.success(), "{stderr}");
+    assert!(
+        stdout.contains("octet-mcp was installed from a local archive")
+            && stdout.contains("octet extension update octet-mcp"),
+        "{stdout}"
+    );
 }
