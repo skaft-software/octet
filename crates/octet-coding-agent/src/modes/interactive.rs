@@ -6927,7 +6927,7 @@ async fn extension_management_menu(
                 shell,
                 input,
                 "Extensions",
-                "No executable extension bundles are installed.\n\nInstall all five first-party extensions with `/extensions install`, or one with `octet extension install <name>`.".into(),
+                "No executable extension bundles are installed.\n\nInstall every first-party extension with `/extensions install`, or one with `octet extension install <name>`.".into(),
             )
             .await?;
             return Ok(app);
