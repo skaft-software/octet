@@ -255,6 +255,91 @@ async fn idle_export_of_an_empty_session_reports_instead_of_ending_the_session()
 }
 
 #[tokio::test]
+async fn a_refused_idle_command_reports_instead_of_ending_the_session() {
+    let (_workspace, app) = crate::compaction::tests::app_for_estimate();
+    let mut shell = InteractiveShell::test_shell();
+    let mut app = Box::new(app);
+    for (command, expected) in [
+        (Command::Resume(Some("missing".into())), "was not found"),
+        (Command::Thinking(Some("nope".into())), "invalid thinking"),
+        (Command::Thinking(Some("high".into())), "is not supported"),
+        (Command::Name(Some("n".repeat(200))), "at most 120"),
+    ] {
+        let mut goal_deadline = None;
+        let mut idle_input = EventStream::new();
+        let mut reload =
+            crate::reload::ReloadSupervisor::new(crate::reload::ReloadSettings::disabled());
+        let label = format!("{command:?}");
+        shell.clear_error();
+        let outcome = run_idle_command(
+            *app,
+            &mut shell,
+            &mut idle_input,
+            command,
+            &mut goal_deadline,
+            None,
+            &mut reload,
+        )
+        .await;
+        app = match outcome {
+            Ok(IdleCommandOutcome::Continue(app)) => app,
+            Ok(_) => panic!("{label} did not return to the composer"),
+            Err(error) => panic!("{label} would end octet: {error}"),
+        };
+        assert!(
+            shell
+                .debug_error()
+                .is_some_and(|error| error.contains(expected)),
+            "{label}: {:?}",
+            shell.debug_error()
+        );
+    }
+}
+
+#[test]
+fn a_queued_resume_of_a_missing_session_reports_and_keeps_the_session() {
+    async fn resume_missing() {
+        let (_workspace, app) = crate::compaction::tests::app_for_estimate();
+        let path = app.agent.session().path().to_owned();
+        let mut shell = InteractiveShell::test_shell();
+        let mut queue = VecDeque::from([PendingIdleAction::ResumeSession(Some("missing".into()))]);
+        let mut reload =
+            crate::reload::ReloadSupervisor::new(crate::reload::ReloadSettings::disabled());
+        let app = Box::pin(apply_pending_actions(
+            app,
+            &mut shell,
+            &mut EventStream::new(),
+            &mut queue,
+            &mut None,
+            None,
+            &mut None,
+            &mut reload,
+        ))
+        .await;
+        let app = match app {
+            Ok(app) => app,
+            Err(error) => panic!("octet would exit: {error}"),
+        };
+        assert_eq!(app.agent.session().path(), path);
+        let error = shell.debug_error().unwrap_or_default();
+        assert!(error.contains("was not found"), "{error}");
+    }
+    // Unoptimized, this consumer needs more than a test thread's 2 MiB.
+    std::thread::Builder::new()
+        .stack_size(8 * 1024 * 1024)
+        .spawn(|| {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on(resume_missing());
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+#[tokio::test]
 async fn foreground_title_tracks_idle_name_new_resume_fork_and_clear() {
     let (_workspace, app) = crate::compaction::tests::app_for_estimate();
     let mut shell = InteractiveShell::test_shell();

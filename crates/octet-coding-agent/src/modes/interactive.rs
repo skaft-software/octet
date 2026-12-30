@@ -9245,17 +9245,19 @@ async fn apply_pending_actions(
                 )
                 .await?;
             }
-            PendingIdleAction::ResumeSession(Some(id)) => {
-                let path = app.sessions.path_by_id(&id)?;
-                app = change_session(
-                    app,
-                    shell,
-                    input,
-                    Reconfig::Resume(path),
-                    Some("queued session resumed"),
-                )
-                .await?;
-            }
+            PendingIdleAction::ResumeSession(Some(id)) => match app.sessions.path_by_id(&id) {
+                Ok(path) => {
+                    app = change_session(
+                        app,
+                        shell,
+                        input,
+                        Reconfig::Resume(path),
+                        Some("queued session resumed"),
+                    )
+                    .await?;
+                }
+                Err(error) => shell.error(error.to_string()),
+            },
             PendingIdleAction::ResumeSession(None) => {
                 if let Some(path) = pick_session_path(
                     shell,
@@ -11128,15 +11130,17 @@ async fn run_idle_command_inner(
                 .ok_or_else(|| anyhow::anyhow!("current session has no valid id"))?
                 .to_owned();
             match name {
-                Some(name) => {
-                    let metadata = app.sessions.rename(&id, &name)?;
-                    shell.set_session_name(metadata.name.as_deref());
-                    shell.notice(format!(
-                        "session named {}",
-                        metadata.name.as_deref().unwrap_or("(unnamed)")
-                    ));
-                    request_extension_ui(shell, &mut app);
-                }
+                Some(name) => match app.sessions.rename(&id, &name) {
+                    Ok(metadata) => {
+                        shell.set_session_name(metadata.name.as_deref());
+                        shell.notice(format!(
+                            "session named {}",
+                            metadata.name.as_deref().unwrap_or("(unnamed)")
+                        ));
+                        request_extension_ui(shell, &mut app);
+                    }
+                    Err(error) => shell.error(error.to_string()),
+                },
                 None => {
                     let metadata = app.sessions.load_metadata(&id)?;
                     shell.notice(format!(
@@ -11339,19 +11343,22 @@ async fn run_idle_command_inner(
             })
             .await?;
         }
-        Command::Resume(Some(id)) => {
-            let path = app.sessions.path_by_id(&id)?;
-            app = boxed_idle_app_action(app, |app| {
-                change_session(
-                    app,
-                    shell,
-                    input,
-                    Reconfig::Resume(path),
-                    Some("resumed session"),
-                )
-            })
-            .await?;
-        }
+        // A refused argument is a report, never a reason to end the session.
+        Command::Resume(Some(id)) => match app.sessions.path_by_id(&id) {
+            Ok(path) => {
+                app = boxed_idle_app_action(app, |app| {
+                    change_session(
+                        app,
+                        shell,
+                        input,
+                        Reconfig::Resume(path),
+                        Some("resumed session"),
+                    )
+                })
+                .await?;
+            }
+            Err(error) => shell.error(error.to_string()),
+        },
         Command::Resume(None) => {
             if let Some(path) = pick_session_path(
                 shell,
@@ -11426,13 +11433,18 @@ async fn run_idle_command_inner(
             .await?;
         }
         Command::Thinking(Some(level)) => {
-            let level = ThinkingLevel::parse(&level)?;
-            let reasoning =
-                requested_thinking_to_reasoning(level, &app.model, app.subagents_available())?;
-            app = boxed_idle_app_action(app, |app| {
-                select_thinking(app, shell, input, reasoning, None, reload)
-            })
-            .await?;
+            let reasoning = ThinkingLevel::parse(&level).and_then(|level| {
+                requested_thinking_to_reasoning(level, &app.model, app.subagents_available())
+            });
+            match reasoning {
+                Ok(reasoning) => {
+                    app = boxed_idle_app_action(app, |app| {
+                        select_thinking(app, shell, input, reasoning, None, reload)
+                    })
+                    .await?;
+                }
+                Err(error) => shell.error(format!("thinking unchanged: {error}")),
+            }
         }
         Command::Debug => {
             let rendered = shell.dump_rendered_frame().await;
