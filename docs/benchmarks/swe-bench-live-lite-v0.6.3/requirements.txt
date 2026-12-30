@@ -1,7 +1,7 @@
 # Direct runtime dependencies for Python 3.12.
 # The evaluator implementation itself is pinned by its immutable Git commit.
 docker==7.2.0
-pyarrow==25.0.1
+pyarrow==26.0.1
 datasets==5.0.1
 python-dotenv==1.2.3
 unidiff==1.0.0
