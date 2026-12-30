@@ -13,6 +13,8 @@ pub(super) struct Snapshot {
     sequence: u64,
     last_dispatched_at_ms: Option<u64>,
     last_completed_at_ms: Option<u64>,
+    #[serde(default)]
+    guards_tools: Option<bool>,
     callbacks: Vec<Callback>,
 }
 
@@ -31,6 +33,7 @@ struct Callback {
 #[derive(Default)]
 pub(super) struct Progress {
     sequence: u64,
+    guards_tools: Option<bool>,
     callbacks: Vec<(Callback, Option<Instant>)>,
 }
 
@@ -67,6 +70,7 @@ impl Progress {
             return Ok(());
         }
         self.sequence = snapshot.sequence;
+        self.guards_tools = snapshot.guards_tools;
         let now = Instant::now();
         // A callback past its deadline keeps reporting `remaining_ms: 0`, so a
         // fresh `now + grace` on every probe answer would never expire. Keep the
@@ -89,6 +93,13 @@ impl Progress {
             })
             .collect();
         Ok(())
+    }
+
+    /// Whether a tool must wait for this process to approve it. A declared
+    /// `before_tool_call` hook is a guard unless the dispatcher says that
+    /// nothing in it checks tools.
+    pub(super) fn guards_tools(&self) -> bool {
+        self.guards_tools != Some(false)
     }
 
     fn overdue(&self) -> Option<String> {
@@ -371,7 +382,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn dispatcher_interrupted_guard_leaves_native_tool_admission_open() {
+    async fn dispatcher_interrupted_guard_blocks_its_tool_and_later_ones_while_stopped() {
         let (temp, process) = adapter(
             "export default pi => pi.on('tool_call', () => { while (true) {} });",
             40,
@@ -389,20 +400,24 @@ mod tests {
             progress: ToolProgressSink::null(),
             cancellation: crate::CancellationToken::default(),
         };
-        let result = tokio::time::timeout(
-            Duration::from_secs(4),
-            process.transform_tool_call("read", &serde_json::json!({}), &context),
-        )
-        .await
-        .unwrap();
-        assert!(matches!(result, Ok(None)), "{result:?}");
-        // A stopped generation cannot fail every subsequent tool either.
-        assert!(matches!(
-            process
-                .transform_tool_call("read", &serde_json::json!({}), &context)
-                .await,
-            Ok(None)
-        ));
+        // The extension is unsupervised here, so it stays stopped: an immediate
+        // retry by the model must not slip past the guard.
+        for _ in 0..2 {
+            let error = tokio::time::timeout(
+                Duration::from_secs(4),
+                process.transform_tool_call("read", &serde_json::json!({}), &context),
+            )
+            .await
+            .expect("an interrupted guard must not hold the turn")
+            .unwrap_err();
+            assert!(
+                error
+                    .message
+                    .contains("stopped before it could check this tool call"),
+                "{error:?}"
+            );
+            assert!(error.policy_denial_code().is_some());
+        }
         process.shutdown().await;
     }
 

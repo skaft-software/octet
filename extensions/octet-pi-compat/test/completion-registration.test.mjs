@@ -3,14 +3,17 @@ import assert from 'node:assert/strict';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { Runtime } from '../lib/runtime.mjs';
 import { ExtensionIssues } from '../lib/issues.mjs';
+import { Dispatcher } from '../lib/dispatcher.mjs';
 import { commandCompletions } from '../lib/completions.mjs';
 
 // These partial runtimes bypass the constructor to hold the initialize writer
-// receipt. `receive()` flushes the issue publisher before every reply, so each
-// one provides the same collaborator the constructor wires.
+// receipt. `receive()` flushes the issue publisher before every reply and publishes
+// dispatcher status after initialize, so each one provides the same collaborators
+// the constructor wires.
 function runtimeStub(fields) {
   const runtime = Object.assign(Object.create(Runtime.prototype), fields);
   runtime.issues = new ExtensionIssues(runtime);
+  runtime.dispatcher = new Dispatcher(runtime);
   return runtime;
 }
 

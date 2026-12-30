@@ -38,8 +38,9 @@ verified), **deliberate** (Octet differs on purpose; documented and diagnosed),
 | `user_bash` results | Result transformation applied | Observed only; results refused | **in flight** |
 | `ctx.abort` | Aborts the current run | No root-run abort contract | **in flight** |
 | `provider_stream_event` | Delta observation/transformation | Unsupported | **in flight** |
-| `@gotgenes/pi-permission-system` in `--print` | Tool guard runs; Pi has no per-hook timeout | Handler blocks ~30 s inside its own code (no host call in that window). Since 0.10.5 the adapter stops waiting after 10 s, warns and runs the tool | **open — third-party headless path**; see [Known limitation: headless permission hook](#known-limitation-headless-permission-hook) |
-| `tool_call` handler that throws | Blocks the tool and gives the model the error (`agent-session.ts:776-796`) | Skipped with a warning; the tool runs unless another handler blocks it | **open** — a guard that must hold returns `{ block: true }` instead of throwing |
+| `@gotgenes/pi-permission-system` in `--print` | Tool guard runs; Pi has no per-hook timeout | Handler blocks ~30 s inside its own code (no host call in that window). The adapter stops waiting after 30 s and blocks the tool | **open — third-party headless path**; see [Known limitation: headless permission hook](#known-limitation-headless-permission-hook) |
+| `tool_call` handler that throws | Blocks the tool and gives the model the error (`agent-session.ts:783-796`) | Blocks the tool and names the extension; the error's text stays out of the model's context | **deliberate** — the text can hold private data |
+| `tool_call` handler that never answers | Waits without a limit | Blocks the tool after 30 s, not counting time you take to answer a dialog | **deliberate** — a headless run would otherwise hang |
 | `pi.appendUsage()` (Pi 1.8) | Adds an extension's own model usage to the session | Absent, so an extension that checks for it keeps working | **open** — octet counts only the model requests it makes itself |
 | `samplingParamsByThinkingLevel` (Pi 1.9) on provider models | Sent with the request | Refused by name, like `samplingParams` | **open** |
 | `pi.registerPendingNamespace()` (Pi 1.10) | Code mode waits for the tools of a declared namespace | Recorded and returned by `getPendingNamespaces()`; code mode doesn't wait, and the tools work once they are registered | **deliberate** |
@@ -88,9 +89,10 @@ synthetic-host tests never move a row.
 
 ## Known limitation: headless permission hook
 
-Since 0.10.5 the adapter waits 10 seconds for a `tool_call` handler, then warns and
-runs the tool without it. The observations below are from 0.10.1, before that
-change, and explain why the handler never answers.
+The adapter waits 30 seconds for a `tool_call` handler, then blocks the tool, because
+a permission system that didn't answer hasn't approved anything. With this package
+in a `--print` run, every tool call is blocked; run without it (`-ne`) or in the
+TUI. The observations below are from 0.10.1 and explain why the handler never answers.
 
 **Observed, reproducible.** With `@gotgenes/pi-permission-system` installed in the
 mirrored Pi package set, a `--print` run that calls a tool failed that tool call:
@@ -118,7 +120,8 @@ the handler is blocked in its own code. The host's
 Consequences a script must not ignore:
 
 - The **run exits 0** either way. Exit status doesn't prove that a tool ran, or
-  that this guard approved it. A skipped guard writes one warning to stderr.
+  that this guard approved it. A guard that doesn't answer writes one warning to
+  stderr and blocks its tool.
 - Interactive use is unaffected, and the limitation is specific to a Pi package
   that blocks in a headless session; `octet` does not add a timeout Pi has.
 

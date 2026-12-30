@@ -526,13 +526,15 @@ have added, carries on with the other extensions, and names it.
 |---|---|
 | A hook fails, times out or returns something invalid | Skips that hook's change and shows a warning with the extension and hook |
 | A hook answers with `deny` | Stops that prompt, tool, compaction or session change |
-| A `before_tool_call` hook answers with an error | Doesn't run that tool; its result names the extension |
+| A `before_tool_call` hook fails, times out or its process isn't running | Doesn't run that tool; its result names the extension, and the turn goes on |
 | A tool fails, times out or its process exits | Gives the model the error as that tool's result; the turn goes on |
 | The process crashes | Restarts it. Other extensions and tools that are already running continue |
 | It crashes again after eight restarts in a row | Leaves it stopped, shows an error, and starts it again on `/reload` |
 
-A hook that is skipped because its process crashed or timed out doesn't block the
-tool. If you rely on a guard, watch for its warning.
+A `before_tool_call` hook is a guard: a tool runs only once every guard has
+answered. While a guard's extension is stopped, the tools it checks don't run, so
+fix it and `/reload`, or disable it in `/extensions`. A mirrored Pi setup in which
+no extension handles `tool_call` never blocks a tool.
 
 octet waits a random time before each restart: at most 0.25 seconds at first, and
 up to 30 seconds after more crashes. Thirty seconds without a crash resets the

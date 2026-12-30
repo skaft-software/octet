@@ -206,12 +206,16 @@ test('observation failures report the factory and continue without weakening vet
   assert.match(errors[0].message, /turn_start hook called an API octet does not support, so the hook was skipped/);
   assert.doesNotMatch(errors[0].message, /private text|ctx\.missing/);
   runtime.events.set('tool_call', handlers);
-  assert.deepEqual(await runtime.runEvent('tool_call', {}, store, { veto: true }), {action:'continue'});
+  const refused = await runtime.runEvent('tool_call', {}, store, { veto: true });
+  assert.equal(refused.action, 'deny', 'a guard that fails approves nothing');
+  assert.match(refused.reason, /"Broken" extension failed while checking this tool call/);
+  assert.doesNotMatch(refused.reason, /private text|ctx\.missing/);
+  assert.equal(kept, 1, 'Pi stops at the guard that threw');
   handlers[0].handler = () => { throw rpcError(-32002, 'owner lost'); };
   await assert.rejects(runtime.runEvent('turn_start', {}, store), /owner lost/);
   handlers[0].handler = () => { store.controller.abort(); throw new Error('ordinary error'); };
   await assert.rejects(runtime.runEvent('turn_start', {}, store), /abort/i);
-  assert.equal(kept, 2);
+  assert.equal(kept, 1);
 });
 
 test('facts refuse absent snapshots and preserve false project trust', () => {
@@ -321,7 +325,7 @@ test('Pi trust follows workspace changes on the same owner without reviving stal
   assert.equal(contextFacts(runtime, fresh).isProjectTrusted(), true);
 });
 
-test('exhausting the shared budget skips the tool callback without manufacturing a veto', async () => {
+test('a guard that exhausts the shared budget blocks the tool before a later guard starts', async () => {
   const previous = process.env.OCTET_PI_HANDLER_BUDGET_MS;
   process.env.OCTET_PI_HANDLER_BUDGET_MS = '5';
   try {
@@ -332,7 +336,7 @@ test('exhausting the shared budget skips the tool callback without manufacturing
       { factory: 1, handler() { secondCalled = true; } },
     ]);
     const disposition = await runtime.runEvent('tool_call', {}, store, { veto: true });
-    assert.equal(disposition.action, 'continue');
+    assert.equal(disposition.action, 'deny');
     assert.equal(secondCalled, false, 'an exhausted guard must not start after the shared deadline');
   } finally {
     if (previous === undefined) delete process.env.OCTET_PI_HANDLER_BUDGET_MS;
@@ -431,17 +435,19 @@ test('input skips coded callback faults and malformed transforms atomically', as
   assert.equal(errors.length, 1); // diagnostics are deduplicated per factory/stage
 });
 
-for (const member of ['block', 'reason', 'terminate']) test(`tool guard isolates a throwing ${member} getter and continues`, async () => {
+for (const member of ['block', 'reason', 'terminate']) test(`a tool guard whose ${member} getter throws blocks the tool`, async () => {
   const { runtime, store, errors } = harness();
   let later = 0;
   runtime.events.set('tool_call', [
     { factory: 0, handler() { return { block: true, get [member]() { throw new Error('PRIVATE result'); } }; } },
-    { factory: 1, handler() { later++; return { block: true, reason: 'accepted' }; } },
+    { factory: 1, handler() { later++; } },
   ]);
-  assert.deepEqual(await runtime.runEvent('tool_call', {}, store, { veto: true }), { action: 'deny', reason: 'accepted' });
-  assert.equal(later, 1);
-  assert.match(errors[0].message, /First:.*tool_call hook failed and was skipped/);
-  assert.doesNotMatch(errors[0].message, /PRIVATE/);
+  const refused = await runtime.runEvent('tool_call', {}, store, { veto: true });
+  assert.equal(refused.action, 'deny');
+  assert.match(refused.reason, /"First" extension failed while checking this tool call/);
+  assert.equal(later, 0);
+  assert.match(errors[0].message, /First:.*tool_call hook failed, so the tool did not run/);
+  assert.doesNotMatch(JSON.stringify([refused, errors]), /PRIVATE/);
 });
 
 test('tool guard consumes result fields once under bounded dispatcher supervision', async () => {

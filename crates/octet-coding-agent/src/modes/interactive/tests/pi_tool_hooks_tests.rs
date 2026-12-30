@@ -517,6 +517,32 @@ export default pi => {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn native_pi_tool_hooks_throwing_guard_blocks_the_tool_and_the_turn_continues() {
+    let acceptance = exercise(
+        r#"
+export default pi => {
+  pi.on('tool_call', () => { throw new Error('PRIVATE_GUARD_ERROR'); });
+};"#,
+        vec![("read", json!({"path":"original.txt"}))],
+        false,
+    )
+    .await;
+    assert!(!decision(&acceptance).allowed);
+    let result = &results(&acceptance)[0];
+    assert_eq!(result["is_error"], true);
+    assert!(
+        result
+            .to_string()
+            .contains("extension failed while checking this tool call, so the tool did not run"),
+        "{result}"
+    );
+    // The model got the refusal and answered: the guard cost one tool call.
+    assert_eq!(acceptance.requests.len(), 2);
+    assert!(!acceptance.durable.contains("ORIGINAL_PRIVATE_CONTENT"));
+    assert!(!acceptance.durable.contains("PRIVATE_GUARD_ERROR"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn native_pi_tool_hooks_redaction_reaches_provider_and_disk_only_after_real_execution() {
     let acceptance = exercise(
         r#"

@@ -133,8 +133,9 @@ discard host-operation failures already recorded at the live boundary, but an
 operation failure arriving after that boundary settles cannot retroactively
 change its response. Tool-call guards retain bounded dispatcher supervision while
 reading and validating their result, until the veto is plain host-safe data.
-Throwing result getters are reported by factory and `tool_call` stage; later
-guards still run. Synchronously stuck getters retain the bounded record so native
+A guard that throws, including from a result getter, or that doesn't answer in 30 s
+blocks its tool and is reported by factory and `tool_call` stage. As in Pi, later
+guards don't run for that call. Synchronously stuck getters retain the bounded record so native
 supervision can retire that process generation without replaying the callback.
 Input hooks and open UI dialogs keep their unbounded waits.
 Callback wait budgets do not bound a subsequent flush of

@@ -68,6 +68,8 @@ test('Pi prompt phases carry no budget while the phases with a host deadline kee
       const { perHandler, total } = budgetFor(event);
       assert.ok(perHandler > 0 && perHandler <= total, `${event} keeps a bounded wait`);
     }
+    // A guard that runs out of time blocks its tool, so it gets as long as a native one.
+    assert.deepEqual(budgetFor('tool_call'), { perHandler: 30000, total: 30000 });
   } finally {
     if (previous !== undefined) process.env.OCTET_PI_HANDLER_BUDGET_MS = previous;
   }
@@ -203,11 +205,11 @@ test('cancellation stops waiting a stalled before_agent_start at once', async t 
   await peer.close();
 });
 
-test('a stalled tool_call callback warns and continues without wedging the bridge', async t => {
+test('a stalled tool_call callback blocks its tool without wedging the bridge', async t => {
   const peer = launch(t, [stalled], options); await peer.init(features);
   const guarded = await peer.request('hook/run', { hook: 'before_tool_call', payload: { name: 'bash', tool_call_id: 'call-1', arguments: { command: 'true' } }, context: peer.context() }).response;
-  assert.equal(guarded.result?.disposition?.action, 'continue', JSON.stringify(guarded));
-  assert.match(peer.seen.find(frame => frame.method === 'notification')?.params.message, /tool_call.*skipped/);
+  assert.equal(guarded.result?.disposition?.action, 'deny', JSON.stringify(guarded));
+  assert.match(peer.seen.find(frame => frame.method === 'notification')?.params.message, /tool_call.*so the tool did not run/);
   await peer.close();
 });
 

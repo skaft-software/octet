@@ -379,7 +379,7 @@ Handlers on the ordered hook queue have callback-wait budgets. The default is
 settles: a handler that waits for a user answer still delivers its transform,
 system-prompt replacement or status. The context phases use 2 s per handler and
 4 s across their chain, resource discovery 4 s per handler and 4 s across its
-chain, and tool-call guards 10 s per handler and 10 s total. The transport does
+chain, and tool-call guards 30 s per handler and 30 s total. The transport does
 not end a prompt-phase wait on the extension's behalf: cancellation, owner
 generations and process supervision do. Cancelled requests mark their outstanding
 callbacks interrupted, so retained diagnostics cannot exhaust dispatcher capacity.
@@ -389,8 +389,9 @@ is named once in `[Extension issues]`, and later hooks skip it while it is still
 busy. Once its callback settles, the handler can receive the next event even
 while dispatcher completion telemetry awaits transport acknowledgement; telemetry
 does not make a completed handler busy or suppress streaming observations.
-A tool-call callback that cannot answer is skipped with a warning; only
-an explicit veto blocks the call. Open UI prompts are unbounded for every callback:
+A tool-call callback that throws, runs out of time or is still busy with an earlier
+call blocks the tool, as a throwing handler does in Pi: the model is told which
+extension couldn't check the call, and the turn continues. Open UI prompts are unbounded for every callback:
 the user's answer time is excluded, and execution resumes with its remaining budget.
 
 These budgets do not bound the whole request. Queueing, setup, transport and

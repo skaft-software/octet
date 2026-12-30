@@ -934,8 +934,10 @@ export class Runtime {
             }),
           });
           store.controller.signal.throwIfAborted();
-          // A stalled callback is skipped; only an explicit block vetoes.
           if (!run.ran) {
+            // A guard that never answered approved nothing. Pi waits for it
+            // without a limit; octet ends the wait and refuses the tool.
+            if (veto) return { action: 'deny', reason: this.issues.guardStalled(entry.factory) };
             continue;
           }
           result = run.value;
@@ -947,6 +949,10 @@ export class Runtime {
           // and tracked mutations; never retry the callback or its effects.
           if (isHostError(error) && (error.code === -32800 || error.code === -32002) || store.errors.includes(error)) throw error;
           this.reportCallbackError(event, entry.factory, error);
+          // Pi rethrows a tool_call handler's error, so later handlers don't run
+          // and neither does the tool (packages/coding-agent/src/core/
+          // agent-session.ts:783-796, extensions/runner.ts:1262-1280).
+          if (veto) return { action: 'deny', reason: this.issues.guardFailed(entry.factory) };
           continue;
         }
         store.controller.signal.throwIfAborted();
@@ -1339,6 +1345,9 @@ export class Runtime {
               return;
             }
             try {
+              // The host decides what a crash means for tools from this, so it
+              // must arrive before the first tool call rather than with it.
+              this.dispatcher.publish().catch(error => this.backgroundError(error));
               this.registerAutocomplete();
               startProviderRegistration(this);
               this.reportStartupIssues();

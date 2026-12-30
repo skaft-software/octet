@@ -344,14 +344,7 @@ async fn turn_calling(
     std::fs::read_to_string(agent.session().path()).unwrap()
 }
 
-#[tokio::test]
-async fn a_dead_hook_extension_never_refuses_another_tool() {
-    let temp = tempfile::tempdir().unwrap();
-    let process = process(&temp).await;
-    let mut events = process.subscribe();
-    let persisted = turn_calling(&temp, &process, Tiny, true).await;
-    assert!(persisted.contains("tiny success"), "{persisted}");
-    // A guard that did not run is worth telling the user about.
+fn warnings(events: &mut tokio::sync::broadcast::Receiver<ExtensionEvent>) -> Vec<String> {
     let mut warnings = Vec::new();
     while let Ok(event) = events.try_recv() {
         if let ExtensionEvent::Notification { notification } = event {
@@ -359,6 +352,49 @@ async fn a_dead_hook_extension_never_refuses_another_tool() {
             warnings.push(notification.message);
         }
     }
+    warnings
+}
+
+#[tokio::test]
+async fn a_dead_guard_blocks_the_tool_and_the_turn_goes_on() {
+    let temp = tempfile::tempdir().unwrap();
+    let process = process(&temp).await;
+    let mut events = process.subscribe();
+    // `turn_calling` asserts that the turn still ends with the model's answer.
+    let persisted = turn_calling(&temp, &process, Tiny, true).await;
+    assert!(!persisted.contains("tiny success"), "{persisted}");
+    for part in [
+        "driver-process",
+        "stopped before it could check this tool call",
+    ] {
+        assert!(persisted.contains(part), "{part}: {persisted}");
+    }
+    let warnings = warnings(&mut events);
+    assert!(
+        warnings.iter().any(
+            |message| message.contains("before_tool_call hook failed, so the tool did not run")
+        ),
+        "{warnings:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_dead_extension_that_guards_nothing_never_refuses_a_tool() {
+    let temp = tempfile::tempdir().unwrap();
+    let process = process(&temp).await;
+    // A mirrored Pi setup subscribes to every hook, whether or not one of its
+    // extensions checks tools, and says so in its dispatcher status.
+    write_std_lock(&read_std_lock(&process.inner.connection).clone().health)
+        .dispatcher
+        .install(json!({
+            "sequence": 1, "last_dispatched_at_ms": null, "last_completed_at_ms": null,
+            "guards_tools": false, "callbacks": [],
+        }))
+        .unwrap();
+    let mut events = process.subscribe();
+    let persisted = turn_calling(&temp, &process, Tiny, true).await;
+    assert!(persisted.contains("tiny success"), "{persisted}");
+    let warnings = warnings(&mut events);
     for stage in ["before_tool_call", "after_tool_call"] {
         assert!(
             warnings

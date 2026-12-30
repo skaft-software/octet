@@ -50,6 +50,8 @@ export class Dispatcher {
   snapshot() {
     return { sequence: ++this.sequence, last_dispatched_at_ms: this.lastDispatched,
       last_completed_at_ms: this.lastCompleted,
+      // A mirror subscribes to every hook, whether or not an extension uses it.
+      guards_tools: (this.runtime.events.get('tool_call')?.length ?? 0) > 0,
       callbacks: [...this.callbacks.values()].map(callback => {
         const userWait = callback.store.userWait;
         const unbounded = callback.budget === undefined || userWait?.active > 0;

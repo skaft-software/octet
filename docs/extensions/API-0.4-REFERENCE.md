@@ -157,7 +157,10 @@ in `status/contribution` notifications with `{liveness: snapshot}` and no other 
 It must originate in the callback dispatcher, never an independent pipe reader.
 
 A snapshot has monotonic `sequence`, nullable `last_dispatched_at_ms` and
-`last_completed_at_ms` Unix timestamps, and at most 128 `callbacks`. Each callback
+`last_completed_at_ms` Unix timestamps, optional boolean `guards_tools`, and at most
+128 `callbacks`. Send `guards_tools: false` when the declared `before_tool_call`
+hook has no handler that checks tools; otherwise the host blocks tool calls while
+the process can't answer. Publish it right after `initialize`. Each callback
 has `id`, `request_id`, `kind` (128 ASCII identifier bytes), `extension` (4096 UTF-8
 bytes, no controls), `interrupted` and nullable `remaining_ms` (0..600000).
 Null means a legitimately unbounded input/UI wait or already interrupted callback;

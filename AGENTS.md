@@ -50,7 +50,8 @@ Pi-shaped lives in `octet-pi-compat`. Do not reinvent what Pi already does.**
   malformed-reply failures are isolated: skip that extension's change, continue,
   and show a warning naming the extension and stage. Only an explicit veto
   (`deny`) fails an operation. This matches Pi's runner, which reports a
-  throwing handler and continues.
+  throwing handler and continues. One exception, also as in Pi: a tool guard that
+  gives no answer blocks the tool call it was checking, and the turn goes on.
 - Never fail a whole turn because an extension is stopped, restarting or
   quarantined.
 - Paint paths never wait on the host. Code reached from a Pi component

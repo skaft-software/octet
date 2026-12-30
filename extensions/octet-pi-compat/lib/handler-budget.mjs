@@ -20,8 +20,10 @@ import { tracePhase, traceEnabled } from './startup-trace.mjs';
 //
 // The budgets that remain cover the phases where a stall has nothing to give:
 // the context phases and resources discovery must fit inside the host's 5 s
-// deadline. A tool guard that cannot answer is skipped, not an implicit veto. A
-// handler that outlives its budget is detached instead: the hook stops waiting
+// deadline. A tool guard gets as long as a native one, because a guard that runs
+// out of time blocks its tool.
+//
+// A handler that outlives its budget is detached: the hook stops waiting
 // for it, the handler keeps running, the factory is reported once by name, and
 // the next hook proceeds. A detached handler that is still running is skipped on
 // later hooks rather than invoked again, so a stall costs one budget, not one per
@@ -32,8 +34,8 @@ import { tracePhase, traceEnabled } from './startup-trace.mjs';
 // bound queueing, transport, synchronous JS or a later flush of tracked host
 // operations. Both provider-context phases share the same total wait budget.
 
-const PER_HANDLER_MS = { context: 2000, context_with_system: 2000, resources_discover: 4000, tool_call: 10000 };
-const TOTAL_MS = { context: 4000, context_with_system: 4000, resources_discover: 4000, tool_call: 10000 };
+const PER_HANDLER_MS = { context: 2000, context_with_system: 2000, resources_discover: 4000, tool_call: 30000 };
+const TOTAL_MS = { context: 4000, context_with_system: 4000, resources_discover: 4000, tool_call: 30000 };
 // Pi runs these hooks until the handler settles, so no handler is detached from
 // them and none is reported as "skipped this time": `input` and
 // `before_agent_start` compose the run, `session_start` announces it. Cancel

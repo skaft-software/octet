@@ -669,6 +669,7 @@ impl ExtensionProcess {
         arguments: &serde_json::Value,
         context: &ToolContext<'_>,
     ) -> Result<Option<serde_json::Value>, ToolError> {
+        let connection = read_std_lock(&self.inner.connection).clone();
         let outcome = self
             .run_tool_session_hook(
                 ExtensionHook::BeforeToolCall,
@@ -680,14 +681,35 @@ impl ExtensionProcess {
             .await;
         let output = match outcome {
             Ok(output) => output,
-            Err(ExtensionRuntimeError::Closed(_) | ExtensionRuntimeError::Timeout { .. }) => {
+            Err(
+                error @ (ExtensionRuntimeError::Closed(_) | ExtensionRuntimeError::Timeout { .. }),
+            ) => {
+                let name = &self.inner.descriptor.manifest.name;
                 let _ = self.inner.events.send(ExtensionEvent::Diagnostic {
-                    message: format!("warning: extension {:?} stage before_tool_call interrupted; skipped without replay", self.inner.descriptor.manifest.name),
+                    message: format!("warning: extension {name:?} stage before_tool_call interrupted; not replayed"),
                 });
-                if !context.cancellation.is_cancelled() {
-                    self.notify_skipped_hook(ExtensionHook::BeforeToolCall);
+                if context.cancellation.is_cancelled() {
+                    return Ok(None);
                 }
-                return Ok(None);
+                if !read_std_lock(&connection.health).dispatcher.guards_tools() {
+                    self.notify_skipped_hook(ExtensionHook::BeforeToolCall);
+                    return Ok(None);
+                }
+                // A guard that gave no answer approved nothing. Only this call
+                // is refused: the model reads why and the turn goes on.
+                self.notify_failed_hook(
+                    ExtensionHook::BeforeToolCall,
+                    "hook failed, so the tool did not run",
+                );
+                let what = if matches!(error, ExtensionRuntimeError::Timeout { .. }) {
+                    "did not finish checking this tool call in time"
+                } else {
+                    "stopped before it could check this tool call"
+                };
+                return Err(ToolError::policy_denied(
+                    crate::effect::ToolPolicyDenialCode::SecondaryHookDenied,
+                    format!("The {name:?} extension {what}, so the tool did not run."),
+                ));
             }
             Err(error) => {
                 return Err(ToolError::new(format!(
@@ -714,6 +736,10 @@ impl ExtensionProcess {
     /// Tell the user that work went on without this extension's hook. Frontends
     /// show a repeated notice only once.
     pub fn notify_skipped_hook(&self, hook: ExtensionHook) {
+        self.notify_failed_hook(hook, "hook failed and was skipped");
+    }
+
+    fn notify_failed_hook(&self, hook: ExtensionHook, outcome: &str) {
         if tools::supervisor_is_stopping(&self.inner) {
             return;
         }
@@ -724,7 +750,7 @@ impl ExtensionProcess {
                 level: ExtensionNotificationLevel::Warning,
                 title: None,
                 message: format!(
-                    "{stage} hook failed and was skipped. Update or disable the extension if this keeps happening."
+                    "{stage} {outcome}. Update or disable the extension if this keeps happening."
                 ),
                 source: None,
             },
