@@ -1053,7 +1053,7 @@ async fn run_update(
     crate::output::stdout_line(format!(
         "octet updated to {latest}. Restart octet to use it."
     ));
-    if !crate::extension_package::installed_official_bundle_ids().is_empty()
+    if crate::extension_package::has_official_bundles()
         && !update_installed_extensions(&executable).await
     {
         crate::output::stderr_line(

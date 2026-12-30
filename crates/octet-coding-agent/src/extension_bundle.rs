@@ -698,6 +698,14 @@ fn validate_install_record(record: &InstallRecord, expected_id: &str) -> anyhow:
     Ok(())
 }
 
+/// Whether any official bundle is installed. One that can't be read counts: the
+/// update is what reports it.
+pub(super) fn has_official_bundles(root: &Path) -> bool {
+    scan_installed(root).map_or(true, |bundles| {
+        bundles.iter().any(|(id, _)| is_official_bundle(id))
+    })
+}
+
 /// Whether this directory holds a bundle that octet installed from a release.
 pub(super) fn is_official_install(bundle: &Path, id: &str) -> bool {
     is_official_bundle(id)
@@ -706,6 +714,16 @@ pub(super) fn is_official_install(bundle: &Path, id: &str) -> bool {
 }
 
 pub(super) fn list_installed(root: &Path) -> anyhow::Result<Vec<InstalledBundle>> {
+    scan_installed(root)?
+        .into_iter()
+        .map(|(_, bundle)| bundle)
+        .collect()
+}
+
+/// Every installed bundle by ID, with the error for one whose record can't be read.
+pub(super) fn scan_installed(
+    root: &Path,
+) -> anyhow::Result<Vec<(String, anyhow::Result<InstalledBundle>)>> {
     #[cfg(windows)]
     let _lock = match crate::extension_package::lock_existing(root)? {
         Some(lock) => lock,
@@ -738,8 +756,7 @@ pub(super) fn list_installed(root: &Path) -> anyhow::Result<Vec<InstalledBundle>
             Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
             Err(error) => return Err(error.into()),
         }
-        let record = load_install_record(&entry.path(), &id)?;
-        installed.push(InstalledBundle {
+        let bundle = load_install_record(&entry.path(), &id).map(|record| InstalledBundle {
             id: record.id,
             version: record.version,
             api_version: record.api_version,
@@ -747,8 +764,9 @@ pub(super) fn list_installed(root: &Path) -> anyhow::Result<Vec<InstalledBundle>
             source: record.source,
             local: record.source_kind == BundleSourceKind::Local,
         });
+        installed.push((id, bundle));
     }
-    installed.sort_by(|left, right| left.id.cmp(&right.id));
+    installed.sort_by(|left, right| left.0.cmp(&right.0));
     Ok(installed)
 }
 
@@ -1130,6 +1148,19 @@ mod tests {
         );
         let parsed = octet_agent::ExtensionManifest::parse(&legacy).unwrap();
         assert!(validate_bundle_manifest(&parsed, "test-extension").is_err());
+    }
+
+    #[test]
+    fn an_unreadable_record_does_not_hide_official_bundles_from_an_update() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().join("extensions");
+        assert!(!has_official_bundles(&root));
+        fs::create_dir_all(root.join("my-extension")).unwrap();
+        fs::write(root.join("my-extension/install.json"), "{").unwrap();
+        assert!(!has_official_bundles(&root), "not one that octet updates");
+        fs::create_dir_all(root.join("octet-mcp")).unwrap();
+        fs::write(root.join("octet-mcp/install.json"), "{").unwrap();
+        assert!(has_official_bundles(&root));
     }
 
     /// A bundle built for an earlier octet keeps its files, its record and its

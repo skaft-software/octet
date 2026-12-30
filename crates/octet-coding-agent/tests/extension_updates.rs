@@ -182,3 +182,21 @@ fn update_all_leaves_a_bundle_from_a_local_archive_alone() {
         "{stdout}"
     );
 }
+
+#[test]
+fn an_unreadable_install_record_is_named_and_does_not_hold_up_the_others() {
+    let fixture = Fixture::new();
+    fixture.install("octet-codemode", env!("CARGO_PKG_VERSION"));
+    fixture.install("octet-mcp", "0.10.1");
+    fs::write(fixture.bundle("octet-mcp").join("install.json"), "{").unwrap();
+    let output = fixture.run(&["extension", "update", "--all"]);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "{stdout}");
+    assert!(stdout.contains("octet-codemode is up to date"), "{stdout}");
+    assert!(
+        stderr.contains("Could not update octet-mcp")
+            && stderr.contains("octet extension install octet-mcp"),
+        "{stderr}"
+    );
+}

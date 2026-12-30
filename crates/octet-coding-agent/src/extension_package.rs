@@ -164,15 +164,25 @@ async fn install_all_official(root: &Path) -> anyhow::Result<()> {
 }
 
 async fn update_all_official(root: &Path) -> anyhow::Result<()> {
-    let bundles = crate::extension_bundle::list_installed(root)?
+    let bundles = crate::extension_bundle::scan_installed(root)?
         .into_iter()
-        .filter(|bundle| crate::extension_bundle::is_official_bundle(&bundle.id))
+        .filter(|(id, _)| crate::extension_bundle::is_official_bundle(id))
         .collect::<Vec<_>>();
     if bundles.is_empty() {
         crate::output::stdout_line("No official extensions are installed.");
         return Ok(());
     }
-    let updates = bundles.iter().map(|bundle| async {
+    let updates = bundles.iter().map(|(id, bundle)| async move {
+        let bundle = match bundle {
+            Ok(bundle) => bundle,
+            Err(error) => {
+                crate::output::stderr_line(format!(
+                    "Could not update {id}: {error:#}. Delete {}, then run `octet extension install {id}`.",
+                    root.join(id).display()
+                ));
+                return false;
+            }
+        };
         // The user's own build of an official extension isn't ours to replace.
         if bundle.local {
             crate::output::stdout_line(format!(
@@ -413,16 +423,9 @@ pub(super) fn sha256_open_file_bounded(file: &mut File, maximum: u64) -> anyhow:
 }
 
 /// Managed executable bundles that can be refreshed from the official catalog.
-pub(crate) fn installed_official_bundle_ids() -> Vec<String> {
-    let Ok(root) = extensions_root() else {
-        return Vec::new();
-    };
-    crate::extension_bundle::list_installed(&root)
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|bundle| crate::extension_bundle::is_official_bundle(&bundle.id))
-        .map(|bundle| bundle.id)
-        .collect()
+/// Whether `octet update` has official bundles to bring up to date.
+pub(crate) fn has_official_bundles() -> bool {
+    extensions_root().is_ok_and(|root| crate::extension_bundle::has_official_bundles(&root))
 }
 
 fn list_installed_bundles(root: &Path) -> anyhow::Result<()> {
