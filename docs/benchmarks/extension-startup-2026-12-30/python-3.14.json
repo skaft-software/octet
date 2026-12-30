@@ -1,0 +1,734 @@
+{
+ "python": "Python 3.14.0",
+ "platform": "macOS-27.0-arm64-arm-64bit-Mach-O",
+ "octet_sha256": {
+  "before": "5442938ecfad113bbeaef00fad8fcf3d3f0a6000f1bd72bc741500d1cc67a527",
+  "after": "cfb86e79c2306e3ec9069135b665459a96d0c42e7b9532414f02ad0a014a19e1"
+ },
+ "milliseconds": {
+  "before": [
+   {
+    "check Python and launch": 40.999,
+    "interpreter start and handshake": 10.483,
+    "SDK import": 56.064,
+    "the extension's own registrations": 0.05,
+    "octet's work around it": 7.744,
+    "extension ready": 115.34,
+    "whole octet run": 208.814
+   },
+   {
+    "check Python and launch": 40.376,
+    "interpreter start and handshake": 10.577,
+    "SDK import": 55.882,
+    "the extension's own registrations": 0.048,
+    "octet's work around it": 8.621,
+    "extension ready": 115.504,
+    "whole octet run": 207.803
+   },
+   {
+    "check Python and launch": 41.654,
+    "interpreter start and handshake": 10.7,
+    "SDK import": 55.994,
+    "the extension's own registrations": 0.046,
+    "octet's work around it": 7.844,
+    "extension ready": 116.238,
+    "whole octet run": 209.391
+   },
+   {
+    "check Python and launch": 41.668,
+    "interpreter start and handshake": 11.113,
+    "SDK import": 56.383,
+    "the extension's own registrations": 0.047,
+    "octet's work around it": 7.968,
+    "extension ready": 117.179,
+    "whole octet run": 211.675
+   },
+   {
+    "check Python and launch": 40.625,
+    "interpreter start and handshake": 10.603,
+    "SDK import": 55.822,
+    "the extension's own registrations": 0.047,
+    "octet's work around it": 8.32,
+    "extension ready": 115.417,
+    "whole octet run": 209.176
+   },
+   {
+    "check Python and launch": 41.561,
+    "interpreter start and handshake": 10.742,
+    "SDK import": 56.502,
+    "the extension's own registrations": 0.046,
+    "octet's work around it": 6.755,
+    "extension ready": 115.606,
+    "whole octet run": 209.742
+   },
+   {
+    "check Python and launch": 41.979,
+    "interpreter start and handshake": 10.869,
+    "SDK import": 56.002,
+    "the extension's own registrations": 0.047,
+    "octet's work around it": 9.963,
+    "extension ready": 118.86,
+    "whole octet run": 209.899
+   },
+   {
+    "check Python and launch": 41.27,
+    "interpreter start and handshake": 10.542,
+    "SDK import": 56.123,
+    "the extension's own registrations": 0.049,
+    "octet's work around it": 9.83,
+    "extension ready": 117.814,
+    "whole octet run": 209.361
+   },
+   {
+    "check Python and launch": 41.655,
+    "interpreter start and handshake": 10.871,
+    "SDK import": 56.503,
+    "the extension's own registrations": 0.051,
+    "octet's work around it": 8.2,
+    "extension ready": 117.28,
+    "whole octet run": 215.309
+   },
+   {
+    "check Python and launch": 41.275,
+    "interpreter start and handshake": 10.533,
+    "SDK import": 55.868,
+    "the extension's own registrations": 0.049,
+    "octet's work around it": 7.782,
+    "extension ready": 115.507,
+    "whole octet run": 208.3
+   },
+   {
+    "check Python and launch": 41.732,
+    "interpreter start and handshake": 10.501,
+    "SDK import": 55.933,
+    "the extension's own registrations": 0.046,
+    "octet's work around it": 9.1,
+    "extension ready": 117.312,
+    "whole octet run": 214.841
+   },
+   {
+    "check Python and launch": 41.676,
+    "interpreter start and handshake": 11.151,
+    "SDK import": 56.106,
+    "the extension's own registrations": 0.047,
+    "octet's work around it": 7.733,
+    "extension ready": 116.713,
+    "whole octet run": 209.499
+   },
+   {
+    "check Python and launch": 41.818,
+    "interpreter start and handshake": 10.769,
+    "SDK import": 56.605,
+    "the extension's own registrations": 0.042,
+    "octet's work around it": 8.924,
+    "extension ready": 118.158,
+    "whole octet run": 212.374
+   },
+   {
+    "check Python and launch": 40.275,
+    "interpreter start and handshake": 10.198,
+    "SDK import": 56.108,
+    "the extension's own registrations": 0.045,
+    "octet's work around it": 7.571,
+    "extension ready": 114.197,
+    "whole octet run": 208.044
+   },
+   {
+    "check Python and launch": 41.458,
+    "interpreter start and handshake": 10.533,
+    "SDK import": 55.823,
+    "the extension's own registrations": 0.046,
+    "octet's work around it": 7.838,
+    "extension ready": 115.698,
+    "whole octet run": 209.374
+   },
+   {
+    "check Python and launch": 42.482,
+    "interpreter start and handshake": 10.719,
+    "SDK import": 56.229,
+    "the extension's own registrations": 0.048,
+    "octet's work around it": 9.048,
+    "extension ready": 118.526,
+    "whole octet run": 216.195
+   },
+   {
+    "check Python and launch": 42.031,
+    "interpreter start and handshake": 10.906,
+    "SDK import": 55.902,
+    "the extension's own registrations": 0.05,
+    "octet's work around it": 9.734,
+    "extension ready": 118.623,
+    "whole octet run": 216.185
+   },
+   {
+    "check Python and launch": 41.028,
+    "interpreter start and handshake": 10.824,
+    "SDK import": 55.976,
+    "the extension's own registrations": 0.047,
+    "octet's work around it": 8.864,
+    "extension ready": 116.739,
+    "whole octet run": 209.886
+   },
+   {
+    "check Python and launch": 41.403,
+    "interpreter start and handshake": 10.477,
+    "SDK import": 56.05,
+    "the extension's own registrations": 0.048,
+    "octet's work around it": 9.025,
+    "extension ready": 117.003,
+    "whole octet run": 210.068
+   },
+   {
+    "check Python and launch": 41.153,
+    "interpreter start and handshake": 10.469,
+    "SDK import": 55.87,
+    "the extension's own registrations": 0.047,
+    "octet's work around it": 9.243,
+    "extension ready": 116.782,
+    "whole octet run": 212.279
+   },
+   {
+    "check Python and launch": 43.168,
+    "interpreter start and handshake": 10.673,
+    "SDK import": 55.9,
+    "the extension's own registrations": 0.047,
+    "octet's work around it": 7.555,
+    "extension ready": 117.343,
+    "whole octet run": 209.549
+   },
+   {
+    "check Python and launch": 40.712,
+    "interpreter start and handshake": 10.624,
+    "SDK import": 55.941,
+    "the extension's own registrations": 0.048,
+    "octet's work around it": 9.266,
+    "extension ready": 116.591,
+    "whole octet run": 203.475
+   },
+   {
+    "check Python and launch": 42.522,
+    "interpreter start and handshake": 10.43,
+    "SDK import": 57.17,
+    "the extension's own registrations": 0.046,
+    "octet's work around it": 8.157,
+    "extension ready": 118.325,
+    "whole octet run": 210.083
+   },
+   {
+    "check Python and launch": 40.946,
+    "interpreter start and handshake": 10.567,
+    "SDK import": 55.542,
+    "the extension's own registrations": 0.047,
+    "octet's work around it": 7.868,
+    "extension ready": 114.97,
+    "whole octet run": 208.727
+   },
+   {
+    "check Python and launch": 41.755,
+    "interpreter start and handshake": 10.923,
+    "SDK import": 55.838,
+    "the extension's own registrations": 0.046,
+    "octet's work around it": 8.299,
+    "extension ready": 116.861,
+    "whole octet run": 209.562
+   },
+   {
+    "check Python and launch": 41.735,
+    "interpreter start and handshake": 11.017,
+    "SDK import": 56.132,
+    "the extension's own registrations": 0.051,
+    "octet's work around it": 9.177,
+    "extension ready": 118.112,
+    "whole octet run": 206.354
+   },
+   {
+    "check Python and launch": 41.492,
+    "interpreter start and handshake": 10.786,
+    "SDK import": 56.01,
+    "the extension's own registrations": 0.052,
+    "octet's work around it": 9.146,
+    "extension ready": 117.486,
+    "whole octet run": 210.198
+   },
+   {
+    "check Python and launch": 40.573,
+    "interpreter start and handshake": 10.511,
+    "SDK import": 56.038,
+    "the extension's own registrations": 0.048,
+    "octet's work around it": 8.982,
+    "extension ready": 116.152,
+    "whole octet run": 212.052
+   },
+   {
+    "check Python and launch": 42.94,
+    "interpreter start and handshake": 10.788,
+    "SDK import": 56.348,
+    "the extension's own registrations": 0.046,
+    "octet's work around it": 8.992,
+    "extension ready": 119.114,
+    "whole octet run": 212.083
+   },
+   {
+    "check Python and launch": 40.676,
+    "interpreter start and handshake": 10.583,
+    "SDK import": 56.291,
+    "the extension's own registrations": 0.046,
+    "octet's work around it": 7.875,
+    "extension ready": 115.471,
+    "whole octet run": 211.51
+   },
+   {
+    "check Python and launch": 40.915,
+    "interpreter start and handshake": 10.444,
+    "SDK import": 55.757,
+    "the extension's own registrations": 0.047,
+    "octet's work around it": 9.293,
+    "extension ready": 116.456,
+    "whole octet run": 202.035
+   },
+   {
+    "check Python and launch": 40.685,
+    "interpreter start and handshake": 10.484,
+    "SDK import": 55.899,
+    "the extension's own registrations": 0.046,
+    "octet's work around it": 9.278,
+    "extension ready": 116.392,
+    "whole octet run": 211.486
+   },
+   {
+    "check Python and launch": 41.879,
+    "interpreter start and handshake": 10.69,
+    "SDK import": 56.066,
+    "the extension's own registrations": 0.045,
+    "octet's work around it": 9.489,
+    "extension ready": 118.169,
+    "whole octet run": 214.188
+   },
+   {
+    "check Python and launch": 40.798,
+    "interpreter start and handshake": 10.524,
+    "SDK import": 55.998,
+    "the extension's own registrations": 0.044,
+    "octet's work around it": 9.294,
+    "extension ready": 116.658,
+    "whole octet run": 209.44
+   },
+   {
+    "check Python and launch": 43.752,
+    "interpreter start and handshake": 11.0,
+    "SDK import": 56.878,
+    "the extension's own registrations": 0.048,
+    "octet's work around it": 9.478,
+    "extension ready": 121.156,
+    "whole octet run": 209.394
+   },
+   {
+    "check Python and launch": 41.064,
+    "interpreter start and handshake": 10.816,
+    "SDK import": 56.098,
+    "the extension's own registrations": 0.047,
+    "octet's work around it": 8.845,
+    "extension ready": 116.87,
+    "whole octet run": 211.924
+   },
+   {
+    "check Python and launch": 40.881,
+    "interpreter start and handshake": 10.355,
+    "SDK import": 55.673,
+    "the extension's own registrations": 0.048,
+    "octet's work around it": 9.083,
+    "extension ready": 116.04,
+    "whole octet run": 209.554
+   },
+   {
+    "check Python and launch": 40.537,
+    "interpreter start and handshake": 10.493,
+    "SDK import": 55.958,
+    "the extension's own registrations": 0.051,
+    "octet's work around it": 7.955,
+    "extension ready": 114.994,
+    "whole octet run": 210.001
+   },
+   {
+    "check Python and launch": 41.781,
+    "interpreter start and handshake": 10.985,
+    "SDK import": 56.034,
+    "the extension's own registrations": 0.05,
+    "octet's work around it": 9.384,
+    "extension ready": 118.234,
+    "whole octet run": 208.989
+   },
+   {
+    "check Python and launch": 40.782,
+    "interpreter start and handshake": 10.529,
+    "SDK import": 56.131,
+    "the extension's own registrations": 0.047,
+    "octet's work around it": 8.333,
+    "extension ready": 115.822,
+    "whole octet run": 213.421
+   }
+  ],
+  "after": [
+   {
+    "check Python and launch": 14.051,
+    "interpreter start and handshake": 10.021,
+    "SDK import": 35.175,
+    "the extension's own registrations": 0.036,
+    "octet's work around it": 2.369,
+    "extension ready": 61.652,
+    "whole octet run": 148.374
+   },
+   {
+    "check Python and launch": 14.515,
+    "interpreter start and handshake": 10.489,
+    "SDK import": 34.761,
+    "the extension's own registrations": 0.036,
+    "octet's work around it": 2.335,
+    "extension ready": 62.136,
+    "whole octet run": 156.563
+   },
+   {
+    "check Python and launch": 14.745,
+    "interpreter start and handshake": 10.331,
+    "SDK import": 35.109,
+    "the extension's own registrations": 0.036,
+    "octet's work around it": 2.335,
+    "extension ready": 62.556,
+    "whole octet run": 157.366
+   },
+   {
+    "check Python and launch": 14.042,
+    "interpreter start and handshake": 10.197,
+    "SDK import": 34.8,
+    "the extension's own registrations": 0.036,
+    "octet's work around it": 2.312,
+    "extension ready": 61.387,
+    "whole octet run": 158.466
+   },
+   {
+    "check Python and launch": 14.841,
+    "interpreter start and handshake": 10.28,
+    "SDK import": 35.442,
+    "the extension's own registrations": 0.037,
+    "octet's work around it": 2.386,
+    "extension ready": 62.986,
+    "whole octet run": 156.344
+   },
+   {
+    "check Python and launch": 13.87,
+    "interpreter start and handshake": 10.32,
+    "SDK import": 35.106,
+    "the extension's own registrations": 0.037,
+    "octet's work around it": 2.386,
+    "extension ready": 61.719,
+    "whole octet run": 157.759
+   },
+   {
+    "check Python and launch": 14.71,
+    "interpreter start and handshake": 10.226,
+    "SDK import": 35.382,
+    "the extension's own registrations": 0.038,
+    "octet's work around it": 2.426,
+    "extension ready": 62.782,
+    "whole octet run": 157.984
+   },
+   {
+    "check Python and launch": 13.776,
+    "interpreter start and handshake": 10.199,
+    "SDK import": 34.897,
+    "the extension's own registrations": 0.037,
+    "octet's work around it": 2.366,
+    "extension ready": 61.275,
+    "whole octet run": 154.533
+   },
+   {
+    "check Python and launch": 14.095,
+    "interpreter start and handshake": 10.13,
+    "SDK import": 34.871,
+    "the extension's own registrations": 0.036,
+    "octet's work around it": 2.355,
+    "extension ready": 61.487,
+    "whole octet run": 154.271
+   },
+   {
+    "check Python and launch": 14.012,
+    "interpreter start and handshake": 10.226,
+    "SDK import": 35.53,
+    "the extension's own registrations": 0.035,
+    "octet's work around it": 2.351,
+    "extension ready": 62.154,
+    "whole octet run": 152.532
+   },
+   {
+    "check Python and launch": 14.312,
+    "interpreter start and handshake": 10.56,
+    "SDK import": 34.929,
+    "the extension's own registrations": 0.036,
+    "octet's work around it": 2.322,
+    "extension ready": 62.159,
+    "whole octet run": 156.122
+   },
+   {
+    "check Python and launch": 14.975,
+    "interpreter start and handshake": 10.172,
+    "SDK import": 34.884,
+    "the extension's own registrations": 0.036,
+    "octet's work around it": 2.449,
+    "extension ready": 62.516,
+    "whole octet run": 160.213
+   },
+   {
+    "check Python and launch": 14.293,
+    "interpreter start and handshake": 10.313,
+    "SDK import": 34.866,
+    "the extension's own registrations": 0.037,
+    "octet's work around it": 2.433,
+    "extension ready": 61.942,
+    "whole octet run": 153.248
+   },
+   {
+    "check Python and launch": 14.029,
+    "interpreter start and handshake": 10.153,
+    "SDK import": 34.879,
+    "the extension's own registrations": 0.036,
+    "octet's work around it": 2.381,
+    "extension ready": 61.478,
+    "whole octet run": 157.226
+   },
+   {
+    "check Python and launch": 14.134,
+    "interpreter start and handshake": 9.848,
+    "SDK import": 35.12,
+    "the extension's own registrations": 0.035,
+    "octet's work around it": 2.33,
+    "extension ready": 61.467,
+    "whole octet run": 152.353
+   },
+   {
+    "check Python and launch": 14.262,
+    "interpreter start and handshake": 10.153,
+    "SDK import": 35.097,
+    "the extension's own registrations": 0.036,
+    "octet's work around it": 2.366,
+    "extension ready": 61.914,
+    "whole octet run": 157.61
+   },
+   {
+    "check Python and launch": 14.524,
+    "interpreter start and handshake": 10.033,
+    "SDK import": 35.224,
+    "the extension's own registrations": 0.038,
+    "octet's work around it": 2.395,
+    "extension ready": 62.214,
+    "whole octet run": 152.335
+   },
+   {
+    "check Python and launch": 14.182,
+    "interpreter start and handshake": 10.201,
+    "SDK import": 34.618,
+    "the extension's own registrations": 0.036,
+    "octet's work around it": 2.314,
+    "extension ready": 61.351,
+    "whole octet run": 154.378
+   },
+   {
+    "check Python and launch": 14.591,
+    "interpreter start and handshake": 10.091,
+    "SDK import": 35.015,
+    "the extension's own registrations": 0.036,
+    "octet's work around it": 2.345,
+    "extension ready": 62.078,
+    "whole octet run": 157.377
+   },
+   {
+    "check Python and launch": 14.745,
+    "interpreter start and handshake": 10.759,
+    "SDK import": 35.185,
+    "the extension's own registrations": 0.036,
+    "octet's work around it": 2.359,
+    "extension ready": 63.084,
+    "whole octet run": 152.993
+   },
+   {
+    "check Python and launch": 14.356,
+    "interpreter start and handshake": 10.566,
+    "SDK import": 35.183,
+    "the extension's own registrations": 0.038,
+    "octet's work around it": 2.356,
+    "extension ready": 62.499,
+    "whole octet run": 159.797
+   },
+   {
+    "check Python and launch": 13.707,
+    "interpreter start and handshake": 9.935,
+    "SDK import": 35.068,
+    "the extension's own registrations": 0.036,
+    "octet's work around it": 2.364,
+    "extension ready": 61.11,
+    "whole octet run": 144.682
+   },
+   {
+    "check Python and launch": 13.91,
+    "interpreter start and handshake": 10.378,
+    "SDK import": 35.076,
+    "the extension's own registrations": 0.037,
+    "octet's work around it": 2.338,
+    "extension ready": 61.739,
+    "whole octet run": 156.551
+   },
+   {
+    "check Python and launch": 14.688,
+    "interpreter start and handshake": 10.247,
+    "SDK import": 35.098,
+    "the extension's own registrations": 0.037,
+    "octet's work around it": 2.321,
+    "extension ready": 62.391,
+    "whole octet run": 166.142
+   },
+   {
+    "check Python and launch": 15.64,
+    "interpreter start and handshake": 10.84,
+    "SDK import": 34.876,
+    "the extension's own registrations": 0.037,
+    "octet's work around it": 2.391,
+    "extension ready": 63.784,
+    "whole octet run": 162.751
+   },
+   {
+    "check Python and launch": 14.277,
+    "interpreter start and handshake": 10.533,
+    "SDK import": 35.049,
+    "the extension's own registrations": 0.039,
+    "octet's work around it": 2.348,
+    "extension ready": 62.246,
+    "whole octet run": 159.676
+   },
+   {
+    "check Python and launch": 15.198,
+    "interpreter start and handshake": 10.834,
+    "SDK import": 35.458,
+    "the extension's own registrations": 0.037,
+    "octet's work around it": 2.36,
+    "extension ready": 63.887,
+    "whole octet run": 151.997
+   },
+   {
+    "check Python and launch": 14.251,
+    "interpreter start and handshake": 10.34,
+    "SDK import": 35.18,
+    "the extension's own registrations": 0.039,
+    "octet's work around it": 2.37,
+    "extension ready": 62.18,
+    "whole octet run": 155.908
+   },
+   {
+    "check Python and launch": 13.975,
+    "interpreter start and handshake": 10.019,
+    "SDK import": 35.107,
+    "the extension's own registrations": 0.035,
+    "octet's work around it": 2.348,
+    "extension ready": 61.484,
+    "whole octet run": 158.276
+   },
+   {
+    "check Python and launch": 14.102,
+    "interpreter start and handshake": 10.277,
+    "SDK import": 34.992,
+    "the extension's own registrations": 0.036,
+    "octet's work around it": 2.322,
+    "extension ready": 61.729,
+    "whole octet run": 155.43
+   },
+   {
+    "check Python and launch": 14.478,
+    "interpreter start and handshake": 10.279,
+    "SDK import": 35.109,
+    "the extension's own registrations": 0.037,
+    "octet's work around it": 2.396,
+    "extension ready": 62.299,
+    "whole octet run": 154.645
+   },
+   {
+    "check Python and launch": 14.023,
+    "interpreter start and handshake": 10.485,
+    "SDK import": 34.773,
+    "the extension's own registrations": 0.035,
+    "octet's work around it": 2.289,
+    "extension ready": 61.605,
+    "whole octet run": 156.876
+   },
+   {
+    "check Python and launch": 14.367,
+    "interpreter start and handshake": 10.06,
+    "SDK import": 35.076,
+    "the extension's own registrations": 0.037,
+    "octet's work around it": 2.36,
+    "extension ready": 61.9,
+    "whole octet run": 155.101
+   },
+   {
+    "check Python and launch": 14.558,
+    "interpreter start and handshake": 10.369,
+    "SDK import": 35.153,
+    "the extension's own registrations": 0.037,
+    "octet's work around it": 2.383,
+    "extension ready": 62.5,
+    "whole octet run": 156.602
+   },
+   {
+    "check Python and launch": 15.21,
+    "interpreter start and handshake": 10.131,
+    "SDK import": 35.056,
+    "the extension's own registrations": 0.036,
+    "octet's work around it": 2.508,
+    "extension ready": 62.941,
+    "whole octet run": 152.469
+   },
+   {
+    "check Python and launch": 14.304,
+    "interpreter start and handshake": 10.378,
+    "SDK import": 34.921,
+    "the extension's own registrations": 0.035,
+    "octet's work around it": 2.325,
+    "extension ready": 61.963,
+    "whole octet run": 150.683
+   },
+   {
+    "check Python and launch": 14.203,
+    "interpreter start and handshake": 10.151,
+    "SDK import": 34.826,
+    "the extension's own registrations": 0.036,
+    "octet's work around it": 2.329,
+    "extension ready": 61.545,
+    "whole octet run": 157.231
+   },
+   {
+    "check Python and launch": 14.021,
+    "interpreter start and handshake": 9.966,
+    "SDK import": 35.282,
+    "the extension's own registrations": 0.037,
+    "octet's work around it": 2.355,
+    "extension ready": 61.661,
+    "whole octet run": 157.468
+   },
+   {
+    "check Python and launch": 14.527,
+    "interpreter start and handshake": 10.311,
+    "SDK import": 34.945,
+    "the extension's own registrations": 0.035,
+    "octet's work around it": 2.347,
+    "extension ready": 62.165,
+    "whole octet run": 156.524
+   },
+   {
+    "check Python and launch": 14.655,
+    "interpreter start and handshake": 10.189,
+    "SDK import": 35.588,
+    "the extension's own registrations": 0.037,
+    "octet's work around it": 2.394,
+    "extension ready": 62.863,
+    "whole octet run": 154.839
+   }
+  ]
+ }
+}

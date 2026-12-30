@@ -163,6 +163,10 @@ text docs/assets/octet/palettes.json
 text docs/assets/octet/test_export.py
 text docs/benchmarks/README.md
 text docs/benchmarks/baseline-v0.6.2.md
+text docs/benchmarks/extension-startup-2026-12-30/README.md
+text docs/benchmarks/extension-startup-2026-12-30/measure.py
+text docs/benchmarks/extension-startup-2026-12-30/python-3.12.json
+text docs/benchmarks/extension-startup-2026-12-30/python-3.14.json
 text docs/benchmarks/failure-report-v0.6.2-2026-08-28.md
 text docs/benchmarks/idle-model-switch-2026-10-22/README.md
 text docs/benchmarks/idle-model-switch-2026-10-22/samples.json

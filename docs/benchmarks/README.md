@@ -101,6 +101,9 @@ extension-enabled benchmark. Use the PTY driver in
 [v0.7.4-local](v0.7.4-local/README.md) for the credential-free core frame
 boundary, and qualify extensions separately before claiming their startup cost.
 
+[Starting a Python extension](extension-startup-2026-12-30/README.md) measures that
+cost for one minimal extension, step by step, with a script that compares two builds.
+
 ## Complete startup and native-history resume
 
 [`scripts/bench-startup-resume.py`](../../scripts/bench-startup-resume.py) compares
