@@ -2621,13 +2621,22 @@ fn assert_held_activity_pty(compact: bool, color: bool) {
     octet.wait_until(INPUT_BUDGET, |bytes| {
         resize_frame_end(&bytes[resize_start..]).is_some()
     });
-    parser.process(&octet.pty.output[consumed..]);
-    consumed = octet.pty.output.len();
+    // Stop at the end of the frame. The next animation frame may already be
+    // partly read, with its status row cleared and not yet repainted; a terminal
+    // never shows that state, because the frame is a synchronized update.
+    let repaired =
+        resize_start + resize_frame_end(&octet.pty.output[resize_start..]).expect("resize frame");
+    parser.process(&octet.pty.output[consumed..repaired]);
+    consumed = repaired;
     assert!(parser.screen().contents().contains("draft remains local"));
     let repair_bytes = &octet.pty.output[resize_start..];
     assert_eq!(count_bytes(repair_bytes, b"\x1b[2J"), 1);
     assert_eq!(count_bytes(repair_bytes, b"\x1b[3J"), 1);
-    assert!(parser.screen().contents().contains(label));
+    assert!(
+        parser.screen().contents().contains(label),
+        "resize dropped {label:?}: {}",
+        parser.screen().contents()
+    );
     assert_eq!(
         parser
             .screen()
