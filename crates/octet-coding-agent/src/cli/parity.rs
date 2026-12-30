@@ -612,23 +612,24 @@ fn expand_input(args: &[String], stdin: &str, cwd: &Path) -> anyhow::Result<Invo
 }
 
 pub(crate) fn list_models(config: &Config, search: &str) -> anyhow::Result<()> {
-    let catalog = crate::app::bootstrap::model_catalog_with_offline(config.offline)?;
+    let catalog = crate::app::bootstrap::listing_catalog(config)?;
     let mut models = catalog
         .models()
-        .filter(|spec| fuzzy_match(search, &format!("{} {}", spec.endpoint.0, spec.id.0)))
+        .map(|spec| (crate::app::bootstrap::listed_model(&catalog, spec), spec))
+        .filter(|((provider, model), _)| fuzzy_match(search, &format!("{provider} {model}")))
         .collect::<Vec<_>>();
-    models.sort_by(|a, b| (&a.endpoint.0, &a.id.0).cmp(&(&b.endpoint.0, &b.id.0)));
+    models.sort_by(|(a, _), (b, _)| a.cmp(b));
     if models.is_empty() {
         crate::output::stdout_line("No matching available models.");
         return Ok(());
     }
     let mut table = vec!["PROVIDER\tMODEL\tCONTEXT\tMAX-OUT\tTHINKING\tIMAGES".to_owned()];
-    for model in models {
+    for ((provider, name), model) in models {
         let terminal = crate::output::stdout_is_terminal();
         table.push(format!(
             "{}\t{}\t{}\t{}\t{}\t{}",
-            crate::output::table_field(&model.endpoint.0, terminal),
-            crate::output::table_field(&model.id.0, terminal),
+            crate::output::table_field(&provider, terminal),
+            crate::output::table_field(&name, terminal),
             model.limits.context_window,
             model.limits.max_output_tokens,
             model.capabilities.reasoning.is_some(),

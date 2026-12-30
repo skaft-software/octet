@@ -13,6 +13,7 @@
 - See why an extension crashed in `~/.octet/logs/extension-crashes.log`: the reason, exit status and last error lines, redacted.
 - Keep the interface still with `reduce_motion = true`: spinners, shimmer and the logo stop moving, and every color stays.
 - See where a Python extension spends its start-up time with `OCTET_STARTUP_TRACE=1`: Python, the SDK, its own imports and the handshake.
+- See the models your extensions and Pi setup add in `octet --list-models`, under the names `--model` accepts.
 
 ### Changed
 
@@ -70,6 +71,7 @@
 - Show the listed prices for Fable 5.1 and 5.2, Sonnet 5.5, GPT-5.6 Sol, and four more OpenCode models, and test them against models.dev.
 - Keep an extension's own error text out of the conversation when its tool guard fails: octet names the extension and says the tool did not run.
 - Put a note in place of an attachment the model can't take on OpenAI Responses and Codex, as on other providers.
+- Pass `octet doctor` when your default model comes from an extension, and name the extensions that can add models.
 - Say why your Pi setup can't be loaded in print, RPC and plain mode too.
 - Keep your Pi prompts and themes when the only Pi extension fails, and say if it needs a feature octet lacks.
 - Load Pi extensions that give their model provider a display name.

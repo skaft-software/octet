@@ -80,8 +80,20 @@ pub fn run(config: &Config) -> anyhow::Result<()> {
         }
     }
 
+    // Their models are only known once they run, which doctor never does.
+    let extensions = crate::extensions::provider_preflight_config(config).enabled_extensions;
+    if !extensions.is_empty() {
+        lines.push(format!(
+            "extensions that can add models: {} (not started here; `octet --list-models` lists their models)",
+            extensions.join(", ")
+        ));
+    }
+
     let mut issues = Vec::new();
-    if model_count == 0 {
+    let mut unchecked = false;
+    if model_count == 0 && !extensions.is_empty() {
+        unchecked = true;
+    } else if model_count == 0 {
         issues.push(
             "no usable models are configured; set a provider credential or run `octet --login custom`"
                 .to_owned(),
@@ -93,6 +105,13 @@ pub fn run(config: &Config) -> anyhow::Result<()> {
                 "selected model: {} via {}",
                 resolved.spec.id.0, resolved.endpoint.id.0
             )),
+            Err(_) if !extensions.is_empty() => {
+                unchecked = true;
+                lines.push(format!(
+                    "selected model: {} is not built in; check that `octet --list-models` lists it",
+                    model.0
+                ));
+            }
             Err(_) => issues.push(format!(
                 "configured model `{}` is not visible; check credentials, offline mode, and model metadata",
                 model.0
@@ -108,7 +127,9 @@ pub fn run(config: &Config) -> anyhow::Result<()> {
         lines.push("session directory: not created yet (normal before first run)".to_owned());
     }
 
-    if issues.is_empty() {
+    if issues.is_empty() && unchecked {
+        lines.push("result: PASS, but models from extensions were not checked".to_owned());
+    } else if issues.is_empty() {
         lines.push("result: PASS".to_owned());
     } else {
         lines.push(format!("result: FAIL · {}", issues.join("; ")));

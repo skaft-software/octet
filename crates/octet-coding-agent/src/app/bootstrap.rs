@@ -7530,6 +7530,48 @@ pub fn bootstrap(config: Config) -> anyhow::Result<Bootstrap> {
         );
     }
     startup_phase("session.marker");
+    assemble_bootstrap(config, catalog, codex_context_notes, readiness, sessions)
+}
+
+/// Every model a launch could select, with the ones extensions add: Pi loads
+/// extensions for its model list too (Pi 1.10.0 dist/main.js:673,813). Writes
+/// nothing to the session store, and an extension that fails only loses its own
+/// models.
+pub(crate) fn listing_catalog(config: &Config) -> anyhow::Result<ModelCatalog> {
+    let (catalog, notes) = model_catalog_with_offline_and_codex_notes(config.offline)?;
+    if provider_preflight_config(config)
+        .enabled_extensions
+        .is_empty()
+    {
+        return Ok(catalog);
+    }
+    let sessions = SessionStore::new(&config.session_dir, &config.workspace);
+    let mut boot = assemble_bootstrap(
+        config.clone(),
+        catalog,
+        notes,
+        CatalogReadiness::Fleet,
+        sessions,
+    )?;
+    if let Err(error) = boot.preflight_extension_providers() {
+        crate::output::stderr_line(format!(
+            "warning: models from extensions are not listed: {error:#}"
+        ));
+    }
+    let catalog = boot.catalog_with_extension_providers();
+    if let Some((_, mut extensions)) = boot.prestarted_extensions.get_mut().take() {
+        extensions.shutdown_blocking();
+    }
+    Ok(catalog)
+}
+
+fn assemble_bootstrap(
+    config: Config,
+    catalog: ModelCatalog,
+    codex_context_notes: CodexContextNotes,
+    readiness: CatalogReadiness,
+    sessions: SessionStore,
+) -> anyhow::Result<Bootstrap> {
     let client = AiClient::try_new()?;
     let provider_runtime = ExtensionProviderRuntime::default();
     provider_runtime.bind_native_provider_catalog(&catalog, &client);
@@ -8054,6 +8096,26 @@ fn resolve_launch_extension_alias(catalog: &ModelCatalog, id: ModelId) -> ModelI
         (Some(model), None) => model.id.clone(),
         _ => id,
     }
+}
+
+/// The provider and model name to show in a list: names `--model` accepts. An
+/// extension's endpoint id and some of its model ids are generated.
+pub(crate) fn listed_model(catalog: &ModelCatalog, model: &ModelSpec) -> (String, String) {
+    let id = &model.id.0;
+    let Some((provider, _)) = id
+        .split_once('/')
+        .filter(|_| model.endpoint.0.starts_with("extension-provider-"))
+    else {
+        return (model.endpoint.0.clone(), id.clone());
+    };
+    let readable = ModelId(format!("{provider}/{}", model.api_name));
+    let resolved = resolve_launch_extension_alias(catalog, readable.clone());
+    let name = if resolved == model.id {
+        readable.0
+    } else {
+        id.clone()
+    };
+    (provider.to_owned(), name)
 }
 
 /// Resolve a print launch without opening an interactive picker.

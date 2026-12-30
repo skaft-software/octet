@@ -222,13 +222,9 @@ fn initial_build_records_configuration_provenance() {
     ));
 }
 
+/// An extension that adds two providers, one model each, after it has started.
 #[cfg(unix)]
-#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
-
-async fn unknown_api_03_last_initial_provider_model_preflights_restarts_and_reloads_with_fresh_routes(
-) {
-    let directory = tempfile::tempdir().unwrap();
-    let extension_root = directory.path().join("extensions");
+fn write_native_provider(extension_root: &std::path::Path) {
     let provider = extension_root.join("native-provider");
     std::fs::create_dir_all(&provider).unwrap();
     // This retained provider lifecycle is independent of the removed Pi bridge.
@@ -356,6 +352,16 @@ providers = true
 "#,
     )
     .unwrap();
+}
+
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+
+async fn unknown_api_03_last_initial_provider_model_preflights_restarts_and_reloads_with_fresh_routes(
+) {
+    let directory = tempfile::tempdir().unwrap();
+    let extension_root = directory.path().join("extensions");
+    write_native_provider(&extension_root);
 
     // The native fixture queues this declaration after the first provider.
     // Selecting it proves preflight waits for the owner's complete batch rather
@@ -444,4 +450,49 @@ fn tool_schema_reserve_is_positive_and_deterministic() {
         .collect::<Vec<_>>();
     assert!(tool_schema_reserve(&narrowed) < default_reserve);
     assert!(tool_schema_reserve(&all_core_definitions) >= default_reserve);
+}
+
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+async fn the_model_list_names_extension_models_and_survives_one_that_fails() {
+    let directory = tempfile::tempdir().unwrap();
+    let extension_root = directory.path().join("extensions");
+    write_native_provider(&extension_root);
+    let broken = extension_root.join("broken-provider");
+    std::fs::create_dir_all(&broken).unwrap();
+    std::fs::write(
+        broken.join("extension.toml"),
+        "name = \"broken-provider\"\nversion = \"0.1.0\"\napi_version = \"0.4\"\n\
+         [entrypoint]\ncommand = \"/usr/bin/false\"\n[contributes]\nproviders = true\n",
+    )
+    .unwrap();
+    let mut config = config(directory.path(), None);
+    config.effect_policy = octet_agent::EffectPolicy::UnsafeHost;
+    config.extension_paths = vec![extension_root];
+    config.enabled_extensions = vec!["broken-provider".into(), "native-provider".into()];
+    config.invocation_trusted_extensions = config.enabled_extensions.clone();
+
+    let catalog = listing_catalog(&config).unwrap();
+    let listed = catalog
+        .models()
+        .map(|model| listed_model(&catalog, model))
+        .collect::<Vec<_>>();
+    for name in ["first", "second"] {
+        let provider = format!("fixture-{name}-provider");
+        let model = format!("{provider}/fixture-{name}-model");
+        assert!(listed.contains(&(provider, model)), "{name}: {listed:?}");
+    }
+    // Built-in models are still there under their own names.
+    assert!(
+        listed.contains(&("openai".into(), "gpt-4o-mini".into())),
+        "{listed:?}"
+    );
+    // Listing is read-only: it leaves nothing in the session store.
+    assert!(
+        !config.session_dir.exists()
+            || std::fs::read_dir(&config.session_dir)
+                .unwrap()
+                .next()
+                .is_none()
+    );
 }

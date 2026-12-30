@@ -225,8 +225,12 @@ terminals and pipes; `--yes` authorizes
 an **unlisted**, not private, GitHub gist. Anyone with its link can read it.
 No upload is attempted before approval, and cancellation cannot undo an accepted
 publication. `doctor` runs
-read-mostly checks without starting an agent or an extension. See
-[Sessions](sessions.md).
+read-mostly checks without starting an agent or an extension. Models that an
+extension adds are therefore missing from its count, and it names the extensions
+that can add some. `--list-models` does start those extensions, if you enabled and
+trust them, and lists their models under the names `--model` accepts. If one of
+them fails, octet warns and lists the rest. A Pi extension that was left out of
+your Pi setup is named when a session starts, not here. See [Sessions](sessions.md).
 
 ## Local evaluation
 

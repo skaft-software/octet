@@ -734,6 +734,50 @@ fn list_models_lists_the_credential_scoped_catalog_and_filters_by_search() {
     assert_eq!(stdout_of(&empty).trim(), "No matching available models.");
 }
 
+/// `doctor` never starts an extension, so it can't call its model missing.
+#[test]
+fn doctor_does_not_fail_a_model_that_an_extension_may_add() {
+    let api = LoopbackApi::start();
+    let fixture = Fixture::new(Some(&api.url));
+    let unknown = ["--model", "claude-code/some-model", "doctor"];
+    let without = fixture.run(&unknown);
+    assert!(!without.status.success(), "{}", stdout_of(&without));
+
+    let extension = fixture.workspace.join("extensions/adds-models");
+    std::fs::create_dir_all(&extension).unwrap();
+    std::fs::write(
+        extension.join("extension.toml"),
+        "name = \"adds-models\"\nversion = \"0.1.0\"\napi_version = \"0.4\"\n\
+         [entrypoint]\ncommand = \"must-not-run\"\n[contributes]\nproviders = true\n",
+    )
+    .unwrap();
+    let mut args = vec![
+        "--extension-dir",
+        "extensions",
+        "--enable-extension",
+        "adds-models",
+        "--trust-extension",
+        "adds-models",
+    ];
+    args.extend(unknown);
+    let with = fixture.run(&args);
+    let report = stdout_of(&with);
+    assert!(with.status.success(), "{report}\n{}", stderr_of(&with));
+    assert!(
+        report.contains("extensions that can add models: adds-models"),
+        "{report}"
+    );
+    assert!(
+        report.contains("claude-code/some-model is not built in"),
+        "{report}"
+    );
+    // A mistyped model looks the same from here, so this is not a clean pass.
+    assert!(
+        report.contains("result: PASS, but models from extensions were not checked"),
+        "{report}"
+    );
+}
+
 /// 5.3 — `--session-id` is exact project identity and creates a missing session;
 /// `--name` trims and rejects an empty name.
 #[test]
