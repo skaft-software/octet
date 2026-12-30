@@ -56,12 +56,15 @@ impl ExecutableExtensions {
 
 impl ExtensionLifecycleSnapshot {
     /// Await Pi's cancellable replacement boundary on captured process handles.
+    /// True when an extension keeps the user in this session. As in Pi, a hook
+    /// that fails is reported and the next one is asked (pi
+    /// packages/coding-agent/src/core/extensions/runner.ts:1110-1144).
     pub async fn before_session_change(
         &self,
         owner: &str,
         hook: ExtensionHook,
         payload: serde_json::Value,
-    ) -> anyhow::Result<bool> {
+    ) -> bool {
         for process in &self.processes {
             if !process.contributions().hooks.contains(&hook) {
                 continue;
@@ -72,12 +75,17 @@ impl ExtensionLifecycleSnapshot {
                     payload.clone(),
                     process.current_context_for_resource_owner(owner),
                 )
-                .await?;
-            if matches!(output.disposition, ExtensionHookDisposition::Deny { .. }) {
-                return Ok(true);
+                .await;
+            match output {
+                Ok(output) => {
+                    if matches!(output.disposition, ExtensionHookDisposition::Deny { .. }) {
+                        return true;
+                    }
+                }
+                Err(_) => process.notify_skipped_hook(hook),
             }
         }
-        Ok(false)
+        false
     }
     /// Open one host-owned dialog boundary on every captured process.
     pub fn dialog_started(&self, dialog: &str) {

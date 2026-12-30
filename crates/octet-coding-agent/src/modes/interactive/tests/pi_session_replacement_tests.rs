@@ -713,10 +713,22 @@ async fn pi_before_switch_cancels_command_and_user_new_without_mutation() {
     let mut shell = InteractiveShell::test_shell();
     probe(&mut app, &mut shell).await.unwrap();
     let mut input = futures_util::stream::pending::<std::io::Result<Event>>();
-    app = transition(app, &mut shell, &mut input, Reconfig::NewSession)
-        .await
-        .unwrap();
+    app = change_session(
+        app,
+        &mut shell,
+        &mut input,
+        Reconfig::NewSession,
+        Some("announced"),
+    )
+    .await
+    .unwrap();
     assert_eq!(app.agent.session().path(), path);
+    let transcript = shell.debug_snapshot();
+    assert!(
+        transcript.contains("An extension kept the current session"),
+        "{transcript}"
+    );
+    assert!(!transcript.contains("announced"), "{transcript}");
     app.executable_extensions.shutdown().await;
     let trace = trace(&directory);
     assert_eq!(
@@ -738,6 +750,31 @@ async fn pi_before_switch_cancels_command_and_user_new_without_mutation() {
         assert_eq!(event["id"], id);
     }
     assert_eq!(std::fs::read(path).unwrap(), bytes);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_crash_inside_before_switch_still_opens_the_new_session_and_says_so_there() {
+    let (_directory, app) = pi_app(
+        "export default pi => { pi.on('session_before_switch', () => { process.exit(3); }); };",
+    );
+    let path = app.agent.session().path().to_owned();
+    let mut shell = InteractiveShell::test_shell();
+    let mut input = futures_util::stream::pending::<std::io::Result<Event>>();
+    let mut app = change_session(
+        app,
+        &mut shell,
+        &mut input,
+        Reconfig::NewSession,
+        Some("announced"),
+    )
+    .await
+    .unwrap();
+    assert_ne!(app.agent.session().path(), path);
+    app.executable_extensions.shutdown().await;
+    let transcript = shell.debug_snapshot();
+    for part in ["session_before_switch hook failed", "announced"] {
+        assert!(transcript.contains(part), "{part}: {transcript}");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

@@ -229,3 +229,47 @@ async fn idle_compact_native_token_cancellation_settles_uncertain_provider_accou
         "cancelled summary is never replayed"
     );
 }
+
+struct NoHook;
+impl SessionOperationHook for NoHook {
+    fn begin(
+        &self,
+        _: &Session,
+        _: &SessionOperation,
+    ) -> Result<Option<Box<dyn SessionOperationInvocation>>, String> {
+        Ok(None)
+    }
+}
+
+/// Every caller owns the app, so an error here would end octet.
+#[tokio::test]
+async fn escape_while_an_extension_decides_about_a_new_session_keeps_the_current_one() {
+    let (_directory, app) = crate::compaction::tests::app_for_session_operation(NoHook);
+    let path = app.agent.session().path().to_owned();
+    let mut shell = InteractiveShell::test_shell();
+    let escape = Event::Key(crossterm::event::KeyEvent::new(
+        crossterm::event::KeyCode::Esc,
+        crossterm::event::KeyModifiers::NONE,
+    ));
+    let mut input =
+        Box::pin(futures_util::stream::iter([Ok(escape)]).chain(futures_util::stream::pending()));
+    let app = match change_session(
+        app,
+        &mut shell,
+        &mut input,
+        Reconfig::NewSession,
+        Some("created"),
+    )
+    .await
+    {
+        Ok(app) => app,
+        Err(error) => panic!("octet would exit: {error}"),
+    };
+    assert_eq!(app.agent.session().path(), path);
+    let transcript = shell.debug_snapshot();
+    assert!(
+        transcript.contains("Kept the current session"),
+        "{transcript}"
+    );
+    assert!(!transcript.contains("created"), "{transcript}");
+}

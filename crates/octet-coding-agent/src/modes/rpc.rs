@@ -1744,7 +1744,7 @@ async fn fork_rpc_session(app: &mut App, entry: Option<&str>) -> anyhow::Result<
     let cancelled = app.executable_extensions.lifecycle_snapshot().before_session_change(
         &owner, ExtensionHook::SessionBeforeFork,
         json!({"entryId": selected.0, "position": if entry.is_some() { "before" } else { "at" }}),
-    ).await?;
+    ).await;
     if cancelled {
         return Ok(json!({"cancelled": true}));
     }

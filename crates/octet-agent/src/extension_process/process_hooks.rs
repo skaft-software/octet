@@ -685,7 +685,7 @@ impl ExtensionProcess {
                     message: format!("warning: extension {:?} stage before_tool_call interrupted; skipped without replay", self.inner.descriptor.manifest.name),
                 });
                 if !context.cancellation.is_cancelled() {
-                    self.notify_skipped_hook("before_tool_call");
+                    self.notify_skipped_hook(ExtensionHook::BeforeToolCall);
                 }
                 return Ok(None);
             }
@@ -713,10 +713,12 @@ impl ExtensionProcess {
 
     /// Tell the user that work went on without this extension's hook. Frontends
     /// show a repeated notice only once.
-    pub(super) fn notify_skipped_hook(&self, stage: &str) {
+    pub fn notify_skipped_hook(&self, hook: ExtensionHook) {
         if tools::supervisor_is_stopping(&self.inner) {
             return;
         }
+        let stage = serde_json::to_value(hook).unwrap_or_default();
+        let stage = stage.as_str().unwrap_or("extension");
         let _ = self.inner.events.send(ExtensionEvent::Notification {
             notification: ExtensionNotification {
                 level: ExtensionNotificationLevel::Warning,
@@ -819,7 +821,7 @@ impl ExtensionProcess {
                     message: format!("after_tool_call hook failed: {error}"),
                 });
                 if !context.cancellation.is_cancelled() {
-                    self.notify_skipped_hook("after_tool_call");
+                    self.notify_skipped_hook(ExtensionHook::AfterToolCall);
                 }
                 None
             }

@@ -7880,10 +7880,26 @@ where
 }
 
 fn transition<'a, S>(
+    app: App,
+    shell: &'a mut InteractiveShell,
+    input: &'a mut S,
+    reconfig: Reconfig,
+) -> Pin<Box<dyn Future<Output = anyhow::Result<App>> + 'a>>
+where
+    S: Stream<Item = std::io::Result<Event>> + Unpin + 'a,
+{
+    change_session(app, shell, input, reconfig, None)
+}
+
+/// Apply `reconfig` and announce it as `done`. As in Pi, nothing is announced
+/// when the current session is kept (pi
+/// packages/coding-agent/src/modes/interactive/interactive-mode.ts:7354-7367).
+fn change_session<'a, S>(
     mut app: App,
     shell: &'a mut InteractiveShell,
     input: &'a mut S,
     reconfig: Reconfig,
+    done: Option<&'static str>,
 ) -> Pin<Box<dyn Future<Output = anyhow::Result<App>> + 'a>>
 where
     S: Stream<Item = std::io::Result<Event>> + Unpin + 'a,
@@ -7898,20 +7914,22 @@ where
             }
             _ => None,
         };
+        let mut notices = Vec::new();
         if let Some(payload) = before {
-            if cancel_session_change(
-                &mut app,
-                shell,
-                input,
-                ExtensionHook::SessionBeforeSwitch,
-                payload,
-            )
-            .await?
-            {
-                return Ok(app);
+            let hook = ExtensionHook::SessionBeforeSwitch;
+            match leave_session(&mut app, shell, input, hook, payload).await {
+                Some(said) => notices = said,
+                None => return Ok(app),
             }
         }
-        transition_after_before(app, shell, input, reconfig).await
+        let app = transition_after_before(app, shell, input, reconfig).await?;
+        for notice in notices {
+            shell.notice(notice);
+        }
+        if let Some(done) = done {
+            shell.notice(done);
+        }
+        Ok(app)
     })
 }
 
@@ -8558,27 +8576,41 @@ where
     result
 }
 
-async fn cancel_session_change<S>(
+/// Ask the extensions whether the user may leave this session. `None` keeps it:
+/// one of them refused, or the user stopped waiting for the answer. Otherwise it
+/// is what they said meanwhile, to be shown once the next session's transcript
+/// is in place.
+async fn leave_session<S>(
     app: &mut App,
     shell: &mut InteractiveShell,
     input: &mut S,
     hook: octet_agent::extension_process::ExtensionHook,
     payload: serde_json::Value,
-) -> anyhow::Result<bool>
+) -> Option<Vec<String>>
 where
     S: Stream<Item = std::io::Result<Event>> + Unpin,
 {
     let snapshot = app.executable_extensions.lifecycle_snapshot();
     let owner = app.agent.session().resource_owner_key();
     let mut future = Box::pin(snapshot.before_session_change(&owner, hook, payload));
-    await_with_ctrl_c_and_extensions(
+    let refused = await_with_ctrl_c_and_extensions(
         future.as_mut(),
         shell,
         input,
         Some(&mut app.executable_extensions),
     )
-    .await
-    .ok_or_else(|| anyhow::anyhow!("session replacement interrupted"))?
+    .await;
+    match refused {
+        Some(false) => Some(app.executable_extensions.drain_events_for_shell(shell)),
+        Some(true) => {
+            shell.notice("An extension kept the current session");
+            None
+        }
+        None => {
+            shell.notice("Kept the current session");
+            None
+        }
+    }
 }
 
 async fn execute_extension_session_lifecycle<S>(
@@ -8620,16 +8652,12 @@ where
         )),
         _ => None,
     };
+    let mut notices = Vec::new();
     if let Some((hook, payload)) = before {
-        match cancel_session_change(app, shell, input, hook, payload).await {
-            Ok(true) => {
+        match leave_session(app, shell, input, hook, payload).await {
+            Some(said) => notices = said,
+            None => {
                 request.respond_replacement(Err(ExtensionSessionLifecycleError::Cancelled));
-                return false;
-            }
-            Ok(false) => {}
-            Err(error) => {
-                request.respond_replacement(Err(ExtensionSessionLifecycleError::Failed));
-                shell.error(error.to_string());
                 return false;
             }
         }
@@ -8691,6 +8719,9 @@ where
             } else {
                 result
             };
+            for notice in notices {
+                shell.notice(notice);
+            }
             let result = result.and_then(|id| {
                 let id = id.ok_or_else(|| anyhow::anyhow!("session creation interrupted"))?;
                 let owner = octet_agent::extension_process::ExtensionResourceOwner { session_id: app.agent.session().resource_owner_key(), ..parent.1 };
@@ -8850,6 +8881,9 @@ where
         if let Err(error) = shell.hydrate(app.agent.session()) {
             result = Err(error);
         }
+    }
+    for notice in notices {
+        shell.notice(notice);
     }
     if request.is_cancelled() {
         return active_session_replaced;
@@ -9017,21 +9051,24 @@ async fn fork_session(
         return Ok(app);
     };
     let at = text.is_empty() && whole_conversation_head.as_ref() == Some(&entry_id);
-    if cancel_session_change(
+    let Some(notices) = leave_session(
         &mut app,
         shell,
         input,
         octet_agent::extension_process::ExtensionHook::SessionBeforeFork,
         serde_json::json!({"entryId":entry_id,"position":if at { "at" } else { "before" }}),
     )
-    .await?
-    {
+    .await
+    else {
         return Ok(app);
-    }
+    };
     let session_id = fork_extension_session(&app, shell, input, Some(entry_id), at).await?;
     let destination = app.sessions.path_by_id(&session_id)?;
     app = transition_after_before(app, shell, input, Reconfig::Fork(destination)).await?;
     shell.prefill_editor(text);
+    for notice in notices {
+        shell.notice(notice);
+    }
     shell.notice("Forked to new session");
     Ok(app)
 }
@@ -9045,20 +9082,23 @@ async fn clone_session(
         shell.notice("Nothing to clone yet");
         return Ok(app);
     };
-    if cancel_session_change(
+    let Some(notices) = leave_session(
         &mut app,
         shell,
         input,
         octet_agent::extension_process::ExtensionHook::SessionBeforeFork,
         serde_json::json!({"entryId":head.0,"position":"at"}),
     )
-    .await?
-    {
+    .await
+    else {
         return Ok(app);
-    }
+    };
     let destination = fork_active_session_lifecycle(&app, head, shell, input).await?;
     app = transition_after_before(app, shell, input, Reconfig::Fork(destination)).await?;
     shell.clear_editor();
+    for notice in notices {
+        shell.notice(notice);
+    }
     shell.notice("Cloned to new session");
     Ok(app)
 }
@@ -9196,13 +9236,25 @@ async fn apply_pending_actions(
                 }
             }
             PendingIdleAction::NewSession => {
-                app = transition(app, shell, input, Reconfig::NewSession).await?;
-                shell.notice("queued new session created");
+                app = change_session(
+                    app,
+                    shell,
+                    input,
+                    Reconfig::NewSession,
+                    Some("queued new session created"),
+                )
+                .await?;
             }
             PendingIdleAction::ResumeSession(Some(id)) => {
                 let path = app.sessions.path_by_id(&id)?;
-                app = transition(app, shell, input, Reconfig::Resume(path)).await?;
-                shell.notice("queued session resumed");
+                app = change_session(
+                    app,
+                    shell,
+                    input,
+                    Reconfig::Resume(path),
+                    Some("queued session resumed"),
+                )
+                .await?;
             }
             PendingIdleAction::ResumeSession(None) => {
                 if let Some(path) = pick_session_path(
@@ -9213,16 +9265,28 @@ async fn apply_pending_actions(
                 )
                 .await?
                 {
-                    app = transition(app, shell, input, Reconfig::Resume(path)).await?;
-                    shell.notice("queued session resumed");
+                    app = change_session(
+                        app,
+                        shell,
+                        input,
+                        Reconfig::Resume(path),
+                        Some("queued session resumed"),
+                    )
+                    .await?;
                 }
             }
             PendingIdleAction::Import(path) => {
                 if let Some(destination) =
                     session_tree_menu::import(&mut app, shell, input, path).await?
                 {
-                    app = transition(app, shell, input, Reconfig::Resume(destination)).await?;
-                    shell.notice("resumed the new imported session");
+                    app = change_session(
+                        app,
+                        shell,
+                        input,
+                        Reconfig::Resume(destination),
+                        Some("resumed the new imported session"),
+                    )
+                    .await?;
                 }
             }
             PendingIdleAction::Share => {
@@ -11265,18 +11329,28 @@ async fn run_idle_command_inner(
         },
         Command::New => {
             app = boxed_idle_app_action(app, |app| {
-                transition(app, shell, input, Reconfig::NewSession)
+                change_session(
+                    app,
+                    shell,
+                    input,
+                    Reconfig::NewSession,
+                    Some("created a new session"),
+                )
             })
             .await?;
-            shell.notice("created a new session");
         }
         Command::Resume(Some(id)) => {
             let path = app.sessions.path_by_id(&id)?;
             app = boxed_idle_app_action(app, |app| {
-                transition(app, shell, input, Reconfig::Resume(path))
+                change_session(
+                    app,
+                    shell,
+                    input,
+                    Reconfig::Resume(path),
+                    Some("resumed session"),
+                )
             })
             .await?;
-            shell.notice("resumed session");
         }
         Command::Resume(None) => {
             if let Some(path) = pick_session_path(
@@ -11288,10 +11362,15 @@ async fn run_idle_command_inner(
             .await?
             {
                 app = boxed_idle_app_action(app, |app| {
-                    transition(app, shell, input, Reconfig::Resume(path))
+                    change_session(
+                        app,
+                        shell,
+                        input,
+                        Reconfig::Resume(path),
+                        Some("resumed session"),
+                    )
                 })
                 .await?;
-                shell.notice("resumed session");
             }
         }
         Command::Import(path) => {
@@ -11299,10 +11378,15 @@ async fn run_idle_command_inner(
                 session_tree_menu::import(&mut app, shell, input, path).await?
             {
                 app = boxed_idle_app_action(app, |app| {
-                    transition(app, shell, input, Reconfig::Resume(destination))
+                    change_session(
+                        app,
+                        shell,
+                        input,
+                        Reconfig::Resume(destination),
+                        Some("resumed the new imported session"),
+                    )
                 })
                 .await?;
-                shell.notice("resumed the new imported session");
             }
         }
         Command::Share => {

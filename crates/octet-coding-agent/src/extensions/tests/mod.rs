@@ -58,6 +58,8 @@ mod mcp_bridge_wire;
 #[cfg(unix)]
 mod provider_credentials;
 #[cfg(unix)]
+mod session_change_failures;
+#[cfg(unix)]
 mod support;
 #[cfg(unix)]
 mod turn_lifecycle_delivery;

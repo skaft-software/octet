@@ -177,21 +177,14 @@ impl ExtensionProcess {
     }
 }
 
-fn operation_hook(operation: &SessionOperation) -> (ExtensionHook, &'static str) {
+fn operation_hook(operation: &SessionOperation) -> ExtensionHook {
     match operation {
-        SessionOperation::BeforeCompact { .. } => (
-            ExtensionHook::SessionBeforeCompact,
-            "session_before_compact",
-        ),
-        SessionOperation::Compacted { .. } => (ExtensionHook::SessionCompact, "session_compact"),
-        SessionOperation::BeforeTree { .. } => {
-            (ExtensionHook::SessionBeforeTree, "session_before_tree")
-        }
-        SessionOperation::Tree { .. } => (ExtensionHook::SessionTree, "session_tree"),
-        SessionOperation::ModelTurnStart { .. } => {
-            (ExtensionHook::ModelTurnStart, "model_turn_start")
-        }
-        SessionOperation::ModelTurnEnd { .. } => (ExtensionHook::ModelTurnEnd, "model_turn_end"),
+        SessionOperation::BeforeCompact { .. } => ExtensionHook::SessionBeforeCompact,
+        SessionOperation::Compacted { .. } => ExtensionHook::SessionCompact,
+        SessionOperation::BeforeTree { .. } => ExtensionHook::SessionBeforeTree,
+        SessionOperation::Tree { .. } => ExtensionHook::SessionTree,
+        SessionOperation::ModelTurnStart { .. } => ExtensionHook::ModelTurnStart,
+        SessionOperation::ModelTurnEnd { .. } => ExtensionHook::ModelTurnEnd,
     }
 }
 
@@ -201,7 +194,7 @@ impl SessionOperationHook for ExtensionProcess {
     }
 
     fn report_skipped(&self, operation: &SessionOperation) {
-        self.notify_skipped_hook(operation_hook(operation).1);
+        self.notify_skipped_hook(operation_hook(operation));
     }
 
     fn begin(
@@ -209,7 +202,7 @@ impl SessionOperationHook for ExtensionProcess {
         session: &Session,
         operation: &SessionOperation,
     ) -> Result<Option<Box<dyn SessionOperationInvocation>>, String> {
-        let (hook, _) = operation_hook(operation);
+        let hook = operation_hook(operation);
         if !self.inner.contributions.hooks.contains(&hook) {
             return Ok(None);
         }
