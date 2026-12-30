@@ -96,6 +96,11 @@ def fingerprint(agent):
     return out
 
 
+def tree_digest(root):
+    """One sha256 over every path and content under root."""
+    return hashlib.sha256(json.dumps(fingerprint(root), sort_keys=True).encode()).hexdigest()
+
+
 def fp_delta(before, after):
     return {'added': sorted(set(after) - set(before)), 'deleted': sorted(set(before) - set(after)),
             'changed': sorted(k for k in before if k in after and before[k] != after[k])}
@@ -681,7 +686,7 @@ def run_metadata(plan, pi_source=None):
             'platform': platform.platform(), 'python': platform.python_version(),
             'node': subprocess.check_output([NODE, '--version'], text=True).strip(),
             'octet_binary': drive.OCTET, 'octet_sha256': digest(drive.OCTET),
-            'pi_version': reference['version'], 'pi_cli_sha256': digest(PI_CLI),
+            'pi_version': reference['version'], 'pi_dist_sha256': tree_digest(os.path.join(PI_DIR, 'dist')),
             'dependency_lock_sha256': digest(HERE + '/package-lock.json'),
             'harness_sha256': {name: digest(HERE + '/' + name) for name in
                                ('conformance.py', 'drive.py', 'render.mjs', 'journeys.json')},

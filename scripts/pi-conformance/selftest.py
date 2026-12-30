@@ -2,9 +2,10 @@
 """Offline scoring regressions; no CLIs or extension factories are executed."""
 import json
 from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import patch
-from conformance import SCENARIOS, compare, s_generic, start, verdict
+from conformance import SCENARIOS, compare, s_generic, start, tree_digest, verdict
 
 
 class Scoring(unittest.TestCase):
@@ -57,6 +58,18 @@ class Scoring(unittest.TestCase):
         with patch('conformance.settle', return_value=''), patch('conformance.ask', return_value=False):
             observations, _ = s_generic(object(), object())
         self.assertIs(observations.get('turn_finished'), False)
+
+    def test_pi_digest_covers_what_the_entry_file_loads(self):
+        # Pi's cli.js only loads the next file, so it is the same in every version.
+        with tempfile.TemporaryDirectory() as root:
+            Path(root, 'cli.js').write_text('require("./runtime.js")')
+            Path(root, 'chunks').mkdir()
+            runtime = Path(root, 'chunks', 'runtime.js')
+            runtime.write_text('1')
+            first = tree_digest(root)
+            self.assertEqual(first, tree_digest(root))
+            runtime.write_text('2')
+            self.assertNotEqual(first, tree_digest(root))
 
     def test_representative_matrix_names_executable_source_cited_journeys(self):
         matrix = json.loads(Path(__file__).with_name('journeys.json').read_text())

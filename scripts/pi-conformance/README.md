@@ -81,7 +81,7 @@ persistence. It does not test live authentication or account model discovery.
 ## Evidence format (schema 1)
 
 - `run.json`: source HEAD/dirty flag, binary SHA-256, platform/runtime versions,
-  Pi version/CLI digest, dependency lock and harness digests, exact factory set with
+  Pi version/dist digest, dependency lock and harness digests, exact factory set with
   digests, optional reviewed source revision and start time.
 - `conformance.json`: per-journey status, per-observation values on both hosts,
   equality, failures, source citations, surfaces, final screen rows and safety.
