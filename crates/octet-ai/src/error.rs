@@ -62,6 +62,11 @@ pub enum AiError {
     /// request and does not authorize replay of post-send work.
     #[error("{0}")]
     NetworkUnavailable(TransportError),
+    /// The TLS handshake refused the server's certificate. This is neither a
+    /// connection problem nor transient: no retry changes which certificate
+    /// authorities this machine trusts. The message says what to do.
+    #[error("{0}")]
+    CertificateRejected(TransportError),
     /// Provider error frame inside a 2xx stream.
     #[error("Provider error: {0}")]
     Provider(#[from] ProviderError),
@@ -273,6 +278,52 @@ pub struct TransportError {
     pub timeout: bool,
     /// Sanitized error message. Never contains credentials/URL userinfo.
     pub message: String,
+}
+
+/// What to tell the user when `error` is a TLS handshake that refused the
+/// server's certificate, and `None` for every other failure.
+///
+/// octet trusts the operating system's certificate store and its bundled
+/// public roots. A certificate signed by anything else, such as by a
+/// TLS-inspecting proxy or a gateway with a private certificate authority,
+/// fails here before any request is sent, so "could not connect" would send the
+/// user looking at their network instead of their trust store. The match is on
+/// the typed rustls error, never on error text.
+pub fn certificate_rejection(error: &(dyn std::error::Error + 'static)) -> Option<&'static str> {
+    let mut cause = Some(error);
+    // Error chains are short; the bounds only guard against a cyclic one.
+    for _ in 0..8 {
+        let current = cause?;
+        if let Some(rustls::Error::InvalidCertificate(reason)) = handshake_error(current) {
+            return Some(match reason {
+                rustls::CertificateError::UnknownIssuer => {
+                    "the server's certificate is not signed by a certificate authority this \
+                     machine trusts; add that authority to the operating system's trust \
+                     store, or set SSL_CERT_FILE to a PEM bundle that contains it"
+                }
+                _ => "the server's certificate failed verification",
+            });
+        }
+        cause = current.source();
+    }
+    None
+}
+
+/// The rustls error `error` is or wraps. A handshake failure arrives inside an
+/// `io::Error`, and reqwest's connector wraps that in a second one; neither
+/// exposes what it wraps through `source()`, only through `get_ref()`.
+fn handshake_error<'a>(error: &'a (dyn std::error::Error + 'static)) -> Option<&'a rustls::Error> {
+    if let Some(tls) = error.downcast_ref::<rustls::Error>() {
+        return Some(tls);
+    }
+    let mut wrapped = error.downcast_ref::<std::io::Error>()?.get_ref()?;
+    for _ in 0..8 {
+        if let Some(tls) = wrapped.downcast_ref::<rustls::Error>() {
+            return Some(tls);
+        }
+        wrapped = wrapped.downcast_ref::<std::io::Error>()?.get_ref()?;
+    }
+    None
 }
 
 /// Only OS-typed transient failures qualify; error text is never a classifier.

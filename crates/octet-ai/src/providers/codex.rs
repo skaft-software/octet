@@ -784,6 +784,7 @@ pub async fn discover_inventory_with(
 /// Construct a bounded no-redirect inventory client without making requests.
 pub fn discovery_http_client(timeout: Duration) -> reqwest::Result<reqwest::Client> {
     reqwest::Client::builder()
+        .use_preconfigured_tls(crate::tls::client_config())
         .timeout(timeout)
         .redirect(reqwest::redirect::Policy::none())
         .build()

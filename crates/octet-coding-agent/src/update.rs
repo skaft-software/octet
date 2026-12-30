@@ -154,6 +154,7 @@ async fn startup_available_update_with_resolver(
     tokio::time::timeout(timeout, async {
         let current = semver::Version::parse(current).ok()?;
         let client = reqwest::Client::builder()
+            .use_preconfigured_tls(octet_ai::tls::client_config())
             // Optional startup traffic must not acquire environment proxy credentials.
             .no_proxy()
             .dns_resolver(std::sync::Arc::new(resolver))
@@ -221,6 +222,7 @@ async fn latest_release(
 async fn check_url(url: &str, current: &str) -> anyhow::Result<UpdateStatus> {
     let current = semver::Version::parse(current)?;
     let client = reqwest::Client::builder()
+        .use_preconfigured_tls(octet_ai::tls::client_config())
         .connect_timeout(CHECK_TIMEOUT)
         .timeout(CHECK_TIMEOUT)
         .redirect(reqwest::redirect::Policy::none())

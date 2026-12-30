@@ -16,6 +16,12 @@ workspace = true
 
 [dependencies]
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream", "http2", "json"] }
+# One TLS setup for every HTTP and WebSocket client (src/tls.rs): the operating
+# system's trust store, read once per process, plus the bundled public roots.
+# These are the versions and the crypto provider reqwest already links.
+rustls = { version = "0.23", default-features = false, features = ["std", "ring", "tls12"] }
+rustls-native-certs = "0.8"
+webpki-roots = "1"
 http = "1"
 bytes = { version = "1", features = ["serde"] }
 futures-core = "0.3"

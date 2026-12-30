@@ -325,6 +325,7 @@ where
 
 async fn download(asset: Asset, setup: &PythonRuntimeSetup) -> io::Result<Vec<u8>> {
     let client = reqwest::Client::builder()
+        .use_preconfigured_tls(octet_ai::tls::client_config())
         .no_proxy()
         .connect_timeout(Duration::from_secs(15))
         .timeout(Duration::from_secs(180))

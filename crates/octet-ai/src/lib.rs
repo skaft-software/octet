@@ -61,6 +61,7 @@ mod responses_ws;
 pub mod runtime;
 pub mod steering;
 pub mod stream;
+pub mod tls;
 mod transform;
 pub mod types;
 mod validate;
@@ -68,6 +69,9 @@ pub mod video;
 
 pub(crate) mod protocol;
 
+#[cfg(test)]
+#[path = "../tests/support/private_ca.rs"]
+mod private_ca;
 #[cfg(test)]
 mod test_fixtures;
 

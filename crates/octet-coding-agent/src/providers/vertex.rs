@@ -141,6 +141,7 @@ pub(crate) fn resolve_vertex_configuration() -> anyhow::Result<Option<VertexConf
         .ok_or_else(|| anyhow::anyhow!("Vertex requires GOOGLE_CLOUD_LOCATION"))?;
     let base_url = vertex_base_url(&project, &location)?;
     let http = reqwest::Client::builder()
+        .use_preconfigured_tls(octet_ai::tls::client_config())
         .timeout(TOKEN_TIMEOUT)
         .redirect(reqwest::redirect::Policy::none())
         .build()

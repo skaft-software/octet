@@ -692,6 +692,7 @@ fn remote_client(
     }
 
     let mut builder = reqwest::Client::builder()
+        .use_preconfigured_tls(octet_ai::tls::client_config())
         .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(REMOTE_CONNECT_TIMEOUT)
         .timeout(REMOTE_READ_TIMEOUT)

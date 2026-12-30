@@ -22,6 +22,9 @@ use std::os::unix::process::CommandExt;
 
 use tempfile::TempDir;
 
+#[path = "../../octet-ai/tests/support/private_ca.rs"]
+mod private_ca;
+
 const SECRET: &str = "cli-secret-never-render";
 const WAIT: Duration = Duration::from_secs(8);
 const MAX_CAPTURE_BYTES: usize = 256 * 1024;
@@ -637,6 +640,109 @@ fn cli_setup_reports_unreachable_and_auth_failures_without_writing_state() {
     assert_secret_free(&auth);
     assert_no_provider_state(&fixture);
     assert_no_prompt(&auth);
+}
+
+#[test]
+fn cli_setup_names_an_untrusted_certificate_and_trusts_a_private_ca_from_ssl_cert_file() {
+    // What a private gateway or a TLS-inspecting proxy looks like from here: a
+    // working HTTPS endpoint whose certificate comes from a CA no public list has.
+    let connections = Arc::new(AtomicUsize::new(0));
+    let seen = Arc::clone(&connections);
+    let address = private_ca::serve(move |stream| {
+        seen.fetch_add(1, Ordering::SeqCst);
+        private_ca::answer_json(
+            stream,
+            r#"{"data":[{"id":"fixture-model","context_window":32768}]}"#,
+        );
+    });
+    let endpoint = format!("https://localhost:{}/v1/", address.port());
+    let arguments = ["--no-auth", "--model", "fixture-model", "--yes"];
+    let fixture = Fixture::new();
+
+    // The endpoint is reachable, so the error must name the certificate.
+    let untrusted = fixture.setup(Some(&endpoint), &arguments);
+    assert!(!untrusted.status.success());
+    assert!(
+        untrusted
+            .stderr
+            .contains("failed its TLS certificate check")
+            && untrusted.stderr.contains("SSL_CERT_FILE")
+            && !untrusted.stderr.contains("could not be reached"),
+        "untrusted certificate diagnostic: {}",
+        untrusted.stderr
+    );
+    assert_no_provider_state(&fixture);
+    assert_no_prompt(&untrusted);
+
+    let ca = fixture.home.join("private-ca.pem");
+    fs::write(&ca, private_ca::CA_PEM).expect("private CA bundle");
+    let trusted = fixture.setup_with_env(
+        Some(&endpoint),
+        &arguments,
+        &[("SSL_CERT_FILE", ca.to_str().expect("UTF-8 fixture path"))],
+    );
+    assert!(
+        trusted.status.success(),
+        "setup through the private CA failed: {}",
+        trusted.stderr
+    );
+    assert!(
+        trusted.stdout.contains("Provider setup ready")
+            && trusted
+                .stdout
+                .contains("model: custom/custom/fixture-model"),
+        "receipt: {}",
+        trusted.stdout
+    );
+
+    // The saved provider, used for a prompt without the CA: the run must stop
+    // at once and say why, not wait out a network outage that isn't one.
+    let connections_before = connections.load(Ordering::SeqCst);
+    let mut prompt = fixture.base_command();
+    prompt.args(["--print", "hello"]);
+    let refused = capture_command(prompt);
+    assert!(!refused.status.success());
+    assert!(
+        refused.stderr.contains("phase=TLS certificate check")
+            && refused.stderr.contains("SSL_CERT_FILE")
+            && !refused.stderr.contains("phase=connection"),
+        "refused certificate diagnostic: {}",
+        refused.stderr
+    );
+    // Startup discovery and the one request. Waiting out an "outage" made seven.
+    assert!(
+        connections.load(Ordering::SeqCst) - connections_before <= 2,
+        "a refused certificate was retried"
+    );
+}
+
+#[test]
+fn cli_setup_still_works_when_ssl_cert_file_names_no_certificates() {
+    // A trust store octet cannot read must not stop it: the bundled roots still load.
+    let fixture = Fixture::new();
+    let server = SetupServer::start(ServerReply::Models);
+    let missing = fixture.home.join("no-such-bundle.pem");
+    let output = fixture.setup_with_env(
+        Some(&server.url()),
+        &[
+            "--no-auth",
+            "--model",
+            "fixture-model",
+            "--context-window",
+            "32768",
+            "--yes",
+        ],
+        &[(
+            "SSL_CERT_FILE",
+            missing.to_str().expect("UTF-8 fixture path"),
+        )],
+    );
+    assert!(
+        output.status.success(),
+        "setup with an unreadable trust store failed: {}",
+        output.stderr
+    );
+    assert_eq!(server.requests(), 1);
 }
 
 #[test]

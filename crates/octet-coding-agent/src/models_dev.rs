@@ -131,6 +131,7 @@ fn fetch_client(
     lookup: impl FnOnce() -> std::io::Result<reqwest::dns::Addrs> + Send + 'static,
 ) -> reqwest::Result<reqwest::Client> {
     reqwest::Client::builder()
+        .use_preconfigured_tls(octet_ai::tls::client_config())
         .no_proxy()
         .dns_resolver(std::sync::Arc::new(crate::update::StartupResolver::new(
             API_HOST, lookup,

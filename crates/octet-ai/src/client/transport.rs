@@ -91,7 +91,10 @@ pub(super) fn reqwest_transport_error(
     operation: &str,
 ) -> AiError {
     let timeout = error.is_timeout();
-    let category = if error.is_connect() {
+    let certificate = crate::error::certificate_rejection(&error);
+    let category = if certificate.is_some() {
+        "certificate check failed"
+    } else if error.is_connect() {
         "connection failed"
     } else if timeout {
         "timed out"
@@ -117,6 +120,11 @@ pub(super) fn reqwest_transport_error(
         source = cause.source();
     }
     let mut message = format!("{operation} {category}");
+    // The guidance goes first so the 512-byte bound never cuts it off.
+    if let Some(guidance) = certificate {
+        message.push_str(": ");
+        message.push_str(guidance);
+    }
     if !details.is_empty() {
         message.push_str(": ");
         message.push_str(&details.join(": "));
@@ -130,7 +138,9 @@ pub(super) fn reqwest_transport_error(
         timeout,
         message,
     };
-    if transient_pre_send {
+    if certificate.is_some() {
+        AiError::CertificateRejected(transport)
+    } else if transient_pre_send {
         AiError::NetworkUnavailable(transport)
     } else {
         AiError::Transport(transport)

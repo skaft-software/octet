@@ -33,6 +33,7 @@ pub(crate) const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
 /// against whatever host the `Location` header names.
 pub(crate) fn http_client() -> reqwest::Client {
     reqwest::Client::builder()
+        .use_preconfigured_tls(octet_ai::tls::client_config())
         .connect_timeout(CONNECT_TIMEOUT)
         .timeout(REQUEST_TIMEOUT)
         .redirect(reqwest::redirect::Policy::none())
