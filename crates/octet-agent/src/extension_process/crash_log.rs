@@ -117,12 +117,13 @@ fn redact_line(line: &str) -> String {
         "\"headers\"",
     ];
     const LEFT_OUT: &str = "[structured text left out]";
-    if line.trim_start().starts_with('{') || body.iter().any(|key| line.contains(key)) {
+    if line.trim_start().starts_with('{')
+        || body.iter().any(|key| line.contains(key))
+        || is_text_property(&line)
+    {
         return LEFT_OUT.to_owned();
     }
-    // A `[component] message` prefix is ordinary text; only JSON is left out.
-    let json = ["{\"", "[{", "[\"", "[["];
-    if let Some(start) = json.iter().filter_map(|open| line.find(open)).min() {
+    if let Some(start) = structured_start(&line) {
         let before = redact_line(&line[..start]);
         let space = if before.is_empty() { "" } else { " " };
         return format!("{before}{space}{LEFT_OUT}");
@@ -181,6 +182,41 @@ fn redact_line(line: &str) -> String {
         output.push('…');
     }
     output
+}
+
+const QUOTES: [char; 3] = ['\'', '"', '`'];
+
+/// Where an object or a list with text in it starts, as JSON, Node or Python
+/// writes one. A `[component] message` prefix is ordinary text.
+fn structured_start(line: &str) -> Option<usize> {
+    line.match_indices(['{', '[']).find_map(|(at, open)| {
+        let inside = line[at + 1..].trim_start();
+        let nested = open == "[" && inside.starts_with(['{', '[']);
+        let named = open == "{" && property(inside).is_some();
+        (inside.starts_with(QUOTES) || nested || named).then_some(at)
+    })
+}
+
+/// `name: value` at the start of `text`.
+fn property(text: &str) -> Option<(&str, &str)> {
+    let (name, value) = text.split_once(':')?;
+    let is_name = |c: char| c.is_alphanumeric() || matches!(c, '_' | '$');
+    (!name.is_empty() && name.chars().all(is_name)).then_some((name, value.trim_start()))
+}
+
+/// Node prints the properties of an uncaught error below its stack, one per
+/// line, and a request error carries the request. Numbers and the text that
+/// identifies the failure stay; any other text may be the user's.
+fn is_text_property(line: &str) -> bool {
+    const IDENTIFIES: [&str; 9] = [
+        "address", "code", "kind", "name", "path", "signal", "status", "syscall", "type",
+    ];
+    let text = line.trim_start();
+    text.len() < line.len()
+        && (text.starts_with(QUOTES)
+            || property(text).is_some_and(|(name, value)| {
+                value.starts_with(QUOTES) && !IDENTIFIES.contains(&name)
+            }))
 }
 
 fn redact_word(word: &str) -> String {
@@ -262,6 +298,42 @@ mod tests {
         }
         assert!(redact_line(&"word ".repeat(500)).chars().count() <= MAX_LINE_CHARS + 1);
         assert!(!redact_line("a\u{1b}[31mb").contains('\u{1b}'));
+    }
+
+    /// Node prints an uncaught error's own properties in its own notation, one
+    /// per line, and a request error carries the request.
+    #[test]
+    fn properties_of_an_error_keep_codes_and_drop_text() {
+        const LEFT_OUT: &str = "[structured text left out]";
+        for (line, expected) in [
+            ("  status: 400,", "  status: 400,"),
+            ("  code: 'ENOENT',", "  code: 'ENOENT',"),
+            ("  path: '/srv/notes.txt'", "  path: '/srv/notes.txt'"),
+            ("  request: {", "  request: {"),
+            (
+                "  [cause]: TypeError: fetch failed",
+                "  [cause]: TypeError: fetch failed",
+            ),
+            ("KeyError: 'model'", "KeyError: 'model'"),
+            ("    prompt: 'my question'", LEFT_OUT),
+            ("    'x-user': 'my name',", LEFT_OUT),
+            ("      'the rest of a long question' +", LEFT_OUT),
+            ("      `it's \"quoted\"`,", LEFT_OUT),
+            (
+                "    messages: [ { role: 'user', content: 'my question' } ],",
+                "    messages: [structured text left out]",
+            ),
+            (
+                "ValueError: bad request {'content': 'my question'}",
+                "ValueError: bad request [structured text left out]",
+            ),
+            (
+                "Error: bad request { content: 'my question' }",
+                "Error: bad request [structured text left out]",
+            ),
+        ] {
+            assert_eq!(redact_line(line), expected);
+        }
     }
 
     #[test]
