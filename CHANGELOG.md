@@ -64,6 +64,7 @@
 - Say why an extension provider turn failed (connection closed, cancelled, timed out, refused, or too large to send) instead of "stream request failed".
 - Send Claude and Gemini thinking with no text back with its signature, so Fable 5.2, Opus 5.6 and Sonnet 5.6 don't reject later turns.
 - Show the listed prices for Fable 5.1 and 5.2, Sonnet 5.5, GPT-5.6 Sol, and four more OpenCode models, and test them against models.dev.
+- Keep an extension's own error text out of the conversation when its tool guard fails: octet names the extension and says the tool did not run.
 
 ## [0.10.10] - 2026-12-17
 

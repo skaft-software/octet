@@ -681,12 +681,11 @@ impl ExtensionProcess {
             .await;
         let output = match outcome {
             Ok(output) => output,
-            Err(
-                error @ (ExtensionRuntimeError::Closed(_) | ExtensionRuntimeError::Timeout { .. }),
-            ) => {
+            Err(error) => {
                 let name = &self.inner.descriptor.manifest.name;
+                let cause = hook_failure_cause(&error);
                 let _ = self.inner.events.send(ExtensionEvent::Diagnostic {
-                    message: format!("warning: extension {name:?} stage before_tool_call interrupted; not replayed"),
+                    message: format!("warning: extension {name:?} stage before_tool_call interrupted; not replayed: {cause}"),
                 });
                 if context.cancellation.is_cancelled() {
                     return Ok(None);
@@ -701,21 +700,19 @@ impl ExtensionProcess {
                     ExtensionHook::BeforeToolCall,
                     "hook failed, so the tool did not run",
                 );
-                let what = if matches!(error, ExtensionRuntimeError::Timeout { .. }) {
-                    "did not finish checking this tool call in time"
-                } else {
-                    "stopped before it could check this tool call"
+                let what = match error {
+                    ExtensionRuntimeError::Timeout { .. } => {
+                        "did not finish checking this tool call in time"
+                    }
+                    ExtensionRuntimeError::Closed(_) => {
+                        "stopped before it could check this tool call"
+                    }
+                    _ => "failed while checking this tool call",
                 };
                 return Err(ToolError::policy_denied(
                     crate::effect::ToolPolicyDenialCode::SecondaryHookDenied,
                     format!("The {name:?} extension {what}, so the tool did not run."),
                 ));
-            }
-            Err(error) => {
-                return Err(ToolError::new(format!(
-                    "extension {:?} before_tool_call hook failed, so the tool did not run: {error}",
-                    self.inner.descriptor.manifest.name
-                )))
             }
         };
         self.publish_hook_output(&output);
@@ -843,8 +840,9 @@ impl ExtensionProcess {
                 Some(output)
             }
             Err(error) => {
+                let cause = hook_failure_cause(&error);
                 let _ = self.inner.events.send(ExtensionEvent::Diagnostic {
-                    message: format!("after_tool_call hook failed: {error}"),
+                    message: format!("after_tool_call hook failed: {cause}"),
                 });
                 if !context.cancellation.is_cancelled() {
                     self.notify_skipped_hook(ExtensionHook::AfterToolCall);
@@ -915,6 +913,15 @@ fn replace_tool_result(
         Some(error) => Err(error.with_output(output)),
         None => Ok(output),
     })
+}
+
+/// Why a hook failed, for the extension's diagnostics. A remote error's message is
+/// the extension's own text, so only its code is reported.
+fn hook_failure_cause(error: &ExtensionRuntimeError) -> String {
+    match error {
+        ExtensionRuntimeError::Remote { code, .. } => format!("error {code}"),
+        error => error.to_string(),
+    }
 }
 
 #[async_trait::async_trait]

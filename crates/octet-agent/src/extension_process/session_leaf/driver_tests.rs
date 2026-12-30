@@ -415,7 +415,7 @@ import json, sys
 for line in sys.stdin:
     m = json.loads(line)
     if m.get('method') == 'initialize': r = {'result': {'api_version': '0.1', 'tools': [], 'commands': []}}
-    elif m.get('method') == 'hook/run': r = {'error': {'code': -32603, 'message': 'internal error'}}
+    elif m.get('method') == 'hook/run': r = {'error': {'code': -32603, 'message': 'token COBALT-731 was rejected'}}
     else: r = {'result': {}}
     if 'id' in m: print(json.dumps({'jsonrpc': '2.0', 'id': m['id'], **r}), flush=True)
     if m.get('method') == 'shutdown': break
@@ -437,11 +437,28 @@ hooks = ["before_tool_call"]
     let process = ExtensionProcess::start(trusted_descriptor(temp.path(), manifest), config)
         .await
         .unwrap();
+    let mut events = process.subscribe();
     let persisted = turn_calling(&temp, &process, Tiny, false).await;
     assert!(!persisted.contains("tiny success"), "{persisted}");
-    for part in ["broken-guard", "before_tool_call", "internal error"] {
+    for part in ["broken-guard", "failed while checking this tool call"] {
         assert!(persisted.contains(part), "{part}: {persisted}");
     }
+    let warnings = warnings(&mut events);
+    assert!(
+        warnings.iter().any(
+            |message| message.contains("before_tool_call hook failed, so the tool did not run")
+        ),
+        "{warnings:?}"
+    );
+    // The extension wrote that error text, so neither the model nor the session
+    // may see it; a deliberate reason belongs in a `deny`.
+    assert!(!persisted.contains("COBALT-731"), "{persisted}");
+    assert!(
+        warnings
+            .iter()
+            .all(|message| !message.contains("COBALT-731")),
+        "{warnings:?}"
+    );
     assert!(process.shutdown().await);
 }
 
