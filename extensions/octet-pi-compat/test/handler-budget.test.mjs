@@ -113,7 +113,8 @@ test('a session_start handler runs until it settles, is never detached, and is e
     assert.deepEqual(notices, [], 'no handler is skipped or reported while it is still running');
     release();
     assert.deepEqual(await running, { action: 'continue' });
-    assert.ok(Date.now() - begun >= 200, `the hook waited for its handler (${Date.now() - begun} ms)`);
+    // The whole budget is 100 ms. A 200 ms timer can read as 199 on this clock.
+    assert.ok(Date.now() - begun >= 150, `the hook waited for its handler, not a budget (${Date.now() - begun} ms)`);
     assert.equal(invocations, 1);
     // Pi enters the hook again on the next one: an unbudgeted handler is never
     // remembered as busy.
