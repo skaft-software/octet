@@ -63,63 +63,89 @@ test('real Runtime tool call accepts an exact settled registry usage echo withou
   assert.equal(Object.hasOwn(reply.result.metadata, 'pi_usage'), false, 'no ToolOutput usage mirror');
 });
 
-for (const [name, change] of [
-  ['tokens', usage => { usage.input++; }],
-  ['cost', usage => { usage.cost.total++; }],
-  ['additional external usage', usage => { usage.output++; usage.totalTokens++; }],
-  ['extra fields', usage => { usage.external = true; }],
-]) test(`real Runtime refuses unmatched ${name}, including mutation of the delivered usage object`, async t => {
+const native = (input, output) => ({ input_tokens: input, output_tokens: output, cache_read_tokens: 0, cache_write_tokens: 0,
+  cache_write_1h_tokens: 0, reasoning_tokens: 0, total_tokens: input + output });
+const external = { input: 2, output: 3, cacheRead: 0, cacheWrite: 0, totalTokens: 5, cost: { input: 2, output: 3, cacheRead: 0, cacheWrite: 0, total: 5 } };
+
+for (const [name, change, counted] of [
+  ['more input tokens', usage => { usage.input++; usage.totalTokens++; }, native(1, 0)],
+  ['external tokens on top', usage => { usage.output += 7; usage.totalTokens += 7; }, native(0, 7)],
+  // octet priced the native answer itself, and reads tokens only.
+  ['another cost', usage => { usage.cost.total++; }, undefined],
+  ['unknown fields', usage => { usage.external = true; }, undefined],
+]) test(`a tool that reports its nested answer with ${name} is charged only for the difference`, async t => {
   const value = fixture(t, async ({ consult }) => {
     const result = await consult();
     change(result.usage);
     return response(result.usage);
   });
   const reply = await value.call();
-  assert.match(reply.error?.message ?? '', /unsupported_feature.*usage/);
-  assert.equal(reply.result, undefined);
-  assert.equal(value.calls.length, 1);
+  assert.equal(reply.error, undefined, JSON.stringify(reply));
+  assert.deepEqual(reply.result.usage, counted);
 });
 
-test('unowned external usage cannot be silently stripped', async t => {
-  const value = fixture(t, async () => response({ input: 2, output: 3, cacheRead: 0, cacheWrite: 0, totalTokens: 5 }));
-  const reply = await value.call();
-  assert.match(reply.error?.message ?? '', /unsupported_feature.*usage/);
-  assert.equal(value.calls.length, 0);
-});
-
-test('an inference still in flight cannot authorize a fabricated terminal usage echo', async t => {
-  let pending;
-  const value = fixture(t, ({ consult }) => {
-    pending = consult();
-    return response({ input: 2, output: 3, cacheRead: 0, cacheWrite: 0, totalTokens: 5,
-      cost: { input: 2 / 1e6, output: 3 / 1e6, cacheRead: 0, cacheWrite: 0, total: 5 / 1e6 + 123 / 1e12 } });
+test('a tool that reports the sum of its nested answers is not charged twice', async t => {
+  const value = fixture(t, async ({ consult }) => {
+    const [first, second] = [(await consult()).usage, (await consult()).usage];
+    return response({ ...first, input: first.input + second.input, output: first.output + second.output, totalTokens: first.totalTokens + second.totalTokens });
   });
   const reply = await value.call();
-  assert.match(reply.error?.message ?? '', /unsupported_feature.*usage/);
-  await pending;
+  assert.equal(reply.error, undefined, JSON.stringify(reply));
+  assert.equal(value.calls.length, 2);
+  assert.equal(Object.hasOwn(reply.result, 'usage'), false);
 });
 
-test('a failed native attempt cannot authorize a fabricated usage echo', async t => {
-  const value = fixture(t, async ({ consult }) => {
-    assert.equal((await consult()).stopReason, 'error');
-    return response({ input: 2, output: 3, cacheRead: 0, cacheWrite: 0, totalTokens: 5 });
-  }, () => { throw Error('private provider failure'); });
+// Pi adds a tool result's usage to the session totals as reported
+// (packages/coding-agent/src/core/agent-session.ts:4476-4480).
+test('usage a tool spent outside octet is counted and kept for result hooks', async t => {
+  const value = fixture(t, async () => response(external));
   const reply = await value.call();
-  assert.match(reply.error?.message ?? '', /unsupported_feature.*usage/);
+  assert.equal(reply.error, undefined, JSON.stringify(reply));
+  assert.deepEqual(reply.result.usage, native(2, 3));
+  assert.deepEqual(reply.result.metadata.pi_usage, external);
+  assert.deepEqual(reply.result.content, [{ type: 'text', text: 'advice' }]);
+});
+
+test('cache and reasoning detail is kept when a tool reports it', async t => {
+  const value = fixture(t, async () => response({ ...external, cacheRead: 4, cacheWrite: 6, cacheWrite1h: 1, reasoning: 2, totalTokens: 15 }));
+  assert.deepEqual((await value.call()).result.usage, { ...native(2, 3), cache_read_tokens: 4, cache_write_tokens: 6, cache_write_1h_tokens: 1, reasoning_tokens: 2, total_tokens: 15 });
+});
+
+for (const [name, usage] of [
+  ['a negative count', { ...external, input: -1 }],
+  ['a fraction', { ...external, output: 1.5 }],
+  ['a missing count', { input: 1 }],
+  ['a subset larger than its total', { ...external, reasoning: 9 }],
+  ['text', 'PRIVATE usage'],
+]) test(`${name} as usage never costs the user a finished result`, async t => {
+  const value = fixture(t, async () => ({ ...response(external), usage }));
+  const warned = [];
+  value.runtime.config.extensions = ['/reviewed/consult.ts'];
+  value.runtime.issues.publish = issues => { warned.push(...issues); };
+  const reply = await value.call();
+  assert.equal(reply.error, undefined, JSON.stringify(reply));
+  assert.deepEqual(reply.result.content, [{ type: 'text', text: 'advice' }]);
+  assert.equal(Object.hasOwn(reply.result, 'usage'), false);
+  assert.equal(warned.length, 1);
+  assert.match(warned[0].reason, /usage that octet could not read, so it was not counted/);
+  assert.doesNotMatch(JSON.stringify(warned), /PRIVATE/);
+});
+
+test('a nested answer that failed takes nothing off the reported usage', async t => {
+  const failed = fixture(t, async ({ consult }) => {
+    assert.equal((await consult()).stopReason, 'error');
+    return response(external);
+  }, () => { throw Error('private provider failure'); });
+  const reply = await failed.call();
+  assert.deepEqual(reply.result.usage, native(2, 3));
   assert.doesNotMatch(JSON.stringify(reply), /private provider failure/);
 });
 
-test('an earlier invocation cannot authorize a cached echo even when request id and owner are reused', async t => {
-  let cached;
-  const value = fixture(t, async ({ consult }) => {
-    if (cached) return response(cached);
-    cached = structuredClone((await consult()).usage);
-    return { content: [{ type: 'text', text: 'first' }] };
-  });
-  assert.equal((await value.call()).error, undefined);
-  const reply = await value.call();
-  assert.match(reply.error?.message ?? '', /unsupported_feature.*usage/);
-  assert.equal(value.calls.length, 1);
+test('a nested answer that is still running takes nothing off the reported usage', async t => {
+  let pending;
+  const running = fixture(t, ({ consult }) => { pending = consult(); return response(external); });
+  assert.deepEqual((await running.call()).result.usage, native(2, 3));
+  await pending;
 });
 
 for (const kind of ['retired', 'foreign invocation', 'same-owner impostor', 'cancelled', 'generation changed']) {

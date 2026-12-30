@@ -996,6 +996,9 @@ pub(super) struct ToolCallOutputWire {
     pub(super) structured_content: PresentJsonValue,
     #[serde(default)]
     pub(super) metadata: serde_json::Value,
+    /// Model usage the tool spent outside octet; counted, never priced.
+    #[serde(default)]
+    pub(super) usage: Option<octet_ai::Usage>,
 }
 
 #[derive(Default)]

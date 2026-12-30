@@ -3,7 +3,7 @@ import { constants, lstatSync, openSync, fstatSync, readSync, closeSync, unlinkS
 import { lstat, open, unlink } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { bounded, fields, invalid, plainJSON, unsupported } from './errors.mjs';
-import { consumeRegistryUsageEcho } from './model-registry-stream.mjs';
+import { reportedToolUsage } from './model-registry-stream.mjs';
 
 export const BUILTIN_TOOL_NAMES = Object.freeze(['read', 'edit', 'write', 'bash', 'powershell']);
 const builtinToolNames = new Set(BUILTIN_TOOL_NAMES);
@@ -397,7 +397,8 @@ export async function executeRegisteredTool(runtime, params, store, context, def
   store.factory = tool.factory; let sequence = 0, settled = false, queued = 0, tail = Promise.resolve();
   const update = runtime.features.has('request_progress') ? result => {
     if (settled) return; // Pi ignores callbacks made after execute settles.
-    fields(result, ['content', 'details', 'structuredContent', 'isError'], 'tool update');
+    // A partial result has the type of a final one. Pi counts usage only from the latter.
+    fields(result, ['content', 'details', 'structuredContent', 'isError', 'usage'], 'tool update');
     store.controller.signal.throwIfAborted();
     if (queued >= 64) invalid('tool update queue exceeds 64 pending results');
     // Snapshot immediately, then serialize artifact publication and delivery so
@@ -423,12 +424,25 @@ export async function executeRegisteredTool(runtime, params, store, context, def
   try { result = await runtime.scope.run(store, () => definition.execute(String(store.id), params.arguments, store.controller.signal, update, context)); }
   finally { settled = true; }
   fields(result, ['content', 'details', 'isError', 'structuredContent', 'usage'], 'tool result');
-  if (result.usage !== undefined) consumeRegistryUsageEcho(runtime, store, plainJSON(result.usage, 'tool result usage', 4096));
+  let usage, piUsage;
+  if (result.usage !== undefined) {
+    try {
+      piUsage = plainJSON(result.usage, 'tool result usage', 4096, { omitUndefined: true });
+      usage = reportedToolUsage(runtime, store, piUsage);
+    } catch (error) {
+      // The work is done and paid for. Unreadable usage loses the count, never the result.
+      if (error?.code !== -32602) throw error;
+      runtime.issues.unreadableUsage(tool.factory);
+    }
+  }
   if (result.isError !== undefined && typeof result.isError !== 'boolean') invalid('tool isError must be boolean');
   const content = await toolContent(runtime, result.content, store);
   await runtime.flush(store);
   return { content, is_error: result.isError ?? false,
-    ...(result.details === undefined ? {} : { metadata: { pi_details: plainJSON(result.details, 'tool details', 65536, { omitUndefined: true }) } }),
+    ...(result.details === undefined && !usage ? {} : { metadata: {
+      ...(result.details === undefined ? {} : { pi_details: plainJSON(result.details, 'tool details', 65536, { omitUndefined: true }) }),
+      ...(usage ? { pi_usage: piUsage } : {}) } }),
     ...(result.structuredContent === undefined ? {} : { structured_content: plainJSON(result.structuredContent, 'structured content', 262144) }),
+    ...(usage ? { usage } : {}),
   };
 }

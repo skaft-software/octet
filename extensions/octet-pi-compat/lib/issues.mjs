@@ -223,6 +223,12 @@ export class ExtensionIssues {
       reason: `${display(event, 128)} hook took over ${Math.round(milliseconds / 100) / 10} s${event === 'tool_call' ? ', so the tool did not run' : ' and was skipped this time'}`,
       next: event === 'tool_call' ? 'Update or disable if this keeps happening.' : 'If status or prompt additions are missing, update or disable.' })));
   }
+  // Once per extension: the result itself was fine, only its usage was not.
+  unreadableUsage(factory) {
+    const path = this.runtime.config.extensions[factory];
+    if (!this.firstEventIssue('tool usage', path)) return;
+    this.publish([{ path, level: 'warning', reason: 'a tool reported model usage that octet could not read, so it was not counted', next: 'Update the extension if you need the full count.' }]);
+  }
   // What the model reads when a guard could not approve its tool call. The
   // handler's own error text stays out, unlike in Pi: it can hold private data.
   guardFailed(factory) { return `The "${nameOf(this.runtime.config.extensions[factory])}" extension failed while checking this tool call, so the tool did not run.`; }

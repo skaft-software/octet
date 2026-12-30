@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { isDeepStrictEqual } from 'node:util';
 import { bounded, fields, invalid, ownerKey, plainJSON, rpcError, unsupported } from './errors.mjs';
 import { canonicalToPi, piToCanonical } from './provider-context.mjs';
 import { ingestNativeProviderEvent } from './native-provider.mjs';
@@ -116,14 +115,33 @@ function message(job, result) {
   output.timestamp = count(result.timestamp);
   return output;
 }
-export function consumeRegistryUsageEcho(runtime, store, usage) {
+const usageCounters = { input: 'input_tokens', output: 'output_tokens', cacheRead: 'cache_read_tokens', cacheWrite: 'cache_write_tokens',
+  cacheWrite1h: 'cache_write_1h_tokens', reasoning: 'reasoning_tokens', totalTokens: 'total_tokens' };
+function counters(usage) {
+  if (usage === null || typeof usage !== 'object') invalid('tool usage');
+  const value = Object.fromEntries(Object.keys(usageCounters).map(key => {
+    const count = usage[key] ?? (key === 'cacheWrite1h' || key === 'reasoning' ? 0 : undefined);
+    if (!Number.isSafeInteger(count) || count < 0) invalid(`tool usage ${key}`);
+    return [key, count];
+  }));
+  if (value.reasoning > value.output || value.cacheWrite1h > value.cacheWrite) invalid('tool usage subsets');
+  return value;
+}
+// Pi adds a tool result's usage to the session totals
+// (packages/coding-agent/src/core/agent-session.ts:4476-4480). Its registry
+// streams aren't counted there on their own, so a Pi tool reports them. octet has
+// already counted those answers, with their price: charge only what is left.
+export function reportedToolUsage(runtime, store, reported) {
   const receipts = settledUsages.get(runtime), receipt = receipts?.get(store.controller);
-  if (!receipt || runtime.stopping || !store.live || store.method !== 'tool/call'
-    || store.controller.signal.aborted || runtime.active.get(store.id)?.controller !== store.controller
-    || receipt.id !== store.id || receipt.state !== store.state || receipt.owner !== ownerKey(store.state.owner)
-    || !isDeepStrictEqual(usage, receipt.usage)) unsupported('tool result usage', 'only an exact settled native inference echo from this live invocation is supported');
+  store.controller.signal.throwIfAborted();
   runtime.assertSessionOwner(store);
-  receipts.delete(store.controller);
+  if (runtime.stopping || !store.live || store.method !== 'tool/call' || runtime.active.get(store.id)?.controller !== store.controller
+    || receipt && (receipt.id !== store.id || receipt.state !== store.state || receipt.owner !== ownerKey(store.state.owner))) unsupported('tool result usage', 'the tool call that spent it is no longer running');
+  receipts?.delete(store.controller);
+  const usage = counters(reported);
+  if (receipt) for (const key of Object.keys(usage)) usage[key] = Math.max(0, usage[key] - receipt.usage[key]);
+  if (!Object.values(usage).some(count => count > 0)) return undefined;
+  return Object.fromEntries(Object.entries(usageCounters).map(([key, name]) => [name, usage[key]]));
 }
 export function streamRegistryModel(runtime, model, context, options = {}) {
   let job, launched = false, cancelled = false;
@@ -167,7 +185,9 @@ export function streamRegistryModel(runtime, model, context, options = {}) {
         const output = message(job, plainJSON(result, 'nested inference response', MAX_BYTES));
         let receipts = settledUsages.get(runtime);
         if (!receipts) { receipts = new WeakMap(); settledUsages.set(runtime, receipts); }
-        receipts.set(store.controller, { id: store.id, state: store.state, owner: job.owner, usage: structuredClone(output.usage) });
+        const settled = counters(output.usage), earlier = receipts.get(store.controller)?.usage;
+        if (earlier) for (const key of Object.keys(settled)) settled[key] += earlier[key];
+        receipts.set(store.controller, { id: store.id, state: store.state, owner: job.owner, usage: settled });
         stream.finish({ type: 'done', reason: output.stopReason, message: output }, output);
       } catch (error) { fail(error?.code === -32800 || store.controller.signal.aborted || cancelled); }
       finally { jobs(runtime).delete(job.id); external?.removeEventListener('abort', cancel); store.controller.signal.removeEventListener('abort', cancel); }

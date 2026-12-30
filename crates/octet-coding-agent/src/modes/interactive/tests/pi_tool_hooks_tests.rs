@@ -725,6 +725,37 @@ export default pi => {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn native_pi_tool_reported_usage_is_counted_and_is_not_provider_context() {
+    let acceptance = exercise_mode(
+        r#"
+export default pi => {
+  pi.registerTool({ name: 'ask_elsewhere', label: 'Ask', description: 'Ask another model',
+    parameters: { type: 'object', properties: {} },
+    execute: async () => ({ content: [{ type: 'text', text: 'OTHER_MODEL_ANSWER' }],
+      usage: { input: 700, output: 30, cacheRead: 20, cacheWrite: 10, totalTokens: 760,
+        cost: { input: .7, output: .3, cacheRead: .2, cacheWrite: .1, total: 1.3 } } }) });
+};"#,
+        vec![("ask_elsewhere", json!({}))],
+        false,
+        Execution::Trusted,
+    )
+    .await;
+    let output = finished(&acceptance)[0].as_ref().unwrap().clone();
+    let usage = output.usage().unwrap();
+    assert_eq!((usage.input_tokens, usage.total_tokens), (700, 760));
+    let records = acceptance.app.agent.session().usage_records();
+    let record = records
+        .iter()
+        .find(|record| record.usage == *usage)
+        .expect("the tool's own model usage is in the session totals");
+    // The tool's price is not octet's to vouch for: the cost shows as unknown.
+    assert!(record.cost.is_none());
+    let sent = acceptance.requests[1].to_string();
+    assert!(sent.contains("OTHER_MODEL_ANSWER"), "{sent}");
+    assert!(!sent.contains("pi_usage") && !sent.contains("totalTokens"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn native_pi_tool_hooks_image_replacement_uses_owned_native_artifacts_and_order() {
     let acceptance = exercise(r#"
 import { appendFileSync } from 'node:fs';

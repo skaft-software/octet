@@ -244,7 +244,14 @@ artifact's owner, generation, MIME and kind; see [media/result validation](PROTO
 
 ### `ToolCallResult`
 
-`{content, is_error, metadata?, structured_content?}` retains ordered typed parts.
+`{content, is_error, metadata?, structured_content?, usage?}` retains ordered typed parts.
+`usage` is the model usage the tool spent outside octet. It needs every counter:
+`input_tokens` (without cache reads), `cache_read_tokens`, `cache_write_tokens`,
+`cache_write_1h_tokens` (part of the cache writes), `output_tokens`,
+`reasoning_tokens` (part of the output) and `total_tokens`. octet adds the tokens
+to the session totals and shows the cost as unknown; a session with a cost limit
+then stops, because the limit can't be checked. Leave out inference that octet ran
+for the tool, which is already counted.
 Successful schema-declared output requires `structured_content`; without an
 output schema it is forbidden. Explicit null is a value validated against that
 schema, not absence. Metadata remains non-model-visible. Structured data is

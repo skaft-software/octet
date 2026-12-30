@@ -583,7 +583,7 @@ fn decode_retained_tool_output(
     }
     crate::extension_diagnostics::validate_metadata(&wire.metadata)
         .map_err(ExtensionRuntimeError::Protocol)?;
-    let native = ToolOutput::from_content_parts(native_parts)
+    let mut native = ToolOutput::from_content_parts(native_parts)
         .try_with_details(structured_content.clone(), Some(wire.metadata.clone()))
         .map_err(|error| {
             ExtensionRuntimeError::Protocol(format!(
@@ -591,6 +591,9 @@ fn decode_retained_tool_output(
                 definition.name
             ))
         })?;
+    if let Some(usage) = wire.usage {
+        native = native.with_usage(usage);
+    }
     Ok(ToolCallOutput {
         content: native.text.clone(),
         is_error: wire.is_error,
