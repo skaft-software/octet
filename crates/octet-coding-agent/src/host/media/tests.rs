@@ -197,6 +197,27 @@ fn audio_requires_a_route_effectively_supporting_its_format() {
     responses_audio.api_name = "gpt-6.3-astra".into();
     load_user_input(&request, "listen".into(), &responses_audio).unwrap();
 
+    // It takes AAC only in an MP4 container, whatever the file is called.
+    for (bytes, accepted) in [
+        (&b"\0\0\0\x18ftypM4A "[..], true),
+        (&[0xff, 0xf1, 0x50], false),
+    ] {
+        let path = workspace.path().join("music.m4a");
+        std::fs::write(&path, bytes).unwrap();
+        request.media = vec![MediaInput::Audio { path }];
+        let loaded = load_user_input(&request, "listen".into(), &responses_audio);
+        assert_eq!(loaded.is_ok(), accepted, "{loaded:?}");
+        if let Err(error) = loaded {
+            assert!(
+                error.to_string().contains("convert it to WAV or MP3"),
+                "{error}"
+            );
+        }
+    }
+    request.media = vec![MediaInput::Audio {
+        path: workspace.path().join("music.wav"),
+    }];
+
     let advertised_on_unsupported_protocol = model_with_inputs(
         Protocol::AnthropicMessages,
         ModalitySet::none().with(Modality::Audio),

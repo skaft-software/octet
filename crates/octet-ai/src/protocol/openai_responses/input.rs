@@ -228,20 +228,17 @@ pub(super) fn map_user_input(
     let mut input = Vec::new();
     let mut content = Vec::new();
     for part in &user.content {
-        match part {
+        // Replayed history comes straight from the session, so nothing has
+        // fitted its media to this model yet.
+        let fitted = match part {
+            UserPart::Media(media) => Some(crate::transform::transform_user_media(media, model)),
+            _ => None,
+        };
+        match fitted.as_ref().unwrap_or(part) {
             UserPart::Text(text) => {
                 content.push(ResponsesContentPart::InputText { text: text.clone() });
             }
             UserPart::Media(Media::Image(image)) => {
-                if !model
-                    .spec
-                    .capabilities
-                    .input_modalities
-                    .contains(crate::types::Modality::Image)
-                {
-                    continue;
-                }
-
                 let (image_url, file_id) = match &image.source {
                     ImageSource::Url(url) => (Some(WireImageUrl::Url(url.to_string())), None),
                     ImageSource::Inline(bytes) => {
@@ -259,17 +256,7 @@ pub(super) fn map_user_input(
                             None,
                         )
                     }
-                    ImageSource::ProviderRef(reference) => {
-                        // An expired or wrong-protocol provider ref is dropped
-                        // (validation already emitted the diagnostic).
-                        if !crate::validate::provider_ref_is_usable(
-                            reference,
-                            Protocol::OpenAiResponses,
-                        ) {
-                            continue;
-                        }
-                        (None, Some(reference.id.clone()))
-                    }
+                    ImageSource::ProviderRef(reference) => (None, Some(reference.id.clone())),
                 };
 
                 let detail = image.detail.map(|detail| match detail {
@@ -284,47 +271,23 @@ pub(super) fn map_user_input(
                 });
             }
             UserPart::Media(Media::Audio(audio)) => {
-                // Validation diagnosed any unsupported model, format or
-                // provider reference; only an admitted inline clip is encoded.
-                if !model.spec.supports_audio_input(audio.format) {
-                    continue;
-                }
-                let (Some(media_type), Some(encoded)) =
-                    (responses_audio_media_type(audio.format), audio.encoded())
-                else {
+                let (Some(media_type), Some(data), Some(encoded)) = (
+                    responses_audio_media_type(audio.format),
+                    audio.inline_data(),
+                    audio.encoded(),
+                ) else {
                     continue;
                 };
-                let data = match &audio.payload {
-                    crate::types::AudioPayload::Inline(data)
-                    | crate::types::AudioPayload::InlineWithProviderRef { data, .. } => {
-                        data.clone()
-                    }
-                    crate::types::AudioPayload::ProviderRef(_) => continue,
-                };
-                // Lossy mode drops raw ADTS AAC; Strict refused it earlier.
-                if audio.format == crate::types::AudioFormat::Aac
-                    && !crate::recorded_audio::aac_is_mp4(&data)
-                {
-                    continue;
-                }
                 content.push(ResponsesContentPart::InputAudio {
                     audio_url: WireImageUrl::Inline {
                         media_type: media_type.to_owned(),
-                        data,
+                        data: data.clone(),
                         encoded,
                     },
                 });
             }
             UserPart::Media(Media::Video(_)) => unreachable!("video projected before encoding"),
             UserPart::Media(Media::Document(document)) => {
-                if !model
-                    .spec
-                    .capabilities
-                    .input_modalities
-                    .contains(crate::types::Modality::Pdf)
-                {
-                    continue;
-                }
                 content.push(ResponsesContentPart::InputFile {
                     filename: document.file_name().to_owned(),
                     file_data: WireImageUrl::Inline {

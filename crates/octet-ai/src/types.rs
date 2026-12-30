@@ -1225,6 +1225,17 @@ impl ModelSpec {
             .is_some_and(|capabilities| capabilities.input_formats.contains(&format))
     }
 
+    /// Whether this route can take `audio`, judging its bytes as well as its
+    /// format: Responses takes AAC only in an MP4 container.
+    pub fn accepts_audio(&self, audio: &AudioMedia) -> bool {
+        let raw_aac = audio.format == AudioFormat::Aac
+            && audio
+                .inline_data()
+                .is_some_and(|data| !crate::recorded_audio::aac_is_mp4(data));
+        self.supports_audio_input(audio.format)
+            && !(raw_aac && self.protocol == Protocol::OpenAiResponses)
+    }
+
     /// Returns whether this route can generate the requested audio format.
     pub fn supports_audio_output(&self, format: AudioFormat) -> bool {
         self.audio_capabilities()
@@ -2093,13 +2104,19 @@ impl AudioMedia {
         }
     }
 
+    /// The recording's own bytes, unless it is only a provider reference.
+    pub(crate) fn inline_data(&self) -> Option<&bytes::Bytes> {
+        match &self.payload {
+            AudioPayload::Inline(data) | AudioPayload::InlineWithProviderRef { data, .. } => {
+                Some(data)
+            }
+            AudioPayload::ProviderRef(_) => None,
+        }
+    }
+
     /// Reuse the clip's base64 preparation across turns and cheap history clones.
     pub(crate) fn encoded(&self) -> Option<std::sync::Arc<str>> {
-        let data = match &self.payload {
-            AudioPayload::Inline(data) | AudioPayload::InlineWithProviderRef { data, .. } => data,
-            AudioPayload::ProviderRef(_) => return None,
-        };
-        Some(self.preparation.encode(data))
+        Some(self.preparation.encode(self.inline_data()?))
     }
 }
 

@@ -69,6 +69,7 @@
 - Send Claude and Gemini thinking with no text back with its signature, so Fable 5.2, Opus 5.6 and Sonnet 5.6 don't reject later turns.
 - Show the listed prices for Fable 5.1 and 5.2, Sonnet 5.5, GPT-5.6 Sol, and four more OpenCode models, and test them against models.dev.
 - Keep an extension's own error text out of the conversation when its tool guard fails: octet names the extension and says the tool did not run.
+- Put a note in place of an attachment the model can't take on OpenAI Responses and Codex, as on other providers.
 
 ## [0.10.10] - 2026-12-17
 

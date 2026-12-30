@@ -312,52 +312,57 @@ fn transform_message_owned(
     }
 }
 
+/// `media` as `target` can take it, or a visible note in its place.
+pub(crate) fn transform_user_media(media: &Media, target: &Model) -> UserPart {
+    match media {
+        Media::Image(image) => {
+            if !target
+                .spec
+                .capabilities
+                .input_modalities
+                .contains(Modality::Image)
+            {
+                UserPart::Text(IMAGE_PLACEHOLDER.to_string())
+            } else if let ImageSource::ProviderRef(reference) = &image.source {
+                if crate::validate::provider_ref_is_usable(reference, target.spec.protocol)
+                    && target.spec.protocol == crate::types::Protocol::OpenAiResponses
+                {
+                    UserPart::Media(media.clone())
+                } else {
+                    UserPart::Text(UNAVAILABLE_IMAGE_PLACEHOLDER.to_string())
+                }
+            } else {
+                UserPart::Media(media.clone())
+            }
+        }
+        Media::Audio(audio) => {
+            if user_audio_is_replayable(audio, target) {
+                UserPart::Media(media.clone())
+            } else {
+                UserPart::Text(user_audio_note(audio, target))
+            }
+        }
+        Media::Video(_) => {
+            if target.spec.supports_video_input() {
+                UserPart::Media(media.clone())
+            } else {
+                UserPart::Text(video_placeholder(target))
+            }
+        }
+        Media::Document(document) => {
+            if document_is_replayable(target) {
+                UserPart::Media(media.clone())
+            } else {
+                UserPart::Text(document_placeholder(document))
+            }
+        }
+    }
+}
+
 fn transform_user_part(part: &UserPart, target: &Model) -> UserPart {
     match part {
         UserPart::Text(text) => UserPart::Text(text.clone()),
-        UserPart::Media(media) => match media {
-            Media::Image(image) => {
-                if !target
-                    .spec
-                    .capabilities
-                    .input_modalities
-                    .contains(Modality::Image)
-                {
-                    UserPart::Text(IMAGE_PLACEHOLDER.to_string())
-                } else if let ImageSource::ProviderRef(reference) = &image.source {
-                    if crate::validate::provider_ref_is_usable(reference, target.spec.protocol)
-                        && target.spec.protocol == crate::types::Protocol::OpenAiResponses
-                    {
-                        UserPart::Media(media.clone())
-                    } else {
-                        UserPart::Text(UNAVAILABLE_IMAGE_PLACEHOLDER.to_string())
-                    }
-                } else {
-                    UserPart::Media(media.clone())
-                }
-            }
-            Media::Audio(audio) => {
-                if user_audio_is_replayable(audio, target) {
-                    UserPart::Media(media.clone())
-                } else {
-                    UserPart::Text(audio_fallback_text(audio, AUDIO_PLACEHOLDER, target))
-                }
-            }
-            Media::Video(_) => {
-                if target.spec.supports_video_input() {
-                    UserPart::Media(media.clone())
-                } else {
-                    UserPart::Text(video_placeholder(target))
-                }
-            }
-            Media::Document(document) => {
-                if document_is_replayable(target) {
-                    UserPart::Media(media.clone())
-                } else {
-                    UserPart::Text(document_placeholder(document))
-                }
-            }
-        },
+        UserPart::Media(media) => transform_user_media(media, target),
         UserPart::ToolResult(result) => UserPart::ToolResult(ToolResult {
             tool_call_id: normalize_id(&result.tool_call_id),
             content: result
@@ -375,48 +380,7 @@ fn transform_user_part(part: &UserPart, target: &Model) -> UserPart {
 fn transform_user_part_owned(part: UserPart, target: &Model) -> UserPart {
     match part {
         UserPart::Text(_) => part,
-        UserPart::Media(Media::Image(image)) => {
-            if !target
-                .spec
-                .capabilities
-                .input_modalities
-                .contains(Modality::Image)
-            {
-                UserPart::Text(IMAGE_PLACEHOLDER.to_string())
-            } else if let ImageSource::ProviderRef(reference) = &image.source {
-                if crate::validate::provider_ref_is_usable(reference, target.spec.protocol)
-                    && target.spec.protocol == crate::types::Protocol::OpenAiResponses
-                {
-                    UserPart::Media(Media::Image(image))
-                } else {
-                    UserPart::Text(UNAVAILABLE_IMAGE_PLACEHOLDER.to_string())
-                }
-            } else {
-                UserPart::Media(Media::Image(image))
-            }
-        }
-        UserPart::Media(Media::Audio(audio)) => {
-            if user_audio_is_replayable(&audio, target) {
-                UserPart::Media(Media::Audio(audio))
-            } else {
-                let fallback = audio_fallback_text(&audio, AUDIO_PLACEHOLDER, target);
-                UserPart::Text(fallback)
-            }
-        }
-        UserPart::Media(Media::Video(video)) => {
-            if target.spec.supports_video_input() {
-                UserPart::Media(Media::Video(video))
-            } else {
-                UserPart::Text(video_placeholder(target))
-            }
-        }
-        UserPart::Media(Media::Document(document)) => {
-            if document_is_replayable(target) {
-                UserPart::Media(Media::Document(document))
-            } else {
-                UserPart::Text(document_placeholder(&document))
-            }
-        }
+        UserPart::Media(media) => transform_user_media(&media, target),
         UserPart::ToolResult(result) => UserPart::ToolResult(ToolResult {
             tool_call_id: normalize_id_owned(result.tool_call_id),
             content: result
@@ -640,14 +604,28 @@ fn normalize_id_owned(id: ToolCallId) -> ToolCallId {
 }
 
 fn user_audio_is_replayable(audio: &crate::types::AudioMedia, target: &Model) -> bool {
-    target.spec.supports_audio_input(audio.format)
-        && matches!(
-            audio.payload,
-            AudioPayload::Inline(_) | AudioPayload::InlineWithProviderRef { .. }
-        )
-        || (target.spec.supports_audio_input(audio.format)
-            && target.spec.protocol == Protocol::GoogleGenerativeAi
-            && matches!(&audio.payload, AudioPayload::ProviderRef(reference) if crate::google_files::usable(reference)))
+    target.spec.accepts_audio(audio)
+        && match &audio.payload {
+            AudioPayload::Inline(_) | AudioPayload::InlineWithProviderRef { .. } => true,
+            AudioPayload::ProviderRef(reference) => {
+                target.spec.protocol == Protocol::GoogleGenerativeAi
+                    && crate::google_files::usable(reference)
+            }
+        }
+}
+
+/// Says that the recording is the problem when the model does take audio.
+fn user_audio_note(audio: &crate::types::AudioMedia, target: &Model) -> String {
+    let takes_audio = target
+        .spec
+        .audio_capabilities()
+        .is_some_and(|audio| !audio.input_formats.is_empty());
+    let placeholder = if takes_audio && audio.inline_data().is_some() {
+        "(audio omitted: the model cannot take this kind of recording; WAV and MP3 work)"
+    } else {
+        AUDIO_PLACEHOLDER
+    };
+    audio_fallback_text(audio, placeholder, target)
 }
 
 fn assistant_audio_is_replayable(audio: &crate::types::AudioMedia, target: &Model) -> bool {

@@ -91,8 +91,12 @@ request fits the provider's total request limit.
 - Google `generateContent` encodes supported audio and PDF input as base64
   `inlineData` with its MIME type. OpenAI Chat encodes WAV and MP3 as base64
   `input_audio`. OpenAI Responses encodes WAV, MP3, M4A (AAC in MP4) and Ogg Opus as an
-  `input_audio` data URL, up to 50 MiB per clip; raw ADTS `.aac` is refused, and PDF as `input_file`. These are octet's implemented wire paths,
-  not a guarantee that every model or compatible endpoint accepts them.
+  `input_audio` data URL, up to 50 MiB per clip, and PDF as `input_file`. These are
+  octet's implemented wire paths, not a guarantee that every model or compatible
+  endpoint accepts them.
+- When the selected model can't take an image, recording or PDF in the conversation,
+  a note replaces it in the request, so the model can tell you. Raw ADTS `.aac` on
+  OpenAI Responses is one example; WAV and MP3 work on every audio route.
 
 ### Durable recorded media
 

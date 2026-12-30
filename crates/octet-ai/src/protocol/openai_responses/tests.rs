@@ -1727,6 +1727,48 @@ fn responses_raw_adts_aac_is_refused_because_only_m4a_is_documented() {
     assert!(!body.to_string().contains("input_audio"), "{body}");
 }
 
+/// The agent encodes its own history, so the request check never sees it.
+#[test]
+fn replayed_media_the_model_cannot_take_leaves_a_note_in_its_place() {
+    use crate::types::AudioFormat;
+    let mut text_only = make_test_model(false);
+    Arc::make_mut(&mut text_only.spec)
+        .capabilities
+        .input_modalities = ModalitySet::none();
+    let audio = with_audio_input(&text_only);
+    let image = Media::image_bytes(bytes::Bytes::from_static(b"image"), mime::IMAGE_PNG);
+    let pdf = Media::pdf_bytes(
+        bytes::Bytes::from_static(b"%PDF-"),
+        Some("score.pdf".into()),
+    );
+    let raw_aac = inline_audio(AudioFormat::Aac, vec![0xff, 0xf1, 0x50, 0x80]);
+    for (model, part, note) in [
+        (&text_only, UserPart::Media(image), "image omitted"),
+        (&text_only, UserPart::Media(pdf), "score.pdf"),
+        (
+            &text_only,
+            inline_audio(AudioFormat::Wav, vec![0]),
+            "audio omitted",
+        ),
+        (
+            &audio,
+            inline_audio(AudioFormat::Flac, vec![0]),
+            "WAV and MP3 work",
+        ),
+        (&audio, raw_aac, "WAV and MP3 work"),
+    ] {
+        let user = UserMessage {
+            content: vec![UserPart::Text("listen".into()), part],
+        };
+        let replay = [crate::responses::ResponsesReplayItem::User(user)];
+        let input = crate::responses::encode_responses_replay(model, None, &replay).unwrap();
+        let content = &serde_json::to_value(&input).unwrap()[0]["content"];
+        assert_eq!(content[1]["type"], "input_text", "{note}: {content}");
+        let text = content[1]["text"].as_str().unwrap();
+        assert!(text.contains(note), "{note}: {text}");
+    }
+}
+
 #[test]
 fn responses_audio_without_model_support_or_format_is_refused_not_sent() {
     use crate::types::AudioFormat;

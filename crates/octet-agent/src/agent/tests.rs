@@ -3408,6 +3408,37 @@ fn unsupported_tool_audio_is_an_error_without_media_or_indicator() {
 }
 
 #[test]
+fn raw_aac_read_by_a_tool_is_reported_instead_of_sent_to_responses() {
+    let mut responses = tool_media_model(
+        Protocol::OpenAiResponses,
+        octet_ai::ModalitySet::none().with(octet_ai::Modality::Audio),
+    );
+    Arc::make_mut(&mut responses.spec).api_name = "gpt-6.3-astra".into();
+    for (bytes, sent) in [
+        (&b"\0\0\0\x18ftypM4A "[..], true),
+        (&[0xff, 0xf1, 0x50], false),
+    ] {
+        let aac = Ok(ToolOutput::new("read=audio").with_media(Media::audio_bytes(
+            bytes::Bytes::from_static(bytes),
+            octet_ai::AudioFormat::Aac,
+        )));
+        let (_, accepted, text, is_error, _) = lower_tool_result(
+            octet_ai::ToolCallId("call".into()),
+            &aac,
+            &responses,
+            4096,
+            Vec::new(),
+        );
+        assert_eq!(
+            (accepted.len(), is_error),
+            (usize::from(sent), !sent),
+            "{text}"
+        );
+        assert_eq!(text.contains("convert it to WAV or MP3"), !sent, "{text}");
+    }
+}
+
+#[test]
 fn a_requested_service_tier_is_gated_by_the_route_and_never_silently_dropped() {
     use octet_ai::{ModelCatalog, ModelId, ResponsesRuntimeProfile, ServiceTier};
 

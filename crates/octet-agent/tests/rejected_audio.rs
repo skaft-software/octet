@@ -269,3 +269,23 @@ async fn a_refused_clip_read_by_a_tool_is_left_out_in_the_same_turn() {
     assert_eq!(audio.collect::<Vec<_>>(), [false, true, false, false]);
     assert!(String::from_utf8_lossy(&sent[3]).contains("read-audio"));
 }
+
+#[tokio::test]
+async fn the_model_is_told_about_a_recording_octet_cannot_send() {
+    let server = server(|_| None).await;
+    let dir = tempfile::tempdir().unwrap();
+    let session = Session::create(dir.path().join("s.jsonl")).unwrap();
+    let mut agent = agent(&server.uri(), session, dir.path());
+    let mut input = clips("first", &[GOOD]);
+    // AAC without the MP4 container that Responses needs.
+    let raw_aac = bytes::Bytes::from_static(&[0xff, 0xf1, 0x50, 0x80, 0x01, 0x7f, 0xfc]);
+    let media = Media::audio_bytes(raw_aac, AudioFormat::Aac);
+    input.parts.push(InputPart::Media(media));
+    agent.complete(input).await.unwrap();
+    agent.complete("second").await.unwrap();
+    for body in bodies(&server).await {
+        let text = String::from_utf8_lossy(&body);
+        assert!(holds(&body, GOOD));
+        assert!(text.contains("audio omitted"), "{text}");
+    }
+}

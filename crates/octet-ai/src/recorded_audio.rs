@@ -117,25 +117,12 @@ pub(crate) fn check_responses_inline_audio(
             let UserPart::Media(Media::Audio(audio)) = part else {
                 continue;
             };
-            if request.compatibility == crate::types::CompatibilityMode::Strict {
-                let inline = match &audio.payload {
-                    AudioPayload::Inline(data)
-                    | AudioPayload::InlineWithProviderRef { data, .. } => Some(data),
-                    AudioPayload::ProviderRef(_) => None,
-                };
-                if !model.spec.supports_audio_input(audio.format)
-                    || (audio.format == crate::types::AudioFormat::Aac
-                        && inline.is_some_and(|data| !aac_is_mp4(data)))
-                {
-                    return Err(AiError::Unsupported(crate::error::UnsupportedError::Audio));
-                }
+            if request.compatibility == crate::types::CompatibilityMode::Strict
+                && !model.spec.accepts_audio(audio)
+            {
+                return Err(AiError::Unsupported(crate::error::UnsupportedError::Audio));
             }
-            let bytes = match &audio.payload {
-                AudioPayload::Inline(data) | AudioPayload::InlineWithProviderRef { data, .. } => {
-                    data.len()
-                }
-                AudioPayload::ProviderRef(_) => 0,
-            };
+            let bytes = audio.inline_data().map_or(0, |data| data.len());
             // `data:audio/wav;base64,` is the longest documented prefix.
             if bytes.div_ceil(3).saturating_mul(4).saturating_add(32) > RESPONSES_INLINE_AUDIO_BYTES
             {

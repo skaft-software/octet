@@ -414,6 +414,11 @@ pub(super) fn lower_tool_media_part(
                     "[audio omitted: {:?} does not accept {:?} audio input (provider {}, model {})]",
                     model.spec.protocol, audio.format, model.spec.endpoint.0, model.spec.api_name
                 ));
+            } else if !model.spec.accepts_audio(audio) {
+                omissions.push(format!(
+                    "[audio omitted: provider {} model {} cannot take this {:?} recording; convert it to WAV or MP3]",
+                    model.spec.endpoint.0, model.spec.api_name, audio.format
+                ));
             } else {
                 accepted_kinds.push(ToolOutputMediaKind::Audio);
                 adjacent_media.push(media.clone());

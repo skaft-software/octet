@@ -103,7 +103,17 @@ pub(crate) fn load_user_input(
                 if total_audio_bytes > MAX_TOTAL_AUDIO_BYTES {
                     anyhow::bail!("audio exceeds the {MAX_TOTAL_AUDIO_BYTES}-byte total limit");
                 }
-                Media::audio_bytes(bytes::Bytes::from(bytes), format)
+                let media = Media::audio_bytes(bytes::Bytes::from(bytes), format);
+                if matches!(&media, Media::Audio(audio) if !model.accepts_audio(audio)) {
+                    anyhow::bail!(
+                        "provider {} model {} cannot take the {} recording {}; convert it to WAV or MP3",
+                        model.endpoint.0,
+                        model.id.0,
+                        audio_format_name(format),
+                        resolved.display()
+                    );
+                }
+                media
             }
         };
         parts.push(InputPart::Media(media));
