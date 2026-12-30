@@ -330,6 +330,31 @@ async fn synchronous_pi_startup_prepares_and_attaches_before_returning() {
     assert!(directory.join("capture-complete").exists());
 }
 
+/// Print, RPC, plain mode and the model list start this way.
+#[tokio::test(flavor = "multi_thread")]
+async fn synchronous_pi_startup_reports_a_setup_that_could_not_be_loaded() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("extensions");
+    let directory = write_pi_preparation_fixture(&root, true);
+    std::fs::write(directory.join("release-capture"), "release").unwrap();
+    let config = deferred_fixture_config(temp.path(), &root, &["octet-pi-compat"]);
+    let sessions = SessionStore::new(&config.session_dir, temp.path());
+    let session = Session::create(temp.path().join("session.jsonl")).unwrap();
+    let mut host = ExtensionHost::new();
+    let extensions = start_pi_preparation_fixture_with_timing(
+        &config,
+        &mut host,
+        &session,
+        &sessions,
+        ExtensionStartupTiming::Synchronous,
+    );
+    assert!(extensions.processes.is_empty());
+    assert_eq!(
+        extensions.startup_failure_notices(),
+        ["extension octet-pi-compat did not start: capture fixture failed (see /extensions)"]
+    );
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn pi_capture_defers_past_fleet_return_and_gates_unknown_prompt_hooks() {
     let temp = tempfile::tempdir().unwrap();

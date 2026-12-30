@@ -152,9 +152,21 @@ pub(super) fn startup_failure_notice(name: &str, reason: &str) -> String {
         .lines()
         .map(str::trim)
         .filter(|line| !line.is_empty() && !line.starts_with("at "));
+    // `TypeError: ...` or `Error [CODE]: ...` is the message itself. Before it, a
+    // stack often shows the source line that threw, which names an error too.
+    let is_message = |line: &&str| {
+        line.split_whitespace()
+            .next()
+            .is_some_and(|word| word.trim_end_matches(':').ends_with("Error"))
+    };
     let line = lines
         .clone()
-        .find(|line| line.to_ascii_lowercase().contains("error"))
+        .find(is_message)
+        .or_else(|| {
+            lines
+                .clone()
+                .find(|line| line.to_ascii_lowercase().contains("error"))
+        })
         .or_else(|| lines.clone().next())
         .unwrap_or("no reason given");
     let compact = line

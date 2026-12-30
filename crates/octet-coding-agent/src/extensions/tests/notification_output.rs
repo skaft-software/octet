@@ -207,6 +207,12 @@ fn a_failed_start_is_one_short_line_without_stack_or_directories() {
         startup_failure_notice("octet-pi-compat", node),
         "extension octet-pi-compat did not start: Error [ERR_MODULE_NOT_FOUND]: Cannot find module keys.js imported from api.mjs (see /extensions)"
     );
+    // The source line that threw comes first and names an error too.
+    let thrown = "file:///home/me/configure.mjs:379\n  if (refused) throw new Error('none loaded');\n                 ^\n\nError: none loaded\n    at configureMirror (file:///home/me/configure.mjs:379:65)";
+    assert_eq!(
+        startup_failure_notice("octet-pi-compat", thrown),
+        "extension octet-pi-compat did not start: Error: none loaded (see /extensions)"
+    );
     assert_eq!(
         startup_failure_notice("x", "spawn failed\u{1b}[31m\nsecond line"),
         "extension x did not start: spawn failed [31m (see /extensions)"

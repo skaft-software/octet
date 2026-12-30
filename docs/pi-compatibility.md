@@ -75,7 +75,8 @@ Because the setup is read at every start, a change you make in Pi shows up the
 next time octet starts, with no step in between. An extension that cannot run
 under octet is left out and named in `[Extension issues]` at start; the rest of
 your setup still loads. One that is slow is cut off after a few seconds and
-named too (see [Slow or stalled extensions](#slow-or-stalled-extensions)). The
+named too (see [Slow or stalled extensions](#slow-or-stalled-extensions)). If
+the setup itself can't be read, octet starts without it and says why. The
 sections below are for a frozen, reviewed snapshot instead of the live mirror.
 
 ### Claude Code provider package

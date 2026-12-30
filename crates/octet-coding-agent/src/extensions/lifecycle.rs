@@ -221,8 +221,8 @@ impl ExecutableExtensions {
             && descriptors
                 .iter()
                 .any(|descriptor| pi_mirror::needs_preparation(descriptor, config));
-        let pi_mirror_directory = if defer_pi_mirror {
-            None
+        let (pi_mirror_directory, pi_mirror_failure) = if defer_pi_mirror {
+            (None, None)
         } else {
             pi_mirror::prepare(&mut descriptors, config, &mut diagnostics)
         };
@@ -425,7 +425,10 @@ impl ExecutableExtensions {
             .collect::<BTreeMap<_, _>>();
         let mut managed_runtime = runtime_manager;
         let mut runtime_binding = None;
-        let mut starts = Vec::<(String, Result<ExtensionProcess, String>)>::new();
+        let mut starts = pi_mirror_failure
+            .map(|error| (PI_BRIDGE_EXTENSION_NAME.to_owned(), Err(error)))
+            .into_iter()
+            .collect::<Vec<(String, Result<ExtensionProcess, String>)>>();
         let mut deferred_startup = None;
         if !descriptors.is_empty() || managed_runtime.is_some() {
             if managed_runtime.is_none() {

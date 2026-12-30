@@ -74,16 +74,22 @@ pub(super) fn settings_binding(
     })
 }
 
+/// The captured setup, or why it could not be loaded. The caller reports that
+/// as a failed start: the adapter's process never runs, so nothing else would.
 pub(super) fn prepare(
     descriptors: &mut [DiscoveredExtension],
     config: &Config,
     diagnostics: &mut Vec<String>,
-) -> Option<tempfile::TempDir> {
-    let descriptor = descriptors
+) -> (Option<tempfile::TempDir>, Option<String>) {
+    let Some(descriptor) = descriptors
         .iter_mut()
-        .find(|descriptor| needs_preparation(descriptor, config))?;
+        .find(|descriptor| needs_preparation(descriptor, config))
+    else {
+        return (None, None);
+    };
     let result = block_on_runtime(prepare_admitted(descriptor, config)).and_then(|result| result);
-    finish_preparation(descriptor, result, diagnostics)
+    let failure = result.as_ref().err().map(ToString::to_string);
+    (finish_preparation(descriptor, result, diagnostics), failure)
 }
 
 pub(super) fn needs_preparation(descriptor: &DiscoveredExtension, config: &Config) -> bool {
