@@ -196,8 +196,11 @@ function providerBaseUrl(value) {
 }
 // Pi 1.9 and 1.11 added hints for Pi's own model lists and default choice (dist/core/provider-composer.d.ts
 // rank, label; dist/core/extensions/types.d.ts getDefaultModelId). Octet's lists and default don't use them.
+// name is a display name (Pi 1.10.0 dist/core/extensions/types.d.ts:1498). The host's label stays the provider
+// id, as in Pi's model references: people type it in /model. Extensions read the name back from the registry.
 function providerConfig(config) {
-  fields(config, ['baseUrl', 'apiKey', 'api', 'models', 'streamSimple', 'getDefaultModelId'], 'registerProvider config');
+  fields(config, ['name', 'baseUrl', 'apiKey', 'api', 'models', 'streamSimple', 'getDefaultModelId'], 'registerProvider config');
+  if (config.name !== undefined) bounded(config.name, 'provider display name', 256, { controls: true });
   if (config.getDefaultModelId !== undefined && typeof config.getDefaultModelId !== 'function') invalid('provider getDefaultModelId');
 }
 function declaration(name, config, factory, mode = 'legacy') {

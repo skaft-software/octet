@@ -200,6 +200,17 @@ test('list hints that later Pi releases added register a provider without reachi
   assert.throws(() => registerProvider(value.runtime, 0, 'coralbricks', { getDefaultModelId: 'own' }), /getDefaultModelId/);
 });
 
+test('a provider display name is kept for the extension and does not become the name typed in /model', async () => {
+  const value = fixture();
+  const { id, name, api, reasoning, input, contextWindow, maxTokens, cost } = row();
+  registerProvider(value.runtime, 0, 'coralbricks', { name: 'Coral Bricks', api, baseUrl: 'https://custom.invalid/v1', apiKey: 'key', streamSimple: emptyStream,
+    models: [{ id, name, reasoning, input, contextWindow, maxTokens, cost }] });
+  await value.initialize();
+  assert.equal(value.frames[0].params.provider.label, 'coralbricks');
+  assert.equal(modelRegistry(() => ({}), value.runtime).getRegisteredProviderConfig('coralbricks').name, 'Coral Bricks');
+  assert.throws(() => registerProvider(value.runtime, 0, 'coralbricks', { name: 7 }), /provider display name/);
+});
+
 test('admitted custom stream keeps callback binding, metadata and extension-owned resolved auth', async () => {
   const value = fixture(), observed = deferred();
   let authCalls = 0;
