@@ -12803,6 +12803,61 @@ async fn chat_http_rate_limits_recover_on_a_patient_bounded_budget() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn provider_requested_waits_stop_at_ten_minutes_per_reply() {
+    // (Retry-After seconds, requests made, words the user reads)
+    for (seconds, requests, asked) in [
+        (3_600, 1, "It asked octet to wait 60 minutes."),
+        // Two waits fit in ten minutes; the third would not.
+        (240, 3, "It asked octet to wait 4 minutes."),
+        // Every retry of a per-minute limit still fits.
+        (60, 11, "It asked octet to wait 60 seconds."),
+    ] {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/v1/chat/completions"))
+            .respond_with(
+                ResponseTemplate::new(429)
+                    .insert_header("retry-after", seconds.to_string())
+                    .set_body_string(WINDOWED_THROTTLE_BODY),
+            )
+            .mount(&server)
+            .await;
+        let workspace = tempfile::tempdir().unwrap();
+        let mut agent = build_responses_agent_from_session(
+            openai_multimodal_model(&server.uri()),
+            Session::create(workspace.path().join("session.jsonl")).unwrap(),
+            workspace.path(),
+            Some(4),
+            "system",
+            ReasoningConfig::Off,
+        );
+        let mut run = agent.prompt("finish the throttled work").await.unwrap();
+        let events = collect_virtual_recovery(&mut run).await;
+        drop(run);
+        assert_eq!(wire_requests(&server).await.len(), requests, "{events:?}");
+        let delays: Vec<Duration> = events
+            .iter()
+            .filter_map(|event| match event {
+                AgentEvent::ProviderRetry { delay, .. } => Some(*delay),
+                _ => None,
+            })
+            .collect();
+        // A wait is refused, never shortened.
+        assert_eq!(delays, vec![Duration::from_secs(seconds); requests - 1]);
+        let FinishReason::Failed(error) = assert_single_run_finished(&events) else {
+            panic!("{events:?}")
+        };
+        let diagnostic = octet_agent::public_error_diagnostic(error, "test", "scripted");
+        assert!(diagnostic.contains(asked), "{diagnostic}");
+        assert!(
+            diagnostic.contains("Try again after that, or choose another model with /model."),
+            "{diagnostic}"
+        );
+        assert!(!diagnostic.contains("Wait a moment"), "{diagnostic}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
 async fn chat_http_quota_worded_rate_limit_makes_one_request() {
     // A 429 that reports a lasting quota denial by wording alone is refused
     // like an explicit code: the HTTP client classifies the wording before

@@ -137,6 +137,12 @@ the HTTP client classifies the wording before it replaces the provider's
 message, `is_safe_to_retry` refuses the replay without reading the text, and a
 provider-supplied `Retry-After` header still wins over the schedule.
 
+The waits between the attempts at one reply add up to at most **ten minutes**, on
+every route and for auxiliary calls. A requested wait is never shortened: one that
+would pass the limit ends the reply at once, and the error names it. Every
+schedule octet chooses itself fits inside the limit, and pre-send network waiting
+has its own deadline.
+
 Admission retries do not consume the independent stream allowance: twenty HTTP
 503 failures followed by an EOF can still recover. The emitted cumulative
 `max_attempts` ceiling reflects the remaining allowance for the current failure
@@ -158,7 +164,7 @@ cancellable waiting, without consuming the finite inference budget. Generic
 Connect errors (including unknown DNS/TLS/certificate failures) do not authorize
 unbounded waiting. Backoff starts around five seconds, doubles with run-specific
 jitter, and is capped at sixty seconds. Valid provider `Retry-After` is never
-shortened. `set_max_network_wait(Some(duration))` bounds elapsed outage recovery
+shortened, only refused past the ten-minute limit above. `set_max_network_wait(Some(duration))` bounds elapsed outage recovery
 for embedding hosts; it does not extend external job/child deadlines. Ordinary
 cancellation remains level-triggered and wins same-poll races.
 

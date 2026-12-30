@@ -1,5 +1,7 @@
 //! `AgentError` and the bounded, redacted public diagnostics built from it.
 
+use std::borrow::Cow;
+
 use super::*;
 
 /// Errors surfaced by [`Agent`] APIs.
@@ -215,7 +217,7 @@ pub fn public_error_diagnostic(error: &AgentError, endpoint: &str, model: &str) 
             let Some((happened, action)) = plain_ai_failure(error, endpoint) else {
                 return details;
             };
-            plain_diagnostic(&[&happened, action], &details)
+            plain_diagnostic(&[&happened, &action], &details)
         }
         AgentError::ProviderRecovery {
             retries,
@@ -240,7 +242,7 @@ pub fn public_error_diagnostic(error: &AgentError, endpoint: &str, model: &str) 
                 ""
             };
             plain_diagnostic(
-                &[&happened, &retries_sentence(*retries), action, billed],
+                &[&happened, &retries_sentence(*retries), &action, billed],
                 &details,
             )
         }
@@ -298,9 +300,45 @@ fn retries_sentence(retries: usize) -> String {
     }
 }
 
+const WAIT_A_MOMENT: &str = "Wait a moment, then try again.";
+const TRY_AGAIN_SOON: &str = "Try again in a moment.";
+/// Shortest requested wait worth naming; below it "a moment" is accurate.
+const NAMED_PROVIDER_WAIT: Duration = Duration::from_secs(60);
+
+fn plain_wait(wait: Duration) -> String {
+    let seconds = wait
+        .as_secs()
+        .saturating_add(u64::from(wait.subsec_nanos() > 0));
+    match seconds {
+        0..=119 => format!("{seconds} seconds"),
+        120..=7199 => format!("{} minutes", seconds.div_ceil(60)),
+        _ => format!("{} hours", seconds.div_ceil(3600)),
+    }
+}
+
 /// What happened and what to do, in octet's own words. Provider text appears
 /// only in the bounded details. `None` keeps a failure's existing wording.
-pub(super) fn plain_ai_failure(error: &AiError, endpoint: &str) -> Option<(String, &'static str)> {
+pub(super) fn plain_ai_failure(
+    error: &AiError,
+    endpoint: &str,
+) -> Option<(String, Cow<'static, str>)> {
+    let (happened, action) = plain_ai_failure_kind(error, endpoint)?;
+    let action = match provider_requested_wait(error) {
+        Some(wait)
+            if matches!(action, WAIT_A_MOMENT | TRY_AGAIN_SOON) && wait >= NAMED_PROVIDER_WAIT =>
+        {
+            format!(
+            "It asked octet to wait {}. Try again after that, or choose another model with /model.",
+            plain_wait(wait)
+        )
+            .into()
+        }
+        _ => action.into(),
+    };
+    Some((happened, action))
+}
+
+fn plain_ai_failure_kind(error: &AiError, endpoint: &str) -> Option<(String, &'static str)> {
     let rejected = || {
         (
             format!("{endpoint} rejected the request."),
@@ -310,7 +348,7 @@ pub(super) fn plain_ai_failure(error: &AiError, endpoint: &str) -> Option<(Strin
     let trouble = || {
         (
             format!("{endpoint} had a problem on its side."),
-            "Try again in a moment.",
+            TRY_AGAIN_SOON,
         )
     };
     let refused = || {
@@ -322,7 +360,7 @@ pub(super) fn plain_ai_failure(error: &AiError, endpoint: &str) -> Option<(Strin
     let limited = || {
         (
             format!("{endpoint} is limiting your requests."),
-            "Wait a moment, then try again.",
+            WAIT_A_MOMENT,
         )
     };
     let slow = || (format!("{endpoint} took too long to answer."), "Try again.");
@@ -336,7 +374,7 @@ pub(super) fn plain_ai_failure(error: &AiError, endpoint: &str) -> Option<(Strin
         _ => None,
     };
     Some(match error {
-        AiError::StreamFailure { inner, .. } => return plain_ai_failure(inner, endpoint),
+        AiError::StreamFailure { inner, .. } => return plain_ai_failure_kind(inner, endpoint),
         AiError::Http(http) => {
             by_code(http.provider_code.as_deref()).unwrap_or_else(|| match http.status.as_u16() {
                 401 | 403 => refused(),

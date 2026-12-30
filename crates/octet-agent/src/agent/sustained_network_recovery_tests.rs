@@ -262,6 +262,85 @@ async fn auxiliary_network_wait_obeys_host_outage_limit() {
     ));
 }
 
+#[tokio::test(start_paused = true)]
+async fn auxiliary_provider_waits_stop_at_ten_minutes() {
+    use crate::events::ProviderOperation;
+    let model = octet_ai::ModelCatalog::builtin()
+        .unwrap()
+        .resolve(&octet_ai::ModelId("gpt-5.4-mini-responses".into()))
+        .unwrap();
+    for operation in [
+        ProviderOperation::LocalCompaction,
+        ProviderOperation::NativeCompaction,
+        ProviderOperation::TerminalGate,
+    ] {
+        for (seconds, admitted) in [(3_600, 0usize), (400, 1)] {
+            let (events, mut receiver) = mpsc::unbounded_channel();
+            let abort = AbortFlag::default();
+            let calls = AtomicUsize::new(0);
+            let directory = tempfile::tempdir().unwrap();
+            let mut session = Session::create(directory.path().join("session.jsonl")).unwrap();
+            let started = tokio::time::Instant::now();
+            let result: Result<(), _> = recover_auxiliary(
+                AuxiliaryRecovery {
+                    dispatch: AuxiliaryDispatch::default(),
+                    session: &mut session,
+                    run_id: "auxiliary-test",
+                    resource_owner: "auxiliary-test",
+                    retry_hooks: &[],
+                    max_network_wait: None,
+                    model: &model,
+                    qualified: false,
+                    enabled: true,
+                    hard_budget: false,
+                    exposure: None,
+                    input_tokens: 1,
+                    output_tokens: 1,
+                    token_limit: None,
+                    cost_limit: None,
+                    retention: CacheRetention::Short,
+                    abort: &abort,
+                    events: &events,
+                    operation,
+                    session_id: "auxiliary-test",
+                },
+                |_deadline, _dispatch| {
+                    calls.fetch_add(1, Ordering::SeqCst);
+                    async move {
+                        Err(AiError::Http(octet_ai::HttpError {
+                            status: http::StatusCode::TOO_MANY_REQUESTS,
+                            request_id: None,
+                            retry_after: Some(Duration::from_secs(seconds)),
+                            provider_code: None,
+                            body_snippet: None,
+                            retryable: true,
+                            quota_denied: false,
+                        })
+                        .into())
+                    }
+                },
+                |_, _| Ok(()),
+            )
+            .await;
+            assert!(
+                matches!(result, Err(AgentError::ProviderRecovery { retries, .. }) if retries == admitted),
+                "{operation:?} {seconds}: {result:?}"
+            );
+            assert_eq!(calls.load(Ordering::SeqCst), admitted + 1);
+            assert_eq!(
+                started.elapsed(),
+                Duration::from_secs(seconds) * admitted as u32
+            );
+            let mut announced = 0;
+            while let Ok(event) = receiver.try_recv() {
+                announced +=
+                    usize::from(matches!(event, AgentEvent::ProviderOperationRetry { .. }));
+            }
+            assert_eq!(announced, admitted);
+        }
+    }
+}
+
 #[test]
 fn network_backoff_is_bounded_and_jittered_even_after_counter_saturation() {
     for attempt in [0, 1, 2, 3, 100, usize::MAX] {

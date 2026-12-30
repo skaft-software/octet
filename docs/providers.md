@@ -992,6 +992,8 @@ already finished aren't run again. The same applies to transient socket errors a
 `api_error`, upstream empty responses, queue admission ceilings and Chat
 Completions `finish_reason: "error"`, follow the same rule. So do throttles that say
 the request rate increased too quickly, including `slow_down` with that wording.
+octet waits as long as the provider asks, up to ten minutes in total for one
+answer. When the provider asks for more, octet stops and says how long the wait is.
 A fresh request can duplicate remote work and incur unknown charges, even when
 nothing was shown. The agent keeps finite streamed-inference replacement
 and HTTP-admission retry budgets separate, without resetting on transport

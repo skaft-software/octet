@@ -552,14 +552,15 @@ impl Agent {
                     // and tools run only after the assistant message is persisted.
                     // Pi compatibility: agent-session.js:3195-3200,3245-3268 (1.9.1)
                     // retries by error kind, whatever had streamed.
-                    let eligible = provider_retries_enabled
-                        && (waiting_for_network || stream_retries < retry_limit)
-                        && (bounded || !hard_budget);
                     let host_delay = if waiting_for_network {
                         network_wait_delay(&effect_run_id, network_retries)
                     } else {
                         retry_after(&recovery.error, stream_retries)
                     };
+                    let eligible = provider_retries_enabled
+                        && (waiting_for_network
+                            || (stream_retries < retry_limit && recovery_budget.admits_wait(host_delay)))
+                        && (bounded || !hard_budget);
                     let decision = if eligible {
                         let decision_future = provider_retry_decision(ProviderRetryRequest {
                             hooks: &provider_retry_hooks,
@@ -607,13 +608,13 @@ impl Agent {
                         };
                         break 'run FinishReason::Failed(error);
                     }
+                    let delay = host_delay.saturating_add(decision.additional_delay);
                     if waiting_for_network {
                         network_retries = network_retries.saturating_add(1);
                     } else {
-                        recovery_budget.admit(&recovery);
+                        recovery_budget.admit(&recovery, delay);
                         stream_retries += 1;
                     }
-                    let delay = host_delay.saturating_add(decision.additional_delay);
                     let diagnostic = provider_retry_diagnostic(&model, &recovery.error, failed_usage_unknown);
                     stream_context.provider_retry();
                     let ev = if waiting_for_network {

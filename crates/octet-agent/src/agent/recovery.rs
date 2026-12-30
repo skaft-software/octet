@@ -431,6 +431,7 @@ fn http_rate_limit_throttle(http: &octet_ai::HttpError) -> bool {
 pub(super) struct ProviderRecoveryBudget {
     pub(super) admission: usize,
     pub(super) stream: usize,
+    pub(super) waited: Duration,
 }
 
 impl ProviderRecoveryBudget {
@@ -447,7 +448,12 @@ impl ProviderRecoveryBudget {
             .min(MAX_CUMULATIVE_PROVIDER_REPLACEMENTS)
     }
 
-    pub(super) fn admit(&mut self, recovery: &PendingProviderRecovery) {
+    pub(super) fn admits_wait(&self, delay: Duration) -> bool {
+        self.waited.saturating_add(delay) <= MAX_PROVIDER_WAIT
+    }
+
+    pub(super) fn admit(&mut self, recovery: &PendingProviderRecovery, delay: Duration) {
+        self.waited = self.waited.saturating_add(delay);
         if recovery.opening_admission() {
             self.admission += 1;
         } else {
@@ -536,14 +542,28 @@ pub(super) fn network_wait_delay(run_id: &str, attempt: usize) -> Duration {
     )
 }
 
+/// The wait the provider itself asked for, by header or in a rate-limit error.
+pub(super) fn provider_requested_wait(error: &AiError) -> Option<Duration> {
+    match error {
+        AiError::StreamFailure { inner, .. } => provider_requested_wait(inner),
+        AiError::Http(error) => error.retry_after,
+        AiError::Provider(error) | AiError::ResponsesFailed(error)
+            if error.code.as_deref() == Some("rate_limit_exceeded") =>
+        {
+            provider_rate_limit_delay(&error.message)
+        }
+        _ => None,
+    }
+}
+
 pub(super) fn retry_after(error: &AiError, attempt: usize) -> Duration {
     if let AiError::StreamFailure { inner, .. } = error {
         return retry_after(inner, attempt);
     }
+    if let Some(delay) = provider_requested_wait(error) {
+        return delay;
+    }
     if let AiError::Http(error) = error {
-        if let Some(delay) = error.retry_after {
-            return delay;
-        }
         if http_rate_limit_throttle(error) {
             // A windowed throttle clears on the provider's clock, so a gap must
             // be able to outlast it: capped exponential seconds keep the
@@ -551,13 +571,6 @@ pub(super) fn retry_after(error: &AiError, attempt: usize) -> Duration {
             // attempt at once.
             let base = 2_000u64.saturating_mul(1u64 << attempt.min(3));
             return Duration::from_millis(base.min(10_000));
-        }
-    }
-    if let AiError::Provider(error) | AiError::ResponsesFailed(error) = error {
-        if error.code.as_deref() == Some("rate_limit_exceeded") {
-            if let Some(delay) = provider_rate_limit_delay(&error.message) {
-                return delay;
-            }
         }
     }
     // Keep retries bounded and add a small deterministic stagger in lieu of a
@@ -785,8 +798,18 @@ where
         } else {
             recovery_budget.limit(retries, &recovery)
         };
+        let delay = if waiting {
+            network_wait_delay(context.session_id, network_waits)
+        } else {
+            let delay = retry_after(&recovery.error, retries);
+            if summary_retry {
+                delay.max(summary_policy.backoff_for_retry(retries + 1))
+            } else {
+                delay
+            }
+        };
         if !context.enabled
-            || (!waiting && retries >= limit)
+            || (!waiting && (retries >= limit || !recovery_budget.admits_wait(delay)))
             || (context.hard_budget
                 && usage_unknown
                 && uncertainty_blocks_ceiling(
@@ -801,18 +824,11 @@ where
                 source: recovery.error,
             });
         }
-        let delay = if waiting {
-            let delay = network_wait_delay(context.session_id, network_waits);
+        if waiting {
             network_waits = network_waits.saturating_add(1);
-            delay
         } else {
-            let mut delay = retry_after(&recovery.error, retries);
             retries += 1;
-            if summary_retry {
-                delay = delay.max(summary_policy.backoff_for_retry(retries));
-            }
-            delay
-        };
+        }
         let decision_future = provider_retry_decision(ProviderRetryRequest {
             hooks: context.retry_hooks,
             context: ProviderRetryContext {
@@ -867,10 +883,10 @@ where
             context.cost_limit,
             context.retention,
         )?;
-        if !waiting {
-            recovery_budget.admit(&recovery);
-        }
         let delay = delay.saturating_add(decision.additional_delay);
+        if !waiting {
+            recovery_budget.admit(&recovery, delay);
+        }
         let _ = context.events.send(AgentEvent::ProviderOperationRetry {
             operation: context.operation,
             attempt: if waiting { network_waits } else { retries },

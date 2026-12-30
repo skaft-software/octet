@@ -30,6 +30,7 @@
 
 - Wait out temporary rate limits: octet retries for about 84 seconds, and stops after one request when a quota is used up. ([#752](https://github.com/skaft-software/octet/pull/752) by [@Wateir](https://github.com/Wateir))
 - Retry an answer that is cut off after text has appeared, on every provider: the partial text is replaced and finished tools aren't run again.
+- Stop when a provider asks for a wait of more than ten minutes and say how long it is, instead of holding an unattended run for hours.
 - Keep GPT-6 working with an OpenAI API key after a WebSocket drops: octet continues over HTTP instead of failing every later prompt.
 - Explain a full disk and keep the session usable: octet removes the half-written record, so saving works again once there is space.
 - Show a failed turn as failed after resuming, instead of octet's internal note as a reply, and keep recovered reasoning hidden.

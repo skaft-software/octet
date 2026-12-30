@@ -506,6 +506,12 @@ const MAX_NETWORK_RETRIES: usize = 5;
 /// in total, spanning a full per-minute provider window while staying bounded
 /// and cancellable.
 const MAX_RATE_LIMIT_RETRIES: usize = 10;
+/// Longest total wait between the attempts at one reply. octet never shortens a
+/// wait the provider asks for, so a longer one ends the reply and names it.
+/// Ten waits of a minute fit, which covers every retry of a per-minute limit.
+/// Pi fails above 60 seconds per wait instead: pi-ai openai-codex-responses.js:91-93
+/// (1.12.0).
+const MAX_PROVIDER_WAIT: Duration = Duration::from_secs(10 * 60);
 /// UTF-8 byte budget for the opt-in model-visible "available tools" section
 /// rendered from the registered tools' `promptSnippet`/`promptGuidelines`
 /// contributions. A section that would exceed it is truncated on a character

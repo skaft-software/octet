@@ -424,6 +424,50 @@ fn retry_after_is_not_shortened_even_through_stream_failure_wrapper() {
     assert_eq!(retry_after(&error, 0), Duration::from_secs(120));
 }
 
+#[test]
+fn the_wait_limit_leaves_octets_own_schedules_whole() {
+    let http = |status, retry_after| {
+        AiError::Http(octet_ai::HttpError {
+            status,
+            request_id: None,
+            retry_after,
+            provider_code: None,
+            body_snippet: None,
+            retryable: true,
+            quota_denied: false,
+        })
+    };
+    for (error, retries) in [
+        (
+            http(http::StatusCode::BAD_GATEWAY, None),
+            MAX_CUMULATIVE_PROVIDER_REPLACEMENTS,
+        ),
+        (
+            http(http::StatusCode::TOO_MANY_REQUESTS, None),
+            MAX_RATE_LIMIT_RETRIES,
+        ),
+    ] {
+        let total: Duration = (0..retries)
+            .map(|attempt| retry_after(&error, attempt))
+            .sum();
+        assert!(total < MAX_PROVIDER_WAIT, "{total:?}");
+    }
+    for (seconds, words) in [
+        (59, "Try again in a moment."),
+        (60, "It asked octet to wait 60 seconds."),
+        (121, "It asked octet to wait 3 minutes."),
+        (7_200, "It asked octet to wait 2 hours."),
+        (u64::MAX, "It asked octet to wait"),
+    ] {
+        let error = http(
+            http::StatusCode::SERVICE_UNAVAILABLE,
+            Some(Duration::from_secs(seconds)),
+        );
+        let message = public_error_diagnostic(&error.into(), "acme", "model");
+        assert!(message.contains(words), "{message}");
+    }
+}
+
 struct StopRecovery;
 #[async_trait::async_trait]
 impl ProviderRetryHook for StopRecovery {
