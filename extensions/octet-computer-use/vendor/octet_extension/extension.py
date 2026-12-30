@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import base64
 import contextvars
-import hashlib
 import inspect
 import json
 import math
@@ -31,6 +29,7 @@ from .protocol import (
     Logger,
     ProtocolError,
     RpcError,
+    startup_phase,
 )
 
 
@@ -1556,6 +1555,9 @@ class Extension:
                 raw = bytes(data)
             else:
                 raise TypeError("artifact data must be bytes or a string")
+            import base64
+            import hashlib
+
             actual_digest = hashlib.sha256(raw).hexdigest()
             if size is not None and size != len(raw):
                 raise ValueError("artifact size does not match inline data")
@@ -2022,6 +2024,8 @@ class Extension:
             daemon=True,
         )
         self._running = True
+        if serves_process:
+            startup_phase("run.begin")
         reader_thread.start()
         eof_seen = False
         try:
@@ -2135,6 +2139,7 @@ class Extension:
                 self._send_error(request_id, error)
                 return
             self._send_result(request_id, result)
+            startup_phase("initialize.ready")
             return
         if method == "$/cancelRequest":
             self._handle_cancellation(message.get("params", {}))
@@ -3203,6 +3208,8 @@ class Extension:
             if not isinstance(event.get("data"), str):
                 raise ValueError("output progress data must be a string")
             if event["encoding"] == "base64":
+                import base64
+
                 try:
                     base64.b64decode(event["data"], validate=True)
                 except ValueError as error:

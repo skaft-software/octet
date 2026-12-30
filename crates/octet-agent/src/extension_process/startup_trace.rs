@@ -10,7 +10,9 @@
 //! contract:
 //!
 //! * the child environment receives `OCTET_STARTUP_TRACE` only while tracing is
-//!   on, so an adapter can emit its own phases;
+//!   on, so an adapter can emit its own phases. Its value is the time of the
+//!   launch in microseconds since the epoch, because an interpreter such as
+//!   Python can't tell when its own process started;
 //! * a child stderr line that already carries the `octet-startup:` prefix is
 //!   forwarded to the host's stderr instead of being folded into a diagnostic;
 //! * host-side steps (spawn, initialize) emit the same line shape.
@@ -26,11 +28,11 @@
 //! are *durations* of the named step (spawn, initialize) because they are
 //! written by independent processes with independent clocks; they are not
 //! offsets into the Octet process. Adapter-side lines report micros since the
-//! Node process started, which is the only shared origin available in the
-//! child.
+//! Node process started; the Python SDK's `sdk.python.*` lines report micros
+//! since the launch time in the child environment.
 
 use std::sync::OnceLock;
-use std::time::Instant;
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 /// The one startup trace environment variable, shared with the frontend.
 pub(crate) const STARTUP_TRACE_ENV: &str = "OCTET_STARTUP_TRACE";
@@ -65,8 +67,16 @@ fn emit(line: &str) {
 }
 
 /// The environment entry handed to an extension child while tracing is on.
-pub(crate) fn child_environment() -> Option<(&'static str, &'static str)> {
-    enabled().then_some((STARTUP_TRACE_ENV, "1"))
+/// Call it right before the launch: the value is where the child's time starts.
+pub(crate) fn child_environment() -> Option<(&'static str, String)> {
+    enabled().then(|| (STARTUP_TRACE_ENV, launch_time(SystemTime::now())))
+}
+
+/// Microseconds since the epoch. A clock set before 1970 still turns tracing on.
+fn launch_time(now: SystemTime) -> String {
+    now.duration_since(UNIX_EPOCH)
+        .map_or(1, |since| since.as_micros().max(1))
+        .to_string()
 }
 
 /// Whether one child stderr line is an `octet-startup:` trace line.
@@ -118,6 +128,18 @@ mod tests {
         ));
         assert!(!is_trace_line("octet-startup:adapter.load.ready"));
         assert!(!is_trace_line("[pi-compat] skipped factory"));
+    }
+
+    #[test]
+    fn a_child_learns_when_it_was_launched() {
+        let launched = UNIX_EPOCH + std::time::Duration::from_micros(1_798_614_563_101_123);
+        assert_eq!(launch_time(launched), "1798614563101123");
+        // `0` and an empty value mean "off", so an unset clock never sends them.
+        assert_eq!(launch_time(UNIX_EPOCH), "1");
+        assert_eq!(
+            launch_time(UNIX_EPOCH - std::time::Duration::from_secs(1)),
+            "1"
+        );
     }
 
     #[test]

@@ -3,13 +3,41 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import threading
+import time
 from typing import Any, IO, Mapping, Optional
 
 
 DEFAULT_API_VERSION = "0.1"
 DEFAULT_MAX_MESSAGE_BYTES = 1024 * 1024
+
+# octet sets this while it traces its own start-up. The value is the time it
+# started this process, in microseconds since the epoch: Python can't tell how
+# long the interpreter took before the first line of code ran.
+_STARTUP_TRACE = os.environ.get("OCTET_STARTUP_TRACE", "")
+_startup_origin_us: Optional[int] = None
+
+
+def startup_phase(phase: str, at_us: Optional[int] = None) -> None:
+    """Write one start-up trace line to stderr while octet traces start-up."""
+
+    global _startup_origin_us
+    if _STARTUP_TRACE in ("", "0"):
+        return
+    now = time.time_ns() // 1000 if at_us is None else at_us
+    if _startup_origin_us is None:
+        # A switch set by hand, such as `1`, carries no start time.
+        given = int(_STARTUP_TRACE) if _STARTUP_TRACE.isdecimal() else 0
+        _startup_origin_us = given if 10**15 <= given <= now else now
+    name = os.environ.get("OCTET_EXTENSION_NAME", "extension")
+    elapsed = max(0, now - _startup_origin_us)
+    try:
+        sys.stderr.write(f"octet-startup: sdk.python.{phase}:{name} elapsed={elapsed}us\n")
+        sys.stderr.flush()
+    except (AttributeError, OSError, ValueError):
+        pass  # No usable stderr: the trace is optional, the extension isn't.
 
 
 class RpcError(Exception):

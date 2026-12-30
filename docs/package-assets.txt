@@ -597,6 +597,7 @@ text sdk/python/tests/test_progress_unnegotiated_process.py
 text sdk/python/tests/test_resource_matrix_process.py
 text sdk/python/tests/test_resource_process.py
 text sdk/python/tests/test_resources.py
+text sdk/python/tests/test_startup.py
 text sdk/python/tests/test_typed.py
 text sdk/python/tests/test_typed_process.py
 text sdk/python/tests/test_values_matrix_process.py

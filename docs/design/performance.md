@@ -629,7 +629,11 @@ startup additionally brackets
 `extensions.digest` (manifest/source hashing) and `extensions.handshake`
 (process launch and initialize), with counters for catalog entries, hashed
 files/bytes, and eligible handshakes. Disabled or untrusted entries do not
-hash their source trees. `history.hydrate` reports replayed messages and its
+hash their source trees. Inside an extension, the Pi adapter reports `adapter.*`
+lines from the start of its Node process, and the Python SDK reports
+`sdk.python.*` lines from the moment octet launched the process, so interpreter
+start, SDK import, the extension's own imports and the handshake are separate.
+`history.hydrate` reports replayed messages and its
 configured tail budget. Differences between adjacent phase times
 attribute *in-process* work, not process spawn, a physical keypress, or terminal
 paint. Measure spawn-to-first-editable-frame and input-to-PTY separately with a

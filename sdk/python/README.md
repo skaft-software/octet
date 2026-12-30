@@ -94,6 +94,24 @@ The host authoring smoke must also exercise cancellation during bounded work
 and clean shutdown, not just load or inspect generated types. Longer handlers
 must poll cancellation between effects; cancellation never means rollback.
 
+### Keep start-up short
+
+octet starts a new Python process for each extension, so everything the script
+imports at the top is paid for at every start. The SDK loads typed tools, bulk
+data, resources, diagnostics and the event bus the first time you use one of
+their names. Do the same with heavy packages: import them inside the handler that
+needs them.
+
+Run octet with `OCTET_STARTUP_TRACE=1` and stderr redirected to a file to see
+where the time goes. Each line counts from the moment octet started the process:
+
+| Line | What has happened by then |
+| --- | --- |
+| `sdk.python.import.begin:<name>` | Python is running |
+| `sdk.python.import.ready:<name>` | the SDK is loaded |
+| `sdk.python.run.begin:<name>` | your own imports and registrations are done |
+| `sdk.python.initialize.ready:<name>` | the extension answered octet |
+
 ## Typed tools and diagnostics (API 0.4)
 
 `typed_tool` is additive: existing `@ext.tool(parameters=..., output_schema=...)`
