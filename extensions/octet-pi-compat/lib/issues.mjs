@@ -36,6 +36,17 @@ function reportedCode(text) {
   return code && code.length <= 96 ? code : undefined;
 }
 
+// The npm package Node could not find, from the start of its own resolution
+// error. Only a valid package name is taken: a path stays private, and other
+// text cannot pass npm's naming rules.
+function missingPackage(text) {
+  const specifier = /^Cannot find (?:module|package) '([^'\s]+)'/.exec(String(text))?.[1];
+  const name = specifier && /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*(?=\/|$)/i.exec(specifier)?.[0];
+  return name && name.length <= 214 ? name : undefined;
+}
+const needsPackage = name => ({ reason: `needs the npm package "${name}"`,
+  next: 'Run npm install in the extension folder, or reinstall it.' });
+
 const stalledFor = text => /setup did not finish within [0-9.]+ s/.exec(String(text))?.[0];
 
 // `reason` follows the extension's name ("<name>: <reason>.") and `next` is the
@@ -43,10 +54,14 @@ const stalledFor = text => /setup did not finish within [0-9.]+ s/.exec(String(t
 // could not act on, and both read the same for one extension or several.
 export function loadIssue(failure) {
   const { entry, code, name, error = '' } = failure;
+  const absent = missingPackage(error);
   let reason, next;
   if (error.startsWith('invalid_request reviewed factory changed:')) {
     reason = 'skipped: changed since review';
     next = 'Review the change, then run configure.mjs --reviewed again.';
+  } else if (absent) {
+    ({ reason, next } = needsPackage(absent));
+    reason = `skipped: ${reason}`;
   } else if (code === 'ENOENT' || code === 'MODULE_NOT_FOUND' || code === 'ERR_MODULE_NOT_FOUND') {
     reason = 'skipped: a file is missing';
     next = 'Reinstall, or remove from your Pi settings.';
@@ -88,6 +103,11 @@ export function excludedIssue({ entry, reason = '' }) {
   if (reason.startsWith('unsupported_feature ')) {
     return { path: entry, level: 'error', reason: 'left out: uses a Pi feature octet does not support',
       next: 'Update octet or the extension, or disable.' };
+  }
+  const absent = missingPackage(reason);
+  if (absent) {
+    const issue = needsPackage(absent);
+    return { path: entry, level: 'error', reason: `left out: ${issue.reason}`, next: issue.next };
   }
   const code = reportedCode(reason);
   return { path: entry, level: 'error',

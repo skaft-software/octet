@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { configureFromPi, configureMirror, firstPartyTools, routeExtensions } from '../configure.mjs';
+import { excludedIssue } from '../lib/issues.mjs';
 import { backgroundTokens, foregroundTokens } from '../lib/theme-palette.mjs';
 import { nativeEsmAvailable } from '../lib/native-esm.mjs';
 import { host, jsLiteral, launch, root } from './helper.mjs';
@@ -423,6 +424,7 @@ test('automatic mirror retries a missing dependency without a factory source cha
   const first = await configureMirror(options);
   assert.deepEqual(first.config.extensions, [f.entry]);
   assert.deepEqual(first.config.mirror_excluded.map(item => item.entry), [dependent]);
+  assert.equal(excludedIssue(first.config.mirror_excluded[0]).reason, 'left out: needs the npm package "fixture-dependency"');
   // No factory/settings edit: only the previously absent dependency appears.
   const dependency = join(f.agent, 'node_modules/fixture-dependency');
   put(join(dependency, 'package.json'), JSON.stringify({ name: 'fixture-dependency', type: 'module', exports: './index.js' }));

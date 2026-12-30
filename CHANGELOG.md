@@ -75,6 +75,7 @@
 - Keep the transcript or a note for audio and images another model made when you switch to OpenAI or Codex.
 - Pass `octet doctor` when your default model comes from an extension, and name the extensions that can add models.
 - Say why your Pi setup can't be loaded in print, RPC and plain mode too.
+- Name the npm package a Pi extension needs when it isn't installed, and say how to install it.
 - Keep your Pi prompts and themes when the only Pi extension fails, and say if it needs a feature octet lacks.
 - Load Pi extensions that give their model provider a display name.
 - Try Pi extensions that failed to load again at every start, so they work once a missing file or service is there.

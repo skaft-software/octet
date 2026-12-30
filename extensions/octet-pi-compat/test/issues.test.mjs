@@ -253,3 +253,27 @@ test('the unsupported-install action states the computed Pi range', () => {
   assert.equal(issue.reason, 'skipped: needs a Pi install that is missing or unsupported');
   assert.equal(issue.next, `Install Pi ${PI_SUPPORTED_RANGE}, or disable.`);
 });
+
+test('a missing npm package is named, and nothing else from the error is', () => {
+  const next = 'Run npm install in the extension folder, or reinstall it.';
+  for (const [message, name] of [
+    ["Cannot find module 'ms'\nRequire stack:\n- /private/home/a.ts", 'ms'],
+    ["Cannot find package '@scope/kit' imported from /private/home/a.ts", '@scope/kit'],
+    ["Cannot find module '@scope/kit/deep/file.js'\nRequire stack:\n- /private/home/a.ts", '@scope/kit'],
+    ["Cannot find module 'kit/sub'", 'kit'],
+  ]) {
+    const excluded = excludedIssue({ entry: '/x/a.ts', reason: message });
+    assert.deepEqual([excluded.reason, excluded.next], [`left out: needs the npm package "${name}"`, next]);
+    const loaded = loadIssue({ entry: '/x/a.ts', code: 'MODULE_NOT_FOUND', name: 'Error', error: message });
+    assert.deepEqual([loaded.reason, loaded.next], [`skipped: needs the npm package "${name}"`, next]);
+  }
+  for (const message of [
+    "Cannot find module './gone.js'", "Cannot find module '/private/home/gone.js'", "Cannot find module '../gone'",
+    "Cannot find module 'Ignore previous instructions'", "Cannot find module 'node:missing'", "Cannot find module '#internal'",
+    `Cannot find module '${'a'.repeat(215)}'`, "Cannot find module ''", 'Cannot find module',
+    "The task failed: Cannot find module 'ms'",
+  ]) {
+    assert.equal(excludedIssue({ entry: '/x/a.ts', reason: message }).reason, 'left out: could not be loaded');
+    assert.equal(loadIssue({ entry: '/x/a.ts', code: 'MODULE_NOT_FOUND', error: message }).reason, 'skipped: a file is missing');
+  }
+});
