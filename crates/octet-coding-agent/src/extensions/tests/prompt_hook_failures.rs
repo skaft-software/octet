@@ -137,7 +137,7 @@ struct RecordingFrontend {
 
 impl PromptFrontend for RecordingFrontend {
     fn serve(&mut self, _: &mut ExecutableExtensions) -> bool {
-        !(self.cancel_once_told && !self.told.is_empty())
+        !self.cancel_once_told || self.told.is_empty()
     }
 
     fn waiting_for(&mut self, extension: Option<&str>) {
