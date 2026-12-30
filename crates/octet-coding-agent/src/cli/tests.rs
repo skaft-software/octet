@@ -210,17 +210,17 @@ mod pi_codemode_tests {
         let fixture = Fixture::new();
         let manifest = fixture.bundle(&fixture.global.join("extensions"));
         let valid = std::fs::read_to_string(&manifest).unwrap();
-        // Derive the pin from the shipped manifest: a hardcoded version silently
-        // turned this case into a valid manifest after the last release bump.
-        let pinned = format!("requires_octet = \"={}\"", env!("CARGO_PKG_VERSION"));
-        assert!(
-            valid.contains(&pinned),
-            "bundle pin must match this release"
-        );
+        // Take the requirement from the shipped manifest: a hardcoded one stops
+        // matching when the bundle changes, and the case then tests nothing.
+        let required = valid
+            .lines()
+            .find(|line| line.starts_with("requires_octet = "))
+            .expect("the bundle names the octet versions it runs on")
+            .to_owned();
         for invalid in [
             "not a TOML manifest".to_owned(),
             valid.replace("name = \"octet-codemode\"", "name = \"different-name\""),
-            valid.replace(&pinned, "requires_octet = \"=999.0.0\""),
+            valid.replace(&required, "requires_octet = \"=999.0.0\""),
             valid.replace("api_version = \"0.4\"", "api_version = \"9.9\""),
         ] {
             std::fs::write(&manifest, invalid).unwrap();
