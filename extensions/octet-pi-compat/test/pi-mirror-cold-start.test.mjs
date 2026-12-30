@@ -127,6 +127,33 @@ test('a failed only extension runs once, is left out, and keeps the rest of the 
   await assert.rejects(configureMirror({ ...f.options, overwrite: true, strict: true }), /single setup failed/);
 });
 
+// Pi runs every factory at every start, so what was missing last time can be there now.
+test('a left-out extension loads at the next start once what it needed is there', async t => {
+  const f = fixture(t), needed = join(f.dir, 'token.txt');
+  const ready = factory(f, 'a-ready'), waiting = factory(f, 'b-waiting', { imports: `import {readFileSync} from 'node:fs';`, setup: `readFileSync(${JSON.stringify(needed)});` });
+  const first = await configureMirror(f.options);
+  assert.deepEqual(first.config.mirror_excluded.map(item => item.entry), [waiting]);
+  // Still missing: only the failed one runs again, the rest stays as captured.
+  const ran = setups(f).filter(name => name === 'a-ready').length;
+  const still = await configureMirror({ ...f.options, overwrite: true });
+  assert.deepEqual(still.config.mirror_excluded, first.config.mirror_excluded);
+  assert.equal(setups(f).filter(name => name === 'a-ready').length, ran);
+  put(needed, 'token');
+  const second = await configureMirror({ ...f.options, overwrite: true });
+  assert.deepEqual(second.config.extensions, [ready, waiting]);
+  assert.equal(second.config.mirror_excluded, undefined);
+});
+
+// Its source decides this one, and a changed source is a new catalog anyway.
+test('an extension left out for an unsupported feature is not captured again', async t => {
+  const f = fixture(t); factory(f, 'a-ready'); factory(f, 'b-unsupported', { setup: `pi.registerProvider('studio', { api: 'openai-completions', surprise: 1 });` });
+  const first = await configureMirror(f.options), runs = setups(f).length;
+  assert.match(first.config.mirror_excluded[0].reason, /^unsupported_feature /);
+  const second = await configureMirror({ ...f.options, overwrite: true });
+  assert.deepEqual(second.config.mirror_excluded, first.config.mirror_excluded);
+  assert.equal(setups(f).length, runs);
+});
+
 test('a stalled single-factory capture is not retried on either route', async t => {
   const f = fixture(t);
   factory(f, 'stalled', { setup: `await new Promise(() => {});` });

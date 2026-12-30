@@ -347,7 +347,17 @@ export async function configureMirror({ output, reviewed, expectedFingerprint, o
   const piTheme = themePath?.endsWith('.json') ? { name: readPiTheme(themePath).name, path: themePath } : undefined;
   const options = { cwd, env: { ...env, OCTET_PI_AGENT_DIR: agentDir }, piAgentDir: agentDir, piTheme, activeNativeTools };
   const cached = cache ? mirrorCache(prepared, { env: options.env, activeNativeTools, strict, providerCredentials }) : undefined;
-  const reused = cached?.read();
+  let reused = cached?.read();
+  // Pi runs every factory at every start (pi-coding-agent 1.10.0
+  // dist/core/extensions/loader.js:622), so one that failed over a missing file
+  // or service works once that is there. Try only the ones that failed: a
+  // feature octet does not support is decided by the sources in the cache key.
+  const failed = reused?.routed.filter(item => !item.route && !/^unsupported_feature /.test(String(item.error))) ?? [];
+  if (failed.length) {
+    const retried = new Map((await routeExtensions(failed.map(item => item.entry), { ...options, expectedSourceHashes: prepared.sourceHashes })).map(item => [item.entry, item]));
+    reused = [...retried.values()].some(item => item.route) ? undefined
+      : { ...reused, routed: reused.routed.map(item => retried.get(item.entry) ?? item) };
+  }
   // Capture and runtime share one persistent cache outside the watched bundle.
   // Cache writes are not executable edits and must not trigger live reload.
   const captureCacheDir = mirrorCacheDirectory(env);
