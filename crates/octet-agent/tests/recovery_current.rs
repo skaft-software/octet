@@ -201,6 +201,15 @@ fn codex_model(uri: &str, transport: EndpointTransport) -> Model {
 }
 
 fn build_agent(model: Model, session_path: &Path, workspace: &Path) -> Agent {
+    build_agent_with_turns(model, session_path, workspace, 4)
+}
+
+fn build_agent_with_turns(
+    model: Model,
+    session_path: &Path,
+    workspace: &Path,
+    max_turns: u64,
+) -> Agent {
     let mut extensions = ExtensionHost::new();
     extensions.load(&CoreTools);
     let mut sandbox = SandboxConfig::new(workspace);
@@ -216,7 +225,7 @@ fn build_agent(model: Model, session_path: &Path, workspace: &Path) -> Agent {
         sandbox,
         effect_broker: EffectBroker::new(EffectPolicy::UnsafeHost),
         extensions,
-        max_turns: Some(4),
+        max_turns: Some(max_turns),
         reasoning: ReasoningConfig::Off,
         reasoning_mode: octet_ai::ReasoningMode::Standard,
         cache_retention: octet_ai::CacheRetention::Short,
@@ -292,6 +301,90 @@ async fn current_candidate_interrupted_codex_stream_discards_provisional_tool() 
     assert!(!durable.contains("failed-call"));
     assert!(!durable.contains("synthetic provider interruption"));
     assert!(durable.contains("accepted-call"));
+}
+
+// More interruptions than one reply may recover from (35), spread over the tool
+// calls of a single run. Each accepted reply must restore the budget.
+#[tokio::test]
+async fn a_long_codex_run_outlives_repeated_interruptions() {
+    const TURNS: usize = 36;
+    let faults = [
+        provider_stream_error("server_error"),
+        // The body ends without a terminal event.
+        String::new(),
+        "data: {\"type\":\n\n".to_owned(),
+        responses_event(serde_json::json!({
+            "type": "error",
+            "code": "rate_limit_exceeded",
+            "message": "synthetic limit, try again in 1ms",
+        })),
+    ];
+    let mut bodies = Vec::new();
+    for turn in 0..TURNS {
+        let arguments = serde_json::json!({"command": format!("printf '{turn} ' >> effects.txt")});
+        bodies.push(
+            interrupted_function_prefix(
+                &format!("failed-{turn}"),
+                &format!("failed-call-{turn}"),
+                "bash",
+                &arguments,
+            ) + &faults[turn % faults.len()],
+        );
+        bodies.push(responses_function_turn(
+            &format!("tool-{turn}"),
+            &format!("accepted-call-{turn}"),
+            "bash",
+            &arguments,
+        ));
+    }
+    bodies.push(responses_text_turn("final", "all steps done"));
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("responses"))
+        .respond_with(SseScript {
+            bodies,
+            next: AtomicUsize::new(0),
+        })
+        .mount(&server)
+        .await;
+
+    let workspace = tempfile::tempdir().unwrap();
+    let session_path = workspace.path().join("session.jsonl");
+    let mut agent = build_agent_with_turns(
+        codex_model(&server.uri(), EndpointTransport::Http),
+        &session_path,
+        workspace.path(),
+        TURNS as u64 + 1,
+    );
+    let output = agent.complete("run every step once").await.unwrap();
+    assert!(
+        matches!(output.reason, FinishReason::Completed),
+        "{:?}",
+        output.reason
+    );
+    assert_eq!(output.text, "all steps done");
+    assert_eq!(
+        std::fs::read_to_string(workspace.path().join("effects.txt")).unwrap(),
+        (0..TURNS)
+            .map(|turn| format!("{turn} "))
+            .collect::<String>(),
+        "every command runs exactly once, in order"
+    );
+    assert_eq!(
+        server.received_requests().await.unwrap().len(),
+        TURNS * 2 + 1
+    );
+    assert_eq!(agent.session().usage_uncertainty_records().len(), TURNS);
+    let context = serde_json::to_string(&agent.session().context().unwrap()).unwrap();
+    assert!(!context.contains("failed-call"));
+    drop(agent);
+
+    let reopened = Session::open(&session_path).unwrap();
+    assert_eq!(
+        serde_json::to_string(&reopened.context().unwrap()).unwrap(),
+        context
+    );
+    assert_eq!(reopened.usage_uncertainty_records().len(), TURNS);
 }
 
 struct WsFallbackFixture {
