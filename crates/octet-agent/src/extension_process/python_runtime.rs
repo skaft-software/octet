@@ -917,6 +917,14 @@ fn candidate_paths(path: Option<&std::ffi::OsStr>, os: &str) -> Vec<(PathBuf, Ve
     candidates
 }
 
+/// Succeeds when an interpreter can run extensions and set up their packages.
+/// It looks the modules up without importing them: they bring in most of the
+/// standard library, and this runs before every Python extension.
+const PYTHON_CHECK: &str = "import sys\n\
+from importlib.machinery import PathFinder\n\
+found = all(PathFinder.find_spec(name) for name in ('venv', 'ensurepip'))\n\
+sys.exit(0 if found and sys.version_info >= (3, 11) else 1)";
+
 async fn probe_python(
     path: &Path,
     arguments: &[OsString],
@@ -928,12 +936,7 @@ async fn probe_python(
     let mut command = Command::new(path);
     command
         .args(arguments)
-        .args([
-            "-I",
-            "-B",
-            "-c",
-            "import sys, venv, ensurepip; sys.exit(0 if sys.version_info >= (3, 11) else 1)",
-        ])
+        .args(["-I", "-B", "-c", PYTHON_CHECK])
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
@@ -1023,6 +1026,38 @@ mod tests {
             cancelled: Arc::new(AtomicBool::new(cancelled)),
             progress: Arc::new(|_| {}),
         }
+    }
+
+    /// Runs before every Python extension, so it must cost no more than an
+    /// interpreter that does nothing.
+    #[test]
+    fn the_python_check_finds_the_setup_modules_without_running_them() {
+        let run = |(python, arguments): &(PathBuf, Vec<OsString>), code: &str| {
+            let mut command = std::process::Command::new(python);
+            command.args(arguments).args(["-I", "-B", "-c", code]);
+            let output = command.output().expect("start Python");
+            let printed = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+            (output.status.success(), printed)
+        };
+        let usable = "import sys, venv, ensurepip; assert sys.version_info >= (3, 11)";
+        let python = candidate_paths(std::env::var_os("PATH").as_deref(), std::env::consts::OS)
+            .into_iter()
+            .find(|python| run(python, usable).0)
+            .expect("a Python that extensions can use");
+        let report = "import atexit, sys\natexit.register(lambda: print([m for m in \
+             ('venv', 'ensurepip', 'subprocess') if m in sys.modules]))";
+        assert_eq!(
+            run(&python, &format!("{report}\n{PYTHON_CHECK}")),
+            (true, "[]".to_owned())
+        );
+        // Without them, as on Debian before python3-venv is installed.
+        assert_eq!(
+            run(
+                &python,
+                &format!("{report}\nsys.path.clear()\n{PYTHON_CHECK}")
+            ),
+            (false, "[]".to_owned())
+        );
     }
 
     fn home() -> tempfile::TempDir {
