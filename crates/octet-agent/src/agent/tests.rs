@@ -2560,18 +2560,37 @@ fn stream_failure_public_diagnostic_omits_wire_progress() {
     }
 }
 
-#[test]
-fn provider_failures_start_with_what_happened_and_what_to_do() {
-    let http = |status: u16| {
-        AiError::Http(octet_ai::HttpError {
-            status: http::StatusCode::from_u16(status).unwrap(),
-            request_id: None,
-            retry_after: None,
-            provider_code: None,
-            body_snippet: None,
-            retryable: false,
-        })
-    };
+/// The error the real client reports when a provider answers with this status.
+async fn refused_with(status: u16) -> AiError {
+    let server = wiremock::MockServer::start().await;
+    wiremock::Mock::given(wiremock::matchers::any())
+        .respond_with(wiremock::ResponseTemplate::new(status))
+        .mount(&server)
+        .await;
+    let mut model = output_budget_model(&format!("{}/", server.uri()), 128_000);
+    Arc::make_mut(&mut model.endpoint).auth = octet_ai::Auth::bearer("synthetic");
+    let mut request = inference_recovery_tests::request();
+    request.messages = vec![octet_ai::Message::User(UserMessage {
+        content: vec![octet_ai::UserPart::Text("hello".into())],
+    })];
+    match AiClient::new().stream(&model, request).await {
+        Ok(_) => panic!("status {status} opened a stream"),
+        Err(error) => error,
+    }
+}
+
+#[tokio::test]
+async fn provider_failures_start_with_what_happened_and_what_to_do() {
+    let mut refused = std::collections::HashMap::new();
+    for status in [400_u16, 401, 402, 403, 404, 408, 429, 503] {
+        let error = refused_with(status).await;
+        assert!(
+            matches!(&error, AiError::Http(http) if http.status.as_u16() == status),
+            "{error:?}"
+        );
+        refused.insert(status, error);
+    }
+    let mut http = |status: u16| refused.remove(&status).unwrap();
     let transport = |phase, timeout| {
         AiError::Transport(octet_ai::TransportError {
             phase,

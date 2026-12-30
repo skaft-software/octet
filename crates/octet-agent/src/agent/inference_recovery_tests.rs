@@ -1,6 +1,6 @@
 use super::*;
 
-fn request() -> Request {
+pub(super) fn request() -> Request {
     Request {
         system: Some("system".into()),
         messages: Vec::new(),
