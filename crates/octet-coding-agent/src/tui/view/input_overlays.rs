@@ -220,11 +220,7 @@ pub(super) fn render_slash_suggestions(
     let layout = crate::tui::layout::PresentationLayout::new(&state.theme, width);
     // The command marker and label continue the composer marker and draft
     // text columns, including the shaded/framed chrome's inner cushion.
-    let inner_inset: u16 = match state.theme.resolve::<String>("composer").as_deref() {
-        Some("shaded") => 1,
-        Some("framed") => 2,
-        _ => 0,
-    };
+    let inner_inset = crate::tui::composer_surface::composer_marker_inset(&state.theme);
     let popup_width = layout.content_width.saturating_sub(inner_inset * 2).max(1);
     let popup_prefix = " ".repeat(usize::from(layout.inset + inner_inset));
 
@@ -338,6 +334,12 @@ fn render_path_suggestions(state: &ShellState, width: u16, max_rows: usize) -> V
     if max_rows < 2 {
         return Vec::new();
     }
+    let layout = crate::tui::layout::PresentationLayout::new(&state.theme, width);
+    // The file popup opens level with the composer's marker column, not the
+    // terminal's left edge, so it reads as part of the input it completes.
+    let inner_inset = crate::tui::composer_surface::composer_marker_inset(&state.theme);
+    let popup_width = layout.content_width.saturating_sub(inner_inset * 2).max(1);
+    let popup_prefix = " ".repeat(usize::from(layout.inset + inner_inset));
     let matches = input_path_suggestions(state);
     if matches.is_empty() {
         // A scan in progress is reported rather than drawn as an empty popup:
@@ -351,7 +353,7 @@ fn render_path_suggestions(state: &ShellState, width: u16, max_rows: usize) -> V
             let label = state
                 .theme
                 .fg("muted", &format!("{marker} scanning project files..."));
-            return vec![fit_line(&format!("  {label}"), width)];
+            return vec![fit_line(&format!("{popup_prefix}{label}"), width)];
         }
         return Vec::new();
     }
@@ -368,7 +370,7 @@ fn render_path_suggestions(state: &ShellState, width: u16, max_rows: usize) -> V
     let start = selected.saturating_sub(item_rows - 1);
     let marker = state.theme.glyph("prompt");
     let marker_width = visible_width(marker).max(1);
-    let available_width = usize::from(width)
+    let available_width = usize::from(popup_width)
         .saturating_sub(2 + marker_width + 1)
         .max(1);
     let mut lines = Vec::with_capacity(item_rows.saturating_add(1));
@@ -387,7 +389,10 @@ fn render_path_suggestions(state: &ShellState, width: u16, max_rows: usize) -> V
         } else {
             state.theme.fg("muted", &choice)
         };
-        lines.push(fit_line(&format!("  {choice}"), width));
+        lines.push(fit_line(
+            &format!("{popup_prefix}{}", fit_line(&choice, popup_width)),
+            width,
+        ));
     }
 
     let separator = suggestion_separator(state);
@@ -397,7 +402,7 @@ fn render_path_suggestions(state: &ShellState, width: u16, max_rows: usize) -> V
         FooterSegment::optional(suggestion_key_hint(state, "Up/Down", "navigate"), 1),
     ];
     lines.push(fit_prioritized_footer(
-        "  ",
+        &popup_prefix,
         &separator,
         &mut segments,
         width,

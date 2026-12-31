@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Open the `@` file completion list on the composer's marker column instead of a fixed indent from the terminal's left edge.
+
 ## [0.10.11] - 2026-12-28
 
 ### Added

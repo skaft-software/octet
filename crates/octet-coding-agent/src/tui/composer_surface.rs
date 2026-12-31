@@ -822,6 +822,18 @@ fn render_composer_box(
     lines
 }
 
+/// Columns between the reading column's inset and the composer's `›` marker:
+/// one padding cell inside a shaded fill, a rail and a space in a frame, and
+/// nothing for a boxed or top-lined composer. The input suggestion popups
+/// continue the composer's marker column, so they start here too.
+pub(crate) fn composer_marker_inset(theme: &super::theme::OctetTheme) -> u16 {
+    match theme.resolve::<String>("composer").as_deref() {
+        Some("shaded") => 1,
+        Some("framed") => 2,
+        _ => 0,
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Plain content fallback (very narrow terminals)
 // ---------------------------------------------------------------------------
