@@ -19,6 +19,8 @@ use super::*;
 use rustix::fd::OwnedFd;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use rustix::fs::RenameFlags;
+#[cfg(target_os = "linux")]
+use rustix::fs::ResolveFlags;
 use rustix::fs::{AtFlags, FlockOperation, Mode, OFlags};
 use rustix::io::Errno;
 use std::ffi::{OsStr, OsString};
@@ -204,6 +206,91 @@ fn open_directory(parent: &OwnedFd, name: &OsStr) -> Result<OwnedFd, Errno> {
     )
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Forces kernel no-symlink lookups to report this error, so tests can
+    /// exercise classification on hosts that do not produce it.
+    static NO_SYMLINK_LOOKUP_ERROR: std::cell::Cell<Option<i32>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// Opens `path` below `parent` with one kernel lookup that refuses a symbolic
+/// link in every component: macOS `O_NOFOLLOW_ANY`, Linux `openat2` with
+/// `RESOLVE_NO_SYMLINKS`. Hosts with neither report an unavailable error, so
+/// callers keep their original refusal instead of using a racy check.
+///
+/// macOS rejects `O_NOFOLLOW_ANY` combined with `O_NOFOLLOW`, so callers
+/// pass flags without `O_NOFOLLOW` and each platform adds its own.
+fn open_no_symlinks(
+    parent: &OwnedFd,
+    path: &OsStr,
+    flags: OFlags,
+    mode: Mode,
+) -> Result<OwnedFd, Errno> {
+    #[cfg(test)]
+    if let Some(raw) = NO_SYMLINK_LOOKUP_ERROR.with(|error| error.get()) {
+        return Err(Errno::from_raw_os_error(raw));
+    }
+    open_no_symlinks_platform(parent, path, flags, mode)
+}
+
+#[cfg(target_os = "macos")]
+fn open_no_symlinks_platform(
+    parent: &OwnedFd,
+    path: &OsStr,
+    flags: OFlags,
+    mode: Mode,
+) -> Result<OwnedFd, Errno> {
+    rustix::fs::openat(parent, path, flags | OFlags::NOFOLLOW_ANY, mode)
+}
+
+#[cfg(target_os = "linux")]
+fn open_no_symlinks_platform(
+    parent: &OwnedFd,
+    path: &OsStr,
+    flags: OFlags,
+    mode: Mode,
+) -> Result<OwnedFd, Errno> {
+    rustix::fs::openat2(
+        parent,
+        path,
+        flags | OFlags::NOFOLLOW,
+        mode,
+        ResolveFlags::NO_SYMLINKS,
+    )
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+fn open_no_symlinks_platform(
+    _parent: &OwnedFd,
+    _path: &OsStr,
+    _flags: OFlags,
+    _mode: Mode,
+) -> Result<OwnedFd, Errno> {
+    Err(Errno::NOSYS)
+}
+
+/// Whether the host cannot perform one lookup that refuses symbolic links.
+fn no_symlinks_lookup_unavailable(error: Errno) -> bool {
+    error == Errno::NOSYS
+        || error == Errno::NOTSUP
+        || error == Errno::OPNOTSUPP
+        || error == Errno::INVAL
+        // A seccomp filter blocking `openat2` answers `EPERM`; Landlock
+        // refuses with `EACCES`, while macOS Seatbelt `EPERM` is a genuine
+        // directory refusal that stays retryable.
+        || (cfg!(target_os = "linux") && error == Errno::PERM)
+}
+
+fn open_directory_no_symlinks(parent: &OwnedFd, path: &OsStr) -> Result<OwnedFd, Errno> {
+    open_no_symlinks(
+        parent,
+        path,
+        OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC,
+        Mode::empty(),
+    )
+}
+
 /// Directories created while walking a path. On an unsuccessful walk these
 /// are removed deepest-first, but only while their original parent entry
 /// still names the exact directory we created.
@@ -345,40 +432,214 @@ fn open_macos_system_alias(root: &OwnedFd, name: &OsStr) -> Result<OwnedFd, Errn
     Ok(followed)
 }
 
-fn open_parent(path: &Path, create_parents: bool) -> Result<(OwnedFd, OsString), SecureFileError> {
+/// Directories a walk could not open, retried together with the components
+/// below them (see [`DirectoryWalk::open`]).
+struct Refused {
+    /// Components, oldest first; the first is the one refused.
+    components: Vec<OsString>,
+    /// `EPERM` or `EACCES`, as the host last reported it.
+    error: Errno,
+    /// The host cannot perform a lookup that refuses symbolic links.
+    no_symlink_lookup_unavailable: bool,
+}
+
+/// A walk from `/` through the directories of one absolute path, each opened
+/// below the descriptor of the previous one.
+struct DirectoryWalk {
+    current: OwnedFd,
+    refused: Option<Refused>,
+}
+
+/// Where a walk ends: the directory itself, or what is left of the path when
+/// the host refused to open it.
+enum Anchor {
+    /// The directory's descriptor.
+    Directory(OwnedFd),
+    /// Every directory down to the last one was refused. `path` is what
+    /// remains below `base`; a read resolves it with one kernel lookup that
+    /// refuses symbolic links in every component, or keeps `error` when the
+    /// host cannot make that lookup. `error` is the last refusal, for callers
+    /// that need the descriptor.
+    Remainder {
+        base: OwnedFd,
+        path: OsString,
+        error: Errno,
+    },
+}
+
+/// Whether the host refused the directory itself. A filesystem sandbox
+/// (macOS Seatbelt, Linux Landlock) answers `EPERM` or `EACCES` for a
+/// directory that is not granted, and mode bits answer `EACCES` for one
+/// without read permission, while lookups through it still succeed.
+fn refused_directory(error: Errno) -> bool {
+    matches!(error, Errno::PERM | Errno::ACCESS)
+}
+
+fn joined(components: &[OsString]) -> OsString {
+    let mut joined = OsString::new();
+    for (index, component) in components.iter().enumerate() {
+        if index > 0 {
+            joined.push("/");
+        }
+        joined.push(component);
+    }
+    joined
+}
+
+impl DirectoryWalk {
+    fn start() -> Result<Self, SecureFileError> {
+        Ok(Self {
+            current: open_root()?,
+            refused: None,
+        })
+    }
+
+    /// Opens `component` below the current directory and continues from it.
+    /// Returns `false` when the component is missing.
+    ///
+    /// When the host refuses to open the directory, the walk keeps the
+    /// component and retries it with each following one, in one kernel lookup
+    /// below the last descriptor that did open that refuses a symbolic link in
+    /// every component (macOS `O_NOFOLLOW_ANY`, Linux `openat2` with
+    /// `RESOLVE_NO_SYMLINKS`). The walk binds a descriptor again as soon as
+    /// the host lets one open, and nothing is created below a refused
+    /// directory. When the host cannot make that lookup, the walk keeps the
+    /// original refusal.
+    fn open(&mut self, index: usize, component: &OsStr) -> Result<bool, SecureFileError> {
+        let Some(mut refused) = self.refused.take() else {
+            return self.open_below(index, component);
+        };
+        refused.components.push(component.to_os_string());
+        if refused.no_symlink_lookup_unavailable {
+            self.refused = Some(refused);
+            return Ok(true);
+        }
+        let below = joined(&refused.components);
+        match open_directory_no_symlinks(&self.current, &below) {
+            Ok(next) => self.current = next,
+            // An unavailable lookup is checked before a refusal: Linux
+            // seccomp answers `EPERM` for `openat2`, which must keep the
+            // refusal already seen. macOS Seatbelt `EPERM` is not
+            // unavailable, so it stays a retryable refusal.
+            Err(error) if no_symlinks_lookup_unavailable(error) => {
+                refused.no_symlink_lookup_unavailable = true;
+                self.refused = Some(refused);
+            }
+            Err(error) if refused_directory(error) => {
+                refused.error = error;
+                self.refused = Some(refused);
+            }
+            Err(error) => {
+                self.refused = Some(refused);
+                return Err(SecureFileError::Io(io_error(error)));
+            }
+        }
+        Ok(true)
+    }
+
+    fn open_below(&mut self, index: usize, component: &OsStr) -> Result<bool, SecureFileError> {
+        let opened = if index == 0 {
+            open_root_component(&self.current, component)
+        } else {
+            open_directory(&self.current, component)
+        };
+        match opened {
+            Ok(next) => self.current = next,
+            Err(Errno::NOENT) => return Ok(false),
+            Err(error) if refused_directory(error) => {
+                self.refused = Some(Refused {
+                    components: vec![component.to_os_string()],
+                    error,
+                    no_symlink_lookup_unavailable: false,
+                })
+            }
+            Err(error) => return Err(SecureFileError::Io(io_error(error))),
+        }
+        Ok(true)
+    }
+
+    /// Continues from `component`, which [`Self::open`](DirectoryWalk::open)
+    /// reported missing, after creating it. Returns whether this call did.
+    fn create(
+        &mut self,
+        component: &OsStr,
+        mode: Mode,
+        created: &mut CreatedDirectories,
+    ) -> Result<bool, SecureFileError> {
+        if let Some(next) = create_directory_at(&self.current, component, mode, created)? {
+            self.current = next;
+            return Ok(true);
+        }
+        let next = open_directory(&self.current, component)
+            .map_err(|error| SecureFileError::Io(io_error(error)))?;
+        self.current = next;
+        Ok(false)
+    }
+
+    /// Opens `component` like [`Self::open`](DirectoryWalk::open) and fails
+    /// when it is missing.
+    fn descend(&mut self, index: usize, component: &OsStr) -> Result<(), SecureFileError> {
+        if !self.open(index, component)? {
+            return Err(SecureFileError::Io(io_error(Errno::NOENT)));
+        }
+        Ok(())
+    }
+
+    /// Ends the walk at the final component `name` of the path.
+    fn anchor(mut self, name: &OsStr) -> Anchor {
+        let Some(mut refused) = self.refused.take() else {
+            return Anchor::Directory(self.current);
+        };
+        refused.components.push(name.to_os_string());
+        Anchor::Remainder {
+            base: self.current,
+            path: joined(&refused.components),
+            error: refused.error,
+        }
+    }
+
+    /// Ends the walk at a directory that must itself be open.
+    fn finish(self) -> Result<OwnedFd, SecureFileError> {
+        match self.refused {
+            None => Ok(self.current),
+            Some(refused) => Err(SecureFileError::Io(io_error(refused.error))),
+        }
+    }
+}
+
+/// Walks to the parent directory of `path`, creating missing directories
+/// when `create_parents` is set.
+fn walk_parent(path: &Path, create_parents: bool) -> Result<(Anchor, OsString), SecureFileError> {
     let mut components = components(path)?;
     let name = components
         .pop()
         .ok_or_else(|| SecureFileError::InvalidPath(path.display().to_string()))?;
-    let mut current = open_root()?;
+    let mut walk = DirectoryWalk::start()?;
     let mut created = CreatedDirectories {
         entries: Vec::new(),
     };
-    for (index, component) in components.into_iter().enumerate() {
-        let opened = if index == 0 {
-            open_root_component(&current, &component)
-        } else {
-            open_directory(&current, &component)
-        };
-        match opened {
-            Ok(next) => current = next,
-            Err(Errno::NOENT) if create_parents => {
-                current = match create_directory_at(
-                    &current,
-                    &component,
-                    Mode::from_raw_mode(0o755),
-                    &mut created,
-                )? {
-                    Some(next) => next,
-                    None => open_directory(&current, &component)
-                        .map_err(|error| SecureFileError::Io(io_error(error)))?,
-                };
+    for (index, component) in components.iter().enumerate() {
+        if create_parents {
+            if !walk.open(index, component)? {
+                walk.create(component, Mode::from_raw_mode(0o755), &mut created)?;
             }
-            Err(error) => return Err(SecureFileError::Io(io_error(error))),
+        } else {
+            walk.descend(index, component)?;
         }
     }
     created.disarm();
-    Ok((current, name))
+    Ok((walk.anchor(&name), name))
+}
+
+/// The parent directory's descriptor and the final component of `path`.
+/// Mutations stay bound to that descriptor, so a parent the host will not
+/// open is refused here as it was before.
+fn open_parent(path: &Path, create_parents: bool) -> Result<(OwnedFd, OsString), SecureFileError> {
+    let (anchor, name) = walk_parent(path, create_parents)?;
+    match anchor {
+        Anchor::Directory(directory) => Ok((directory, name)),
+        Anchor::Remainder { error, .. } => Err(SecureFileError::Io(io_error(error))),
+    }
 }
 
 fn open_regular_at(parent: &OwnedFd, name: &OsStr) -> Result<std::fs::File, SecureFileError> {
@@ -398,39 +659,25 @@ fn open_regular_at(parent: &OwnedFd, name: &OsStr) -> Result<std::fs::File, Secu
 
 pub(super) fn create_private_directory_all(path: &Path) -> Result<(), SecureFileError> {
     let path_components = components(path)?;
-    let mut current = open_root()?;
+    let mut walk = DirectoryWalk::start()?;
     let mut created = CreatedDirectories {
         entries: Vec::new(),
     };
     for (index, component) in path_components.iter().enumerate() {
-        let opened = if index == 0 {
-            open_root_component(&current, component)
+        let was_created = if walk.open(index, component)? {
+            false
         } else {
-            open_directory(&current, component)
+            walk.create(component, Mode::from_raw_mode(0o700), &mut created)?
         };
-        let (next, was_created) = match opened {
-            Ok(next) => (next, false),
-            Err(Errno::NOENT) => match create_directory_at(
-                &current,
-                component,
-                Mode::from_raw_mode(0o700),
-                &mut created,
-            )? {
-                Some(next) => (next, true),
-                None => (
-                    open_directory(&current, component)
-                        .map_err(|error| SecureFileError::Io(io_error(error)))?,
-                    false,
-                ),
-            },
-            Err(error) => return Err(SecureFileError::Io(io_error(error))),
-        };
-        if was_created || index + 1 == path_components.len() {
-            make_private_directory(&next)?;
+        // A refused component leaves `walk.current` at the last directory
+        // that did open, which is not the named path: it must not be made
+        // private here.
+        if (was_created || index + 1 == path_components.len()) && walk.refused.is_none() {
+            make_private_directory(&walk.current)?;
         }
-        current = next;
     }
     created.disarm();
+    walk.finish()?;
     Ok(())
 }
 
@@ -472,16 +719,11 @@ pub(super) fn create_unique_private_directory(
 }
 
 fn open_existing_private_directory(path: &Path) -> Result<OwnedFd, SecureFileError> {
-    let path_components = components(path)?;
-    let mut current = open_root()?;
-    for (index, component) in path_components.iter().enumerate() {
-        current = if index == 0 {
-            open_root_component(&current, component)
-        } else {
-            open_directory(&current, component)
-        }
-        .map_err(|error| SecureFileError::Io(io_error(error)))?;
+    let mut walk = DirectoryWalk::start()?;
+    for (index, component) in components(path)?.iter().enumerate() {
+        walk.descend(index, component)?;
     }
+    let current = walk.finish()?;
     validate_private_directory(&current)?;
     Ok(current)
 }
@@ -505,16 +747,11 @@ fn open_bound_parent(
 pub(super) fn open_private_directory_for_lock(
     path: &Path,
 ) -> Result<std::fs::File, SecureFileError> {
-    let path_components = components(path)?;
-    let mut current = open_root()?;
-    for (index, component) in path_components.iter().enumerate() {
-        current = if index == 0 {
-            open_root_component(&current, component)
-        } else {
-            open_directory(&current, component)
-        }
-        .map_err(|error| SecureFileError::Io(io_error(error)))?;
+    let mut walk = DirectoryWalk::start()?;
+    for (index, component) in components(path)?.iter().enumerate() {
+        walk.descend(index, component)?;
     }
+    let current = walk.finish()?;
     make_private_directory(&current)?;
     Ok(std::fs::File::from(current))
 }
@@ -740,8 +977,7 @@ pub(super) fn read_regular_file_bounded(
     path: &Path,
     limit: usize,
 ) -> Result<Vec<u8>, SecureFileError> {
-    let (parent, name) = open_parent(path, false)?;
-    read_open_regular(open_regular_at(&parent, &name)?, limit)
+    read_open_regular(open_regular_through_walk(path)?, limit)
 }
 
 pub(super) fn read_private_file_bounded(
@@ -763,13 +999,101 @@ pub(super) fn read_regular_file_bounded_by(
     upper_limit: usize,
     byte_limit: &dyn Fn(&[u8]) -> usize,
 ) -> Result<Vec<u8>, SecureFileError> {
-    let (parent, name) = open_parent(path, false)?;
-    read_open_regular_bounded_by(open_regular_at(&parent, &name)?, upper_limit, byte_limit)
+    read_open_regular_bounded_by(open_regular_through_walk(path)?, upper_limit, byte_limit)
+}
+
+/// Opens one regular file for reading: below its parent's descriptor or, when
+/// the host refused to open that as well, through the remainder of the path
+/// with one kernel lookup that refuses symbolic links in every component. The
+/// opened descriptor is checked to be a regular file. When the host cannot
+/// make that lookup, the walk's original refusal is returned.
+fn open_regular_through_walk(path: &Path) -> Result<std::fs::File, SecureFileError> {
+    let (anchor, name) = walk_parent(path, false)?;
+    match anchor {
+        Anchor::Directory(directory) => open_regular_at(&directory, &name),
+        Anchor::Remainder {
+            base,
+            path,
+            error: refused,
+        } => open_regular_no_symlinks_at(&base, &path, refused),
+    }
+}
+
+/// Opens one regular file through a refused path remainder with one kernel
+/// lookup that refuses any symbolic link. When the host cannot make that
+/// lookup, the walk's original refusal (`refused`) is returned instead of a
+/// lookup that could follow a symbolic link.
+fn open_regular_no_symlinks_at(
+    parent: &OwnedFd,
+    path: &OsStr,
+    refused: Errno,
+) -> Result<std::fs::File, SecureFileError> {
+    let descriptor = match open_no_symlinks(
+        parent,
+        path,
+        OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC,
+        Mode::empty(),
+    ) {
+        Ok(descriptor) => descriptor,
+        Err(error) if no_symlinks_lookup_unavailable(error) => {
+            return Err(SecureFileError::Io(io_error(refused)));
+        }
+        Err(error) => return Err(SecureFileError::Io(io_error(error))),
+    };
+    let file = std::fs::File::from(descriptor);
+    if !file.metadata()?.file_type().is_file() {
+        return Err(SecureFileError::NotRegular);
+    }
+    Ok(file)
+}
+
+#[cfg(all(test, any(target_os = "linux", target_os = "macos")))]
+pub(super) fn open_regular_remainder_for_test(
+    parent: &Path,
+    path: &OsStr,
+) -> Result<std::fs::File, SecureFileError> {
+    let parent = rustix::fs::open(
+        parent,
+        OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC,
+        Mode::empty(),
+    )
+    .map_err(|error| SecureFileError::Io(io_error(error)))?;
+    open_regular_no_symlinks_at(&parent, path, Errno::ACCESS)
+}
+
+#[cfg(all(test, any(target_os = "linux", target_os = "macos")))]
+pub(super) fn open_directory_no_symlinks_for_test(
+    parent: &Path,
+    path: &OsStr,
+) -> Result<OwnedFd, Errno> {
+    let parent = rustix::fs::open(
+        parent,
+        OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC,
+        Mode::empty(),
+    )?;
+    open_directory_no_symlinks(&parent, path)
+}
+
+#[cfg(all(test, any(target_os = "linux", target_os = "macos")))]
+pub(super) fn no_symlinks_lookup_unavailable_for_test(raw: i32) -> bool {
+    no_symlinks_lookup_unavailable(Errno::from_raw_os_error(raw))
+}
+
+#[cfg(all(test, any(target_os = "linux", target_os = "macos")))]
+pub(super) fn with_no_symlink_lookup_error_for_test<R>(raw: i32, run: impl FnOnce() -> R) -> R {
+    struct Reset;
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            NO_SYMLINK_LOOKUP_ERROR.with(|error| error.set(None));
+        }
+    }
+    NO_SYMLINK_LOOKUP_ERROR.with(|error| error.set(Some(raw)));
+    let _reset = Reset;
+    run()
 }
 
 pub(super) fn open_regular_file_for_read(path: &Path) -> Result<std::fs::File, SecureFileError> {
-    let (parent, name) = open_parent(path, false)?;
-    open_regular_at(&parent, &name)
+    open_regular_through_walk(path)
 }
 
 pub(super) fn open_regular_file_for_read_in(

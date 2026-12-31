@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Read config, files, skills and sessions inside a path-granting OS sandbox (Seatbelt, Landlock) that refuses to open ancestors without following symlinks.
+
 ## [0.10.11] - 2026-12-28
 
 ### Added
