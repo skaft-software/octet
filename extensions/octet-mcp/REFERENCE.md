@@ -304,12 +304,15 @@ as a Cua Driver instance. Both default to inert.
 
 `inheritEnv` is an array of environment names copied from the bridge process into
 that server's child process. It is not arbitrary ambient inheritance. Only these
-reviewed non-secret desktop and session names are accepted:
+reviewed names are accepted — the non-secret desktop and session names, plus the
+host's proxy and CA locations:
 
 `APPDATA`, `COMSPEC`, `DBUS_SESSION_BUS_ADDRESS`, `DISPLAY`, `HOME`,
 `LOCALAPPDATA`, `PATHEXT`, `SYSTEMROOT`, `USERPROFILE`, `WAYLAND_DISPLAY`,
 `WINDIR`, `XAUTHORITY`, `XDG_CONFIG_HOME`, `XDG_DATA_DIRS`, `XDG_DATA_HOME`,
-`XDG_RUNTIME_DIR`, `XDG_SESSION_TYPE`.
+`XDG_RUNTIME_DIR`, `XDG_SESSION_TYPE`, `http_proxy`, `HTTP_PROXY`, `https_proxy`,
+`HTTPS_PROXY`, `all_proxy`, `ALL_PROXY`, `no_proxy`, `NO_PROXY`, `SSL_CERT_FILE`,
+`SSL_CERT_DIR`, `NODE_EXTRA_CA_CERTS`.
 
 Rejection is total and reported at load time: a non-array value, a non-string or
 malformed name, a duplicate, more than 24 entries, any name outside the
@@ -318,12 +321,27 @@ child process). Names that are simply unset on the bridge process are skipped
 rather than injected as empty strings. A name present in both `inheritEnv` and
 `env` takes the explicit `env` value.
 
-The grant is deliberately two-stage. The host forwards a name to this bridge
-only because the bundle's `extension.toml` declares it under `[capabilities]
-environment`; the bridge forwards it to a server only because that server's
-descriptor names it. Declaring a name in the manifest does not by itself grant
-it to any server, and a server descriptor cannot widen the manifest. Changing
-either list is a reviewed source change.
+For the desktop-session names the grant is deliberately two-stage. The host
+forwards a name to this bridge only because the bundle's `extension.toml`
+declares it under `[capabilities] environment`; the bridge forwards it to a
+server only because that server's descriptor names it. Declaring a name in the
+manifest does not by itself grant it to any server, and a server descriptor
+cannot widen the manifest. Changing either list is a reviewed source change.
+
+The proxy and CA names travel differently: the host forwards them to every
+extension child as ambient network configuration, exactly like `PATH` and `HOME`
+(the host change in #783, `sanitized_subprocess_environment`, mirroring the
+HTTP client's own proxy honours), so this bridge process receives
+`http_proxy`/`HTTP_PROXY`, `https_proxy`/`HTTPS_PROXY`, `all_proxy`/`ALL_PROXY`,
+`no_proxy`/`NO_PROXY`, `SSL_CERT_FILE`, `SSL_CERT_DIR` and
+`NODE_EXTRA_CA_CERTS` only when the host has them. **This extension change
+depends on #783**: on a host without it the bridge holds no proxy or CA value to
+copy, and an `inheritEnv` request for one simply finds it unset. Receiving them
+grants a server nothing. A proxy URL can embed credentials
+(`http://user:password@host`) and a CA path selects a local trust anchor, so the
+bridge forwards none of these ambiently: a network-capable server opts in by
+naming the exact variables in its descriptor, like the desktop names. Provider
+tokens and dotenv files are never inheritable.
 
 `confirmUnknownTools` (default `false`) makes the bridge ask the user through the
 host's confirmation service before dispatching any tool the server does not

@@ -29,9 +29,32 @@ MAX_ARGUMENT_BYTES = 16 * 1024
 MAX_ENVIRONMENT_ENTRIES = 32
 MAX_ENVIRONMENT_BYTES = 64 * 1024
 MAX_INHERITED_ENVIRONMENT_NAMES = 24
+# Proxy and CA locations the host's own HTTP client honours and forwards to its
+# extension children as ambient network configuration (octet host change #783,
+# mirroring octet-ai `ProxyEnvironment` plus the CA file and directory names).
+# They are not credentials by themselves, but a proxy URL can embed them
+# (`http://user:password@host`) and a CA path names a local trust anchor, so the
+# bridge never forwards them ambiently: a server descriptor must name the exact
+# variables it needs in `inheritEnv`, like the desktop-session names.
+PROXY_ENVIRONMENT_NAMES = frozenset(
+    {
+        "http_proxy",
+        "HTTP_PROXY",
+        "https_proxy",
+        "HTTPS_PROXY",
+        "all_proxy",
+        "ALL_PROXY",
+        "no_proxy",
+        "NO_PROXY",
+        "SSL_CERT_FILE",
+        "SSL_CERT_DIR",
+        "NODE_EXTRA_CA_CERTS",
+    }
+)
 # A server may inherit only these explicitly reviewed names from the already
 # sanitized octet-mcp process. This is intentionally not arbitrary ambient
-# inheritance: desktop-session names can grant access to the user's display.
+# inheritance: desktop-session names can grant access to the user's display,
+# and the proxy/CA names carry the host's network route and trust anchors.
 INHERITABLE_ENVIRONMENT_NAMES = frozenset(
     {
         "APPDATA",
@@ -52,7 +75,7 @@ INHERITABLE_ENVIRONMENT_NAMES = frozenset(
         "XDG_RUNTIME_DIR",
         "XDG_SESSION_TYPE",
     }
-)
+) | PROXY_ENVIRONMENT_NAMES
 _SERVER_ID = re.compile(r"^[a-z][a-z0-9-]{0,31}$")
 _ENVIRONMENT_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _CREDENTIAL_REFERENCE = re.compile(r"^[A-Za-z_][A-Za-z0-9_.-]{0,63}$")

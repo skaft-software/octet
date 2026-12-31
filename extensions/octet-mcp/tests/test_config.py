@@ -102,6 +102,38 @@ class ConfigTests(unittest.TestCase):
             with self.assertRaisesRegex(ConfigError, "inheritEnv"):
                 load_config(path, experimental_streamable_http_mcp=True)
 
+    def test_proxy_and_ca_names_are_inherited_only_by_explicit_request(self):
+        proxy_names = {
+            "http_proxy",
+            "HTTP_PROXY",
+            "https_proxy",
+            "HTTPS_PROXY",
+            "all_proxy",
+            "ALL_PROXY",
+            "no_proxy",
+            "NO_PROXY",
+            "SSL_CERT_FILE",
+            "SSL_CERT_DIR",
+            "NODE_EXTRA_CA_CERTS",
+        }
+        self.assertLessEqual(proxy_names, INHERITABLE_ENVIRONMENT_NAMES)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "config.json"
+            self.write_json(
+                path,
+                {
+                    "version": 1,
+                    "servers": {
+                        "networked": {
+                            "command": "server",
+                            "inheritEnv": ["HTTPS_PROXY", "SSL_CERT_FILE"],
+                        }
+                    },
+                },
+            )
+            server = load_config(path).servers[0]
+        self.assertEqual(server.inherited_environment, ("HTTPS_PROXY", "SSL_CERT_FILE"))
+
     def test_cua_driver_example_profile_is_strict_and_inert(self):
         config = load_config(ROOT / "config.cua-driver.example.json")
         self.assertEqual(len(config.servers), 1)

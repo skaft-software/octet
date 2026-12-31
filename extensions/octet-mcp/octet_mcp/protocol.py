@@ -976,6 +976,9 @@ class McpStdioClient:
         self._tombstones.append(request_id)
 
     def _server_environment(self) -> dict[str, str]:
+        # Ambient names only. Anything else, including the host's proxy and CA
+        # locations, reaches the child only because the descriptor named it in
+        # `inheritEnv`; an explicit per-server `env` value still wins.
         allowed = ("PATH", "LANG", "LC_ALL", "LC_CTYPE", "TMPDIR", "TMP", "TEMP")
         environment = {
             name: value for name in allowed if (value := os.environ.get(name)) is not None

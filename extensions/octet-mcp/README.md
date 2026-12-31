@@ -109,6 +109,16 @@ downgrade. Explicit `env` values still win over an inherited name.
 Credential-like names such as `SSH_AUTH_SOCK` and provider tokens are never
 inheritable.
 
+The host also forwards its proxy and CA locations to extension children as
+ambient network configuration (#783), and the bridge accepts those exact names
+in `inheritEnv`: `http_proxy`/`HTTP_PROXY`, `https_proxy`/`HTTPS_PROXY`,
+`all_proxy`/`ALL_PROXY`, `no_proxy`/`NO_PROXY`, `SSL_CERT_FILE`, `SSL_CERT_DIR`
+and `NODE_EXTRA_CA_CERTS`. They are opt-in per server like the session names —
+nothing is forwarded to a server that does not name them — because a proxy URL
+can embed credentials and a CA path selects a local trust anchor. This needs a
+host with #783: an older host never passes them to the bridge, so the names
+simply stay unset.
+
 `confirmUnknownTools` is a cooperative prompt on top of host policy, not a
 sandbox. An unavailable surface, a declined or cancelled answer, or a failed
 request denies the call rather than assuming approval, so headless and RPC
@@ -136,10 +146,10 @@ automatically after an ambiguous failure, and cancelling doesn't promise a
 rollback.
 
 Server descriptions, schemas, logs and results are untrusted data. The server
-gets a small non-secret environment allowlist, the reviewed session names it
-explicitly requests through `inheritEnv`, and your explicit `env` values, not
-ambient provider tokens or dotenv files. Keep secrets out of labels and
-arguments.
+gets a small non-secret environment allowlist, the reviewed session and
+proxy/CA names it explicitly requests through `inheritEnv`, and your explicit
+`env` values — never ambient provider tokens or dotenv files. Keep secrets out
+of labels and arguments.
 
 **Remote Streamable HTTP is blocked by default, and unsafe for production,
 privileged networks or sensitive credentials.** Its process-owner-only

@@ -16,6 +16,19 @@
   start or stop. Project-file servers stay read-only. The web UI gains the same
   `add`, `edit`, `enable`, `disable`, and `remove` actions on `/mcp`.
 
+### Fixed
+
+- Accept the host's proxy and CA locations (`http_proxy`/`HTTP_PROXY`,
+  `https_proxy`/`HTTPS_PROXY`, `all_proxy`/`ALL_PROXY`, `no_proxy`/`NO_PROXY`,
+  `SSL_CERT_FILE`, `SSL_CERT_DIR`, `NODE_EXTRA_CA_CERTS`) in a stdio server's
+  `inheritEnv`, so a network-capable server behind a proxy reaches endpoints
+  instead of failing every request with `connect: operation not permitted`. They
+  are never forwarded ambiently: a server receives only the names its descriptor
+  lists, an explicit `env` value still wins, and a proxy URL that embeds
+  credentials crosses only because that server asked for the exact variable.
+  Requires the host change that forwards proxy/CA locations to extension
+  children (#783); on an older host the bridge has no value to copy.
+
 ### Changed
 
 - Gate Streamable HTTP MCP behind the conspicuous, one-shot
