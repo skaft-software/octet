@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Accept `ultra` in custom provider model inventories (including Responses and Anthropic Messages); advertise V2 only for configured `ultra` with tools.
+
 ## [0.10.11] - 2026-12-28
 
 ### Added
