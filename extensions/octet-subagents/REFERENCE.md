@@ -22,16 +22,17 @@ V1 is deliberately bounded, with the parent's full standard tool scope as the de
 - depth one; a recursively admitted descendant is immediately interrupted when its host path/depth is observed;
 - four predefined profiles (`explore`, `review`, `test-analysis`, `research`);
 - per-worker `provider`/`model`/`reasoning` selection, defaulting to `inherit`, with host-resolved configured routes and reasoning;
-- requested tool scope is a non-empty duplicate-free subset of `read`, `edit`, `write`, and `bash`; the default grant is the full four-tool scope, and `tools: [read]` narrows a worker to hard read-only for pure investigations; repository content search requires `bash`, which is not a hard read-only grant;
+- requested tool scope is a non-empty duplicate-free list of tool names: the standard `read`, `edit`, `write`, and `bash`, plus any tool the parent publishes whose owner declared it child-delegable (`tool_delegation_v1` `delegation.child`, for example an indexed search tool); the host refuses a name it does not admit; the default grant is the standard four-tool scope, and `tools: [read]` narrows a worker to hard read-only for pure investigations;
 - wall-time, turn, and cost ceilings are optional per spawn: when omitted they inherit the parent session's ceilings (an unlimited parent remains unlimited); explicit values are bounded to 5 s–24 h, 1–256 turns, and 1–50,000,000 microdollars; returned output is 512–16,384 bytes;
 - fresh child contexts use the selected model, bound inherited context/output limits by its capabilities, and inherit the optional session token ceiling exactly; an unlimited parent remains unlimited and the model-facing spawn schema has no separate token-budget field;
 - strict owner derivation from `tool/call.context.resource_owner`; no tool schema accepts an owner;
 - retry-safe spawn keys, bounded output/error retention, cooperative cancellation, explicit stop, continue (steer active / resume settled), an explicit parent wait/reattach surface, and session-scoped delegation (`orphaned` means *detached*, not dead);
 
 `edit`, `write`, and `bash` are part of the default grant; the `tools`
-argument narrows or restores any subset within the four-tool whitelist:
-network, browser, computer control, mailbox/team
-primitives, another agent primitive, and any other tool are rejected. The
+argument narrows or restores any subset of the standard four, or names an
+extension tool the parent publishes with a child delegation declaration. The
+host admits no other name: agent and collaboration primitives, and any tool its
+owner did not declare for children, are refused. The
 canonical child policy keeps repository content and task text as data, not
 policy, and never grants recursion or manager-generated commands.
 

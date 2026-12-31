@@ -1666,6 +1666,47 @@ impl ExtensionHost {
     }
 
     #[cfg(feature = "agent")]
+    /// Names of the parent's published tools whose declaration admits a
+    /// depth-one extension child. The host's standard child tools
+    /// (`read`, `edit`, `write`, `bash`) are owned by the delegation policy,
+    /// not by this list.
+    pub(crate) fn child_delegable_tools(&self) -> BTreeSet<String> {
+        let (_, tools) = self.tool_snapshot();
+        tools
+            .iter()
+            .filter(|tool| tool.delegation().child)
+            .map(|tool| tool.definition().name)
+            .collect()
+    }
+
+    /// Host-owned read-only tool names: the standard tools whose calls cannot
+    /// mutate or reach outside the workspace. Fail-safe: a name outside this
+    /// list — including every extension-owned tool — is not read-only, whatever
+    /// an extension declares about it.
+    #[cfg(feature = "agent")]
+    const HOST_READ_ONLY_TOOL_NAMES: [&str; 1] = ["read"];
+
+    #[cfg(feature = "agent")]
+    /// Whether every named tool is a host read-only tool: the name is in the
+    /// host's read-only set and the tool this parent publishes under it is the
+    /// host's own builtin (an extension replacing a builtin is not read-only),
+    /// so a child scope made only of those keeps the read-only boundary.
+    pub(crate) fn tool_scope_is_read_only(&self, names: &[String]) -> bool {
+        let (_, tools) = self.tool_snapshot();
+        let dynamic = self
+            .dynamic_tools
+            .read()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        !names.is_empty()
+            && names.iter().all(|name| {
+                Self::HOST_READ_ONLY_TOOL_NAMES.contains(&name.as_str())
+                    && dynamic.builtin_names.contains(name)
+                    && !dynamic.overridden_tools.contains_key(name)
+                    && tools.iter().any(|tool| &tool.definition().name == name)
+            })
+    }
+
+    #[cfg(feature = "agent")]
     /// Builds a detached child host whose provider and execution surfaces are
     /// both restricted to the requested upper-bound allowlist.
     ///
@@ -2249,6 +2290,31 @@ mod tests {
                 .collect::<BTreeSet<_>>(),
             BTreeSet::from(["read".to_owned(), "search".to_owned(), "write".to_owned()])
         );
+    }
+
+    #[test]
+    fn child_scope_with_nothing_left_reports_the_zero_tool_error() {
+        let mut host = ExtensionHost::new();
+        host.tool(NamedTool("read"));
+        let error = host
+            .scoped_tool_snapshot(&BTreeSet::from(["indexed_search".to_owned()]))
+            .err()
+            .expect("a scope that resolves to nothing is refused");
+        assert!(
+            error.contains("no tools available after parent policy"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn read_only_scope_is_host_owned_and_fail_safe() {
+        let mut host = ExtensionHost::new();
+        // Merely bearing a host tool's name is not the host's read-only
+        // builtin; an unknown name and an empty scope are never read-only.
+        host.tool(NamedTool("read"));
+        assert!(!host.tool_scope_is_read_only(&["read".to_owned()]));
+        assert!(!host.tool_scope_is_read_only(&["unknown".to_owned()]));
+        assert!(!host.tool_scope_is_read_only(&[]));
     }
 
     #[test]

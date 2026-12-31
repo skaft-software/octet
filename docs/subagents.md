@@ -19,7 +19,10 @@ Bundle documentation: [extension README](../extensions/octet-subagents/README.md
   unlimited).
 - **Scoped.** The default tool grant is the parent's full standard scope
   (`read`, `edit`, `write`, `bash`); `tools: ["read"]`
-  narrows a worker to hard read-only. Workers inherit cwd, environment, sandbox,
+  narrows a worker to hard read-only. Any other name must be a tool the parent
+  publishes whose owner declared it child-delegable (`tool_delegation_v1`), for
+  example an indexed search tool; the host refuses names it does not admit.
+  Workers inherit cwd, environment, sandbox,
   approval policy, and extension policy — a shared filesystem is **not**
   isolation.
 - **Owned by the session, run by a host run.** The host creates the child

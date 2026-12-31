@@ -12,6 +12,7 @@ fn definition() -> ToolDefinition {
         prompt_snippet: None,
         prompt_guidelines: Vec::new(),
         operation: None,
+        delegation: None,
         name: "compose".into(),
         description: "Run a program".into(),
         parameters: json!({"type":"object","properties":{"code":{"type":"string"}},"required":["code"]}),

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Extension tools declare `delegation` (`tool_delegation_v1`) so subagent children can hold them; the read-only class stays host-owned.
+
 ## [0.10.11] - 2026-12-28
 
 ### Added

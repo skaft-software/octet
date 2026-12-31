@@ -438,6 +438,31 @@ authorization, schemas, handlers, or active-tool selection.
 The Pi adapter maps `promptSnippet`/`promptGuidelines` to these fields. This is
 one binding, not a full Pi compatibility claim.
 
+### Child tool delegation (API `0.4`)
+
+The optional `tool_delegation_v1` feature lets an extension-owned tool declare a
+`delegation` object in its definition:
+
+```json
+{"name":"find","description":"Search the project index","parameters":{"type":"object"},"delegation":{"child":true}}
+```
+
+`child` lets the host admit that tool into a depth-one extension child's scope;
+it defaults to false and an unknown member is rejected. The declaration carries
+no authority: the child inherits the parent's sandbox, effect broker, approval
+policy and extension policy, so a delegated tool never exceeds what the parent
+session may already do, and a child still never receives collaboration tools. A
+child tool scope is therefore the host's standard child tools (`read`, `edit`,
+`write`, `bash`) plus any tool the parent publishes whose owner declared
+`child`. The declaration requires the negotiated feature on API `0.4`; tool
+definitions without it are unchanged.
+
+The read-only boundary of a child scope is host-owned and fail-safe: only the
+host's own read-only builtin (`read`) counts, and any other name — every
+extension-owned tool included — is not read-only, whatever an extension declares
+about it. An extension that replaces a builtin under the same name is not
+read-only either.
+
 ### Autocomplete edits (API `0.4`)
 
 The optional `autocomplete_edit_v1` profile requires negotiated `autocomplete`

@@ -8,6 +8,10 @@ pub const EXTENSION_FEATURE_BUILTIN_TOOL_OVERRIDES: &str = "builtin_tool_overrid
 /// Bounded model-facing tool snippets and guidelines, negotiated only on API 0.4.
 pub const EXTENSION_FEATURE_TOOL_PROMPT_METADATA: &str = "tool_prompt_metadata_v1";
 
+/// Extension-declared delegation metadata for one extension-owned tool,
+/// negotiated only on API 0.4.
+pub const EXTENSION_FEATURE_TOOL_DELEGATION_V1: &str = "tool_delegation_v1";
+
 /// Extension-provided attribution for notifications, negotiated on API 0.4.
 pub const EXTENSION_FEATURE_NOTIFICATION_SOURCE_V1: &str = "notification_source_v1";
 

@@ -969,7 +969,7 @@ class AgentSessionTests(unittest.TestCase):
             extension.spawn_agent(**spawn, model_selection={"model": "haiku"})
         host.shutdown()
 
-    def test_child_tool_scope_has_four_tools_and_rejects_removed_search(self):
+    def test_child_tool_scope_validates_names_and_defers_admission_to_host(self):
         from unittest.mock import Mock
 
         extension = Extension(api_version="0.2", stderr=io.StringIO())
@@ -982,9 +982,13 @@ class AgentSessionTests(unittest.TestCase):
         extension.spawn_agent(**arguments, tools=["read", "edit", "write", "bash"])
         self.assertEqual(extension.request.call_args.args[1]["policy"]["tools"],
                          ["read", "edit", "write", "bash"])
+        extension.spawn_agent(**arguments, tools=["read", "search"])
+        self.assertEqual(extension.request.call_args.args[1]["policy"]["tools"],
+                         ["read", "search"])
         extension.request.reset_mock()
-        with self.assertRaisesRegex(ValueError, "subset of read, edit, write, and bash"):
-            extension.spawn_agent(**arguments, tools=["read", "search"])
+        for tools in ([], ["read", "read"], [""], ["bad name"], ["1tool"], ["x" * 65]):
+            with self.subTest(tools=tools), self.assertRaises(ValueError):
+                extension.spawn_agent(**arguments, tools=tools)
         extension.request.assert_not_called()
         host.shutdown()
 

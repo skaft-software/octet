@@ -94,6 +94,7 @@ pub(super) fn validate_tool_definitions(
             )));
         }
         validate_composition_tool_definition(tool, api_version)?;
+        validate_delegation_tool_definition(tool, api_version)?;
         if let Some(schema) = &tool.output_schema {
             if !matches!(
                 api_version,
@@ -150,6 +151,13 @@ pub(super) fn validate_tool_definitions_for_protocol(
             "tool composition requires negotiated tool_composition_v1".into(),
         ));
     }
+    if tools.iter().any(|tool| tool.delegation.is_some())
+        && !protocol.supports(EXTENSION_FEATURE_TOOL_DELEGATION_V1)
+    {
+        return Err(ExtensionRuntimeError::Protocol(
+            "tool delegation requires negotiated tool_delegation_v1".into(),
+        ));
+    }
     Ok(())
 }
 
@@ -179,6 +187,19 @@ fn validate_tool_prompt_metadata(
         {
             return Err(invalid("text contains a control character"));
         }
+    }
+    Ok(())
+}
+
+fn validate_delegation_tool_definition(
+    tool: &ToolDefinition,
+    api_version: &str,
+) -> Result<(), ExtensionRuntimeError> {
+    if tool.delegation.is_some() && api_version != EXTENSION_API_VERSION_0_4 {
+        return Err(ExtensionRuntimeError::Protocol(format!(
+            "tool `{}` delegation requires API 0.4",
+            tool.name
+        )));
     }
     Ok(())
 }
