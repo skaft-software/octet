@@ -4,6 +4,46 @@
 use super::session_leaf::transport::{self, SessionSnapshotProfile};
 use super::*;
 
+/// Proxy and CA locations the host's own HTTP client honours (octet-ai
+/// `ProxyEnvironment::NAMES` plus the CA file and directory names). Extension
+/// children receive them because behind a proxy (a sandboxed host profile, a
+/// corporate network) an extension that loses them cannot reach any endpoint.
+/// A proxy URL can embed credentials in its userinfo, so these names stay out
+/// of the model-controlled subprocess allowlist and are never brokered
+/// manifest names.
+pub(super) const PROXY_ENVIRONMENT_NAMES: &[&str] = &[
+    "http_proxy",
+    "HTTP_PROXY",
+    "https_proxy",
+    "HTTPS_PROXY",
+    "all_proxy",
+    "ALL_PROXY",
+    "no_proxy",
+    "NO_PROXY",
+    "SSL_CERT_FILE",
+    "SSL_CERT_DIR",
+    "NODE_EXTRA_CA_CERTS",
+];
+
+/// Ambient environment for an extension child: the shared sanitized
+/// subprocess environment plus the host's proxy/CA locations. Model-controlled
+/// subprocesses keep only `sanitized_subprocess_environment`.
+pub(super) fn extension_child_environment() -> BTreeMap<std::ffi::OsString, std::ffi::OsString> {
+    extension_child_environment_from(|name| std::env::var_os(name))
+}
+
+pub(super) fn extension_child_environment_from(
+    mut lookup: impl FnMut(&str) -> Option<std::ffi::OsString>,
+) -> BTreeMap<std::ffi::OsString, std::ffi::OsString> {
+    let mut environment = sanitized_subprocess_environment();
+    environment.extend(
+        PROXY_ENVIRONMENT_NAMES
+            .iter()
+            .filter_map(|name| lookup(name).map(|value| (std::ffi::OsString::from(*name), value))),
+    );
+    environment
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) async fn spawn_connection(
     descriptor: &DiscoveredExtension,
@@ -81,7 +121,7 @@ pub(super) async fn spawn_connection(
         .stderr(Stdio::piped())
         .kill_on_drop(true)
         .env_clear()
-        .envs(sanitized_subprocess_environment())
+        .envs(extension_child_environment())
         .envs(&descriptor.manifest.entrypoint.env)
         .envs(brokered_extension_environment(
             &descriptor.manifest.capabilities.environment,

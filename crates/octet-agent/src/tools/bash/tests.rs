@@ -1027,3 +1027,65 @@ async fn cancellation_kills_the_child_process_tree() {
         String::from_utf8_lossy(&check.stdout)
     );
 }
+
+#[tokio::test]
+async fn bash_does_not_receive_host_proxy_or_ca_environment() {
+    // A proxy URL can embed credentials, so the shared model-controlled
+    // subprocess allowlist must not forward the host's proxy/CA names to
+    // bash. Run the assertion in a child test process that actually carries
+    // the variables, so it does not depend on this machine's environment.
+    let output = std::process::Command::new(std::env::current_exe().expect("test binary"))
+        .args([
+            "--exact",
+            "tools::bash::tests::bash_environment_omits_proxy_and_ca_names",
+        ])
+        .env("HTTPS_PROXY", "http://test-only:synthetic@127.0.0.1:8080")
+        .env("HTTP_PROXY", "http://test-only:synthetic@127.0.0.1:8080")
+        .env("https_proxy", "http://test-only:synthetic@127.0.0.1:8080")
+        .env("http_proxy", "http://test-only:synthetic@127.0.0.1:8080")
+        .env("ALL_PROXY", "http://test-only:synthetic@127.0.0.1:8080")
+        .env("all_proxy", "http://test-only:synthetic@127.0.0.1:8080")
+        .env("NO_PROXY", "localhost,127.0.0.1")
+        .env("no_proxy", "localhost,127.0.0.1")
+        .env("SSL_CERT_FILE", "/private/tmp/proxy-ca.pem")
+        .env("SSL_CERT_DIR", "/private/tmp/proxy-ca-dir")
+        .env("NODE_EXTRA_CA_CERTS", "/private/tmp/proxy-ca.pem")
+        .output()
+        .expect("run child test process");
+    assert!(
+        output.status.success(),
+        "{}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+#[tokio::test]
+async fn bash_environment_omits_proxy_and_ca_names() {
+    let f = fixture();
+    let out = BashTool
+        .execute(json!({"command": "env"}), &f.ctx())
+        .await
+        .unwrap();
+    assert!(out.text.starts_with("exit=0"), "{}", out.text);
+    for name in [
+        "http_proxy",
+        "HTTP_PROXY",
+        "https_proxy",
+        "HTTPS_PROXY",
+        "all_proxy",
+        "ALL_PROXY",
+        "no_proxy",
+        "NO_PROXY",
+        "SSL_CERT_FILE",
+        "SSL_CERT_DIR",
+        "NODE_EXTRA_CA_CERTS",
+    ] {
+        let prefix = format!("{name}=");
+        assert!(
+            !out.text.lines().any(|line| line.starts_with(&prefix)),
+            "{name} leaked into bash: {}",
+            out.text
+        );
+    }
+}
