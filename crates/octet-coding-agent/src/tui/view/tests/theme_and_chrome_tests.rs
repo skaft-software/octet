@@ -282,6 +282,77 @@ fn resize_defers_exactly_one_transcript_reflow_to_the_render_thread() {
 }
 
 #[test]
+fn path_suggestions_open_on_the_composer_marker_column() {
+    // The `@` file popup continues the composer: its `›` marker and footer sit
+    // on the column of the composer's own marker, for every composer chrome,
+    // rather than on a fixed indent from the terminal edge.
+    let directory = tempfile::tempdir().unwrap();
+    std::fs::write(directory.path().join("alpha.txt"), "one").unwrap();
+    std::fs::write(directory.path().join("beta.txt"), "two").unwrap();
+    for (chrome, extra) in [
+        ("boxed", ""),
+        ("topline", ""),
+        ("framed", ""),
+        ("shaded", ""),
+        ("shaded", "\ncontent_max_width = 80"),
+    ] {
+        let theme = crate::tui::theme::test_theme_from_source(&format!(
+            "[colors]\ncomposer = \"{chrome}\"{extra}"
+        ));
+        let mut shell = InteractiveShell::test_shell_with_theme(theme);
+        shell.set_size(120, 24);
+        for ch in ['@', '.', '/'] {
+            shell.apply_edit(EditAction::Char(ch));
+        }
+        shell.state.borrow_mut().workspace = Some(directory.path().to_owned());
+        let state = shell.state.borrow();
+        let rows = crate::tui::view::input_overlays::render_input_suggestions(&state, 120, 6);
+        assert!(
+            rows.len() >= 2,
+            "{chrome}: choices and a footer render: {rows:?}"
+        );
+        // The draft row carries the hardware cursor; its marker glyph is the
+        // column the popup must continue.
+        let composer =
+            crate::tui::composer_surface::render_composer_surface(&state, 120, Instant::now());
+        let draft = composer
+            .iter()
+            .find(|row| row.contains(sexy_tui_rs::CURSOR_MARKER))
+            .unwrap_or_else(|| panic!("{chrome}: a draft row renders: {composer:?}"));
+        let marker = state.theme.glyph("prompt");
+        let column_of = |row: &str, needle: &str| -> Option<usize> {
+            let plain = strip_terminal_sequences(row);
+            plain.find(needle).map(|at| plain[..at].chars().count())
+        };
+        let expected = column_of(draft, marker)
+            .unwrap_or_else(|| panic!("{chrome}: the draft shows a marker: {draft:?}"));
+        let indent = |row: &str| {
+            strip_terminal_sequences(row)
+                .chars()
+                .take_while(|ch| *ch == ' ')
+                .count()
+        };
+        let selected = rows
+            .iter()
+            .find(|row| {
+                strip_terminal_sequences(row)
+                    .trim_start()
+                    .starts_with(marker)
+            })
+            .unwrap_or_else(|| panic!("{chrome}: a selected row carries the marker: {rows:?}"));
+        assert_eq!(
+            indent(selected),
+            expected,
+            "{chrome}: selected row {selected:?}"
+        );
+        assert_eq!(indent(rows.last().unwrap()), expected, "{chrome}: footer");
+        for row in &rows {
+            assert!(indent(row) >= expected, "{chrome}: row {row:?}");
+        }
+    }
+}
+
+#[test]
 fn slash_popup_keeps_selection_visible_across_paging_filtering_and_resize() {
     let mut shell = InteractiveShell::test_shell();
     shell.set_size(80, 14);
